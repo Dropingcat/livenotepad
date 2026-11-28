@@ -320,6 +320,7 @@ import {
   truncateText, buildAuditExport, createFallbackQueue, flushAuditQueue, readAuditLogs, DEFAULT_FALLBACK_KEY
 } from './js/audit.js';
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './js/action-log.js';
+import { UserOverrideService } from './js/learning-service.js';
 
 const APP_VERSION = 'v0.4';
 
@@ -639,39 +640,64 @@ const WordLearningService = {
       : (best.distinctNotes >= TUNING.PROVISIONAL_MIN_DISTINCT_NOTES ? 'PROVISIONAL' : 'CANDIDATE');
     await DB.putMeta({ stem, state, distinctNotes: best.distinctNotes, userCurated: existing.userCurated || false });
   },
-  async effectiveBranch(stem) {
-    const allMeta = await DB.getAllMeta();
-    const meta = allMeta.find(m => m.stem === stem);
-    if (!meta || meta.state === 'CANDIDATE') return null;
-    const allEv = await DB.getAllEvidence();
-    const rows = allEv.filter(e => e.stem === stem && e.evidence > 0);
+  async effectiveBranch(stem, allMeta, allEvidence) {
+    const meta = Array.isArray(allMeta) ? allMeta : await DB.getAllMeta();
+    const m = meta.find(x => x.stem === stem);
+    if (!m || m.state === 'CANDIDATE') return null;
+    const ev = Array.isArray(allEvidence) ? allEvidence : await DB.getAllEvidence();
+    const rows = ev.filter(e => e.stem === stem && e.evidence > 0);
     if (rows.length === 0) return null;
     const best = rows.reduce((a, b) => a.evidence > b.evidence ? a : b);
     const total = rows.reduce((s, r) => s + r.evidence, 0);
     const ratio = best.evidence / total;
     if (ratio < TUNING.CONFLICT_RATIO_THRESHOLD) return null;
-    const conf = meta.state === 'CONFIRMED' ? Math.max(ratio, TUNING.LEARNED_CONFIRMED_CONFIDENCE) : Math.max(ratio, TUNING.LEARNED_MIN_CONFIDENCE);
+    const conf = m.state === 'CONFIRMED' ? Math.max(ratio, TUNING.LEARNED_CONFIRMED_CONFIDENCE) : Math.max(ratio, TUNING.LEARNED_MIN_CONFIDENCE);
     return { branch: best.branch, confidence: conf };
   }
 };
 
 async function classify(text, ctx) {
-  const seedResult = SeedsClassifier.classify(text);
-  if (seedResult && seedResult.confidence >= TUNING.SEED_HIGH_CONFIDENCE) return { ...seedResult, source: 'SEED' };
   const stems = Tokenizer.stems(text);
   if (stems.length === 0) return { branch: '', source: 'NONE', confidence: 0, matched: '' };
+  
+  // batch-чтение evidence + meta одним вызовом
+  const [allEvidence, allMeta] = await Promise.all([DB.getAllEvidence(), DB.getAllMeta()]);
+  
+  // 1. USER_OVERRIDE — максимальный приоритет
+  for (const s of stems) {
+    const override = UserOverrideService.findOverride(s, allMeta, allEvidence);
+    if (override) return override;
+  }
+  // Аббревиатуры ищутся по a: префиксу
+  const tokens = Tokenizer.tokens(text);
+  for (const tok of tokens) {
+    const override = UserOverrideService.findOverride(tok.stem, allMeta, allEvidence);
+    if (override) return override;
+  }
+  
+  // 2. SEED (биграммы + слова + fuzzy)
+  const seedResult = SeedsClassifier.classify(text);
+  if (seedResult && seedResult.confidence >= TUNING.SEED_HIGH_CONFIDENCE) return { ...seedResult, source: 'SEED' };
+  
+  // 3. Learned CONFIRMED
   const learnedHits = [];
   for (const stem of stems) {
     try {
-      const r = await WordLearningService.effectiveBranch(stem);
+      const r = await effectiveBranch(stem, allMeta, allEvidence);
       if (r) learnedHits.push({ stem, branch: r.branch, confidence: r.confidence });
     } catch (e) { console.error('effectiveBranch error:', e); Audit.error('note', e, { action: 'effectiveBranch', stem }); }
   }
   const confirmed = learnedHits.filter(h => h.confidence >= TUNING.LEARNED_CONFIRMED_CONFIDENCE).sort((a,b) => b.confidence - a.confidence)[0];
   if (confirmed) return { branch: confirmed.branch, source: 'LEARNED_CONFIRMED', confidence: confirmed.confidence, matched: confirmed.stem };
+  
+  // 4. SEED (low confidence)
   if (seedResult) return { ...seedResult, source: 'SEED' };
+  
+  // 5. Learned PROVISIONAL
   const provisional = learnedHits.filter(h => h.confidence >= TUNING.LEARNED_MIN_CONFIDENCE).sort((a,b) => b.confidence - a.confidence)[0];
   if (provisional) return { branch: provisional.branch, source: 'LEARNED_PROVISIONAL', confidence: provisional.confidence, matched: provisional.stem };
+  
+  // 6. TIME_FALLBACK / NONE
   if (ctx.bootMs < TUNING.MIN_BOOT_MS_FOR_FALLBACK) return fallbackGuard({ branch: '', source: 'NONE', confidence: 0, matched: '' }, ctx.wordCount);
   const h = ctx.hour, weekend = ctx.isWeekend;
   let fb = null;
@@ -700,9 +726,13 @@ const Corrections = (() => {
         const c = chains.get(note.id);
         if (c && c.lastBranch !== c.originalBranch) {
           try {
-            await WordLearningService.onCorrection(c.noteText, c.originalBranch, c.lastBranch, Date.now(), c.originalSeedConf, note.id);
-            Audit.log({ ts: Date.now(), type: 'CORRECT', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
-            Audit.log({ ts: Date.now(), type: 'BRANCH_CHANGE', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
+            // M3-LEARN: override через UserOverrideService (без guard)
+            const now = Date.now();
+            const createdStems = await UserOverrideService.override(c.noteText, c.lastBranch, note.id, now, DB);
+            // Старое обучение тоже работает (для learned, но guard остаётся)
+            await WordLearningService.onCorrection(c.noteText, c.originalBranch, c.lastBranch, now, c.originalSeedConf, note.id);
+            Audit.log({ ts: now, type: 'CORRECT', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
+            Audit.log({ ts: now, type: 'BRANCH_CHANGE', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
             const notes = await DB.getAllNotes();
             const n = notes.find(x => x.id === note.id);
             if (n) {
@@ -710,16 +740,16 @@ const Corrections = (() => {
               n.branchSource = 'USER_CORRECTED';
               n.correctionCount = (n.correctionCount || 0) + 1;
               await DB.putNote(n);
-              await loadNotes(); // ИСПРАВЛЕНО: обновляем state.notes
+              await loadNotes();
               await render();
-              // toast с учётом листов
+              // toast с учётом листов + undo
               const cur = state.notes.find(x => x.id === note.id);
               if (cur) {
                 const tgt = noteTargetSheet(cur, computeSheets(state.notes));
                 if (tgt !== state.activeSheet) {
-                  toast(`Ветка → ${BRANCHES[c.lastBranch]?.name || 'пусто'} · на листе`, { actionLabel: 'Открыть', onAction: () => switchSheetTo(tgt), duration: 4000 });
+                  toast(`Запомнил: → ${BRANCHES[c.lastBranch]?.name || 'пусто'} · на листе`, { actionLabel: 'Открыть', onAction: () => switchSheetTo(tgt), duration: 4000 });
                 } else {
-                  toast(`ветка → ${BRANCHES[c.lastBranch]?.name || 'пусто'}`);
+                  showOverrideToast(createdStems, c.lastBranch, note.id);
                 }
               }
             }
@@ -892,14 +922,22 @@ async function undoDelete() {
 }
 
 async function loadNotes() {
-  // Применить decay ко всем evidence
+  // Применить decay с retire ко всем evidence
   try {
+    const now = Date.now();
     const evidence = await DB.getAllEvidence();
+    const retireAfterMs = TUNING.RETIRE_AFTER_DAYS * 86400000;
     for (const row of evidence) {
-      const decayed = applyDecay(row, Date.now());
+      const decayed = applyDecay(row, now);
       if (decayed !== row) {
         await DB.putEvidence(decayed);
         await WordLearningService.recomputeMeta(row.stem);
+      }
+      // Retire: удалить если evidence=0 и истёк RETIRE_AFTER_DAYS
+      if (decayed.evidence <= 0 && now - (decayed.lastSeenAt || now) > retireAfterMs) {
+        if (!decayed.userCurated) {
+          await DB.deleteEvidence([decayed.stem, decayed.branch]);
+        }
       }
     }
   } catch (e) { console.error('decay pass error:', e); Audit.error('note', e, { action: 'decayPass' }); }
@@ -1555,6 +1593,48 @@ document.getElementById('girlUndo').addEventListener('click', undoDelete);
 document.getElementById('girl').addEventListener('click', e => { if (e.target.id !== 'girlUndo') undoDelete(); });
 
 let toastTimer = null;
+let overrideUndo = null;
+
+function showOverrideToast(stems, branch, noteId) {
+  if (stems.length === 0) return;
+  const label = stems.length === 1 ? stems[0] : `${stems[0]} +${stems.length - 1}`;
+  overrideUndo = { stems, branch, noteId };
+  toast(`Запомнил: ${label} → ${BRANCHES[branch]?.name || branch}`, {
+    actionLabel: 'Отменить',
+    onAction: undoOverride,
+    duration: 8000
+  });
+}
+
+async function undoOverride() {
+  if (!overrideUndo) return;
+  const { stems, noteId } = overrideUndo;
+  overrideUndo = null;
+  try {
+    for (const stem of stems) {
+      const ev = await DB.getAllEvidence();
+      const meta = await DB.getAllMeta();
+      const existingEv = ev.filter(e => e.stem === stem);
+      for (const e of existingEv) {
+        await DB.deleteEvidence([e.stem, e.branch]);
+      }
+      const existingMeta = meta.find(m => m.stem === stem);
+      if (existingMeta) {
+        if (existingMeta.userCurated) {
+          await DB.deleteMeta(stem);
+        }
+      }
+    }
+    await loadNotes();
+    await render();
+    toast('Отменено: обучение возвращено к seed');
+  } catch (e) {
+    console.error('undo override error:', e);
+    Audit.error('db', e, { action: 'undoOverride' });
+    toast('Ошибка отмены');
+  }
+}
+
 function toast(msg, opts = {}) {
   const t = document.getElementById('toast');
   clearTimeout(toastTimer);
@@ -1670,9 +1750,10 @@ const Monitor = (() => {
       <div class="mon-section-title">Обучение</div>
       <div class="mon-item">
         <span class="k">Слов в словаре:</span> <span class="v">${meta.length}</span><br>
-        <span class="k">CONFIRMED:</span> <span class="v">${meta.filter(m => m.state === 'CONFIRMED').length}</span> · 
-        <span class="k">PROVISIONAL:</span> <span class="v">${meta.filter(m => m.state === 'PROVISIONAL').length}</span> · 
-        <span class="k">CANDIDATE:</span> <span class="v">${meta.filter(m => m.state === 'CANDIDATE').length}</span><br>
+        <span class="k">CONFIRMED:</span> <span class="v">${meta.filter(m => m.state === 'CONFIRMED' && !m.userCurated).length}</span> · 
+        <span class="k">PROVISIONAL:</span> <span class="v">${meta.filter(m => m.state === 'PROVISIONAL' && !m.userCurated).length}</span> · 
+        <span class="k">CANDIDATE:</span> <span class="v">${meta.filter(m => m.state === 'CANDIDATE' && !m.userCurated).length}</span> · 
+        <span class="k">OVERRIDE:</span> <span class="v" style="color:#6d28d9">${meta.filter(m => m.userCurated).length}</span><br>
         <span class="k">Evidence записей:</span> <span class="v">${evidence.length}</span>
       </div>
       <div class="mon-section-title">Система</div>
@@ -1732,9 +1813,10 @@ const Monitor = (() => {
     const meta = await DB.getAllMeta();
     const evidence = await DB.getAllEvidence();
 
-    const confirmed = meta.filter(m => m.state === 'CONFIRMED').sort((a,b) => b.distinctNotes - a.distinctNotes);
-    const provisional = meta.filter(m => m.state === 'PROVISIONAL').sort((a,b) => b.distinctNotes - a.distinctNotes);
-    const candidate = meta.filter(m => m.state === 'CANDIDATE').sort((a,b) => b.distinctNotes - a.distinctNotes);
+    const confirmed = meta.filter(m => m.state === 'CONFIRMED' && !m.userCurated).sort((a,b) => b.distinctNotes - a.distinctNotes);
+    const overrides = meta.filter(m => m.userCurated).sort((a,b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const provisional = meta.filter(m => m.state === 'PROVISIONAL' && !m.userCurated).sort((a,b) => b.distinctNotes - a.distinctNotes);
+    const candidate = meta.filter(m => m.state === 'CANDIDATE' && !m.userCurated).sort((a,b) => b.distinctNotes - a.distinctNotes);
 
     const filterStates = ['ALL', 'CONFIRMED', 'PROVISIONAL', 'CANDIDATE'];
     let currentFilter = Monitor.__learningFilter || 'ALL';
@@ -1749,6 +1831,7 @@ const Monitor = (() => {
 
     const renderGroup = (title, items, tagClass) => {
       if (items.length === 0) return '';
+      const isOverride = tagClass === 'user';
       return `
         <div class="mon-section-title">${title} (${items.length})</div>
         ${items.map(m => {
@@ -1758,6 +1841,7 @@ const Monitor = (() => {
             <span class="tag ${tagClass}">${m.state}</span>
             <strong>${escapeHtml(m.stem)}</strong>
             ${m.userCurated ? '<span class="tag" style="background:rgba(139,92,246,0.15);color:#6d28d9">user</span>' : ''}
+            ${isOverride ? `<button class="mon-forget-btn" data-forget-stem="${escapeHtml(m.stem)}" title="Забыть">✕</button>` : ''}
             <br>
             <span class="k">заметок:</span> <span class="v">${m.distinctNotes}</span> · 
             <span class="k">evidence:</span> <span class="v">{${details}}</span>
@@ -1779,7 +1863,7 @@ const Monitor = (() => {
         ${filterStates.map(f => `<button class="mon-filter-btn ${currentFilter === f ? 'active' : ''}" data-learning-filter="${f}">${f}${f !== 'ALL' ? ` (${meta.filter(m => m.state === f).length})` : ''}</button>`).join('')}
       </div>
       ${currentFilter === 'ALL'
-        ? `${renderGroup('CONFIRMED', confirmed, 'confirmed')}${renderGroup('PROVISIONAL', provisional, 'provisional')}${renderGroup('CANDIDATE', candidate, 'candidate')}`
+        ? `${renderGroup('Явные правки (override)', overrides, 'user')}${renderGroup('CONFIRMED', confirmed, 'confirmed')}${renderGroup('PROVISIONAL', provisional, 'provisional')}${renderGroup('CANDIDATE', candidate, 'candidate')}`
         : sortedFiltered.length === 0 ? '<div class="mon-empty">Нет записей этого статуса</div>'
           : sortedFiltered.map(m => {
             const evForStem = evidence.filter(e => e.stem === m.stem);
@@ -1805,6 +1889,24 @@ const Monitor = (() => {
 
     document.querySelectorAll('[data-learning-filter]').forEach(btn => {
       btn.onclick = () => setFilter(btn.dataset.learningFilter);
+    });
+    // M3-LEARN: кнопка «Забыть» для override
+    document.querySelectorAll('[data-forget-stem]').forEach(btn => {
+      btn.onclick = async () => {
+        const stem = btn.dataset.forgetStem;
+        try {
+          const evidence = await DB.getAllEvidence();
+          for (const e of evidence.filter(x => x.stem === stem)) {
+            await DB.deleteEvidence([e.stem, e.branch]);
+          }
+          await DB.deleteMeta(stem);
+          toast(`Override забыт: ${stem}`);
+          renderTab();
+        } catch (err) {
+          Audit.error('db', err, { action: 'forgetOverride' });
+          toast('Ошибка: ' + err.message);
+        }
+      };
     });
     document.getElementById('monExportLearning').onclick = () => exportLearning();
     document.getElementById('monExportLearningJSONL').onclick = () => exportLearningJSONL();

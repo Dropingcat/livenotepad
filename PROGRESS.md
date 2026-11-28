@@ -83,3 +83,17 @@
 - [~] SHT-005 — extension sidebar (опционально)
 
 `npm test` 390 тестов, порог `SHEET_OVERFLOW_THRESHOLD: 5`, лист при 6+ активных, полоска листов, тост с «Открыть» при добавлении на другой лист.
+
+## M3-LEARN / P0 — явные overrides (v0.5)
+
+- [x] `www/js/learning-service.js` — UserOverrideService.override() + findOverride()
+- [x] `www/js/stemmer.js` — Tokenizer.tokens() с a: префиксом для аббревиатур
+- [x] `www/js/constants.js` — BRANCH_SOURCES + USER_OVERRIDE
+- [x] `www/js/idb.js` — applyDecay: Math.max(0, ...) вместо Math.max(1, ...)
+- [x] `www/index.html` — новый classify (USER_OVERRIDE > SEED > learned), Corrections → UserOverrideService, toast с undo
+- [x] `www/sw.js` — ASSETS + learning-service.js
+- [x] `test/learning.test.js` — 16 тестов (tokenizer, override, findOverride)
+- [x] `test/decay.test.js` — обновлён на Math.max(0, ...)
+- [x] `docs/superpowers/specs/2026-11-28-m3-learn-design.md` — спека
+
+`npm test` 406 тестов, все зелёные. P1/P2 отложены.

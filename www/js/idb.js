@@ -18,7 +18,7 @@ export function applyDecay(row, now = Date.now()) {
   if (elapsed <= 0) return row;
   const periods = Math.floor(elapsed / (TUNING.DECAY_DAYS * 86400000));
   if (periods <= 0) return row;
-  const newEvidence = Math.max(1, row.evidence - periods * TUNING.DECAY_AMOUNT);
+  const newEvidence = Math.max(0, row.evidence - periods * TUNING.DECAY_AMOUNT);
   if (newEvidence === row.evidence) return row;
   return { ...row, evidence: newEvidence };
 }

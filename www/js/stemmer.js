@@ -40,5 +40,35 @@ export const Tokenizer = {
     const res = [];
     for (let i = 0; i < s.length - 1; i++) res.push(`${s[i]} ${s[i + 1]}`);
     return res;
+  },
+  /**
+   * M3-LEARN: расширенная токенизация с разделением на слова/аббревиатуры.
+   * Каждый токен: { type: 'word'|'abbr', value, stem }.
+   * Аббревиатуры (UPPERCASE >= 2 символов) получают stem a:<original>.
+   * Обычные слова получают stem w:<стем> (как RuStemmer.stem).
+   * Нижний регистр для a: НЕ применяется (сохраняем оригинал).
+   * Существующие методы raw/stems/bigramStems/bigrams не меняются.
+   */
+  tokens(text) {
+    // Разбиваем как raw(), но БЕЗ toLowerCase — чтобы сохранить регистр для аббревиатур.
+    const words = text.split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 2);
+    const result = [];
+    const seen = new Set();
+    for (const w of words) {
+      const isUpper = /^[А-ЯЁA-Z]{2,}$/u.test(w);
+      if (isUpper) {
+        const stem = 'a:' + w;
+        if (!seen.has(stem)) {
+          result.push({ type: 'abbr', value: w, stem });
+          seen.add(stem);
+        }
+      }
+      const stem = 'w:' + RuStemmer.stem(w);
+      if (!seen.has(stem) && RuStemmer.stem(w).length >= 2) {
+        result.push({ type: 'word', value: w, stem });
+        seen.add(stem);
+      }
+    }
+    return result;
   }
 };

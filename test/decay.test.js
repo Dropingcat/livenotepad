@@ -24,11 +24,11 @@ test('applyDecay: 1 полный период → evidence −1', () => {
   assert.deepEqual(result.noteIds, ['a']);
 });
 
-test('applyDecay: много периодов → clamp к 1', () => {
+test('applyDecay: много периодов → уходит в 0', () => {
   const row = { stem: 's', branch: 'byt', evidence: 3, distinctNotes: 2, lastSeenAt: 1_000_000_000_000 };
   const later = 1_000_000_000_000 + 100 * 86400000; // 100 дней = 3 полных периода
   const result = applyDecay(row, later);
-  assert.equal(result.evidence, 1, '3 - 3 = 0, но min = 1');
+  assert.equal(result.evidence, 0, '3 - 3 = 0, больше не clamp на 1');
 });
 
 test('applyDecay: lastSeenAt в будущем → без изменений', () => {
@@ -44,11 +44,11 @@ test('applyDecay: evidence = 0 → без изменений', () => {
   assert.equal(result, row);
 });
 
-test('applyDecay: evidence = 1 → не уходит ниже 1', () => {
+test('applyDecay: evidence = 1 → уходит в 0', () => {
   const row = { stem: 's', branch: 'rabota', evidence: 1, distinctNotes: 1, lastSeenAt: 1_000_000_000_000 };
   const later = 1_000_000_000_000 + 90 * 86400000; // 90 дней = 3 периода
   const result = applyDecay(row, later);
-  assert.equal(result.evidence, 1);
+  assert.equal(result.evidence, 0);
 });
 
 test('applyDecay: меньше одного периода → без изменений', () => {
