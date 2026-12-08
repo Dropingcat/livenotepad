@@ -46,11 +46,11 @@ export function chooseArm(bandit, context, opts = {}) {
   let best = null;
   let bestScore = -Infinity;
   for (const a of ctx.arms) {
-    const score = a.n === 0
-      ? (ctx.total === 0 ? Infinity : -Infinity)
-      : a.mean + exploration * Math.sqrt(Math.log(ctx.total + 1) / a.n);
-    if (score > bestScore) { bestScore = score; best = a; }
-  }
+      const score = (a.n === 0 && ctx.total === 0)
+        ? Infinity
+        : a.mean + exploration * Math.sqrt(Math.log(ctx.total + 1) / Math.max(a.n, 1));
+      if (score > bestScore) { bestScore = score; best = a; }
+    }
   return { alpha: best.alpha, context, score: bestScore, n: best.n, mean: best.mean };
 }
 
