@@ -106,6 +106,50 @@
 - `www/sw.js`: ASSETS + `adaptive-state.js` (тест покрытия модулей).
 - Коммит `18d9890` на `feat/ml-state-model` → fast-forward `main` → push `origin/main`.
 
+## ML-7 — service-monitor (DL-004, 2026-12-08, v0.45)
+
+- `www/js/service-monitor.js` (новый, чистое, без DOM): `HISTORY_MAX=120`,
+  `pushHistory(history,point,maxPoints)` (копия без мутации, не-объекты→без
+  добавления, не-массив→пусто, срез по maxPoints), `buildMonitorData(state,opts)`
+  (`S_struct/eventsCount/lastReward/moodBias` с дефолтами 0.5/0/0/0, `C_tension`
+  null-safe, `deltaH`, `capsuleCount` с приоритетом `opts.capsuleCount`,
+  `features` null-safe, `history` копия, `now`), `buildSparklinePath(values,w,h,opts)`
+  (пусто→'', одна точка→горизонталь по центру, min/max/range||1, M/L c toFixed(2)).
+- `test/service-monitor.test.js` (12): pushHistory 5 веток (порядок, мутация,
+  срез maxPoints=3, не-объекты null/'x', не-массив→[{t:1}]), buildMonitorData
+  дефолты / полный state+mood / opts.capsuleCount-приоритет, sparkline пусто /
+  одна точка (M 0 10.00 L 100 10.00) / мульти (startsWith M 0, L 50.00, L 100.00)
+  / кастомный min=-1 max=1 (M 0.00 20.00 … L 100.00 0.00).
+- `npm test` 497/497 (485 + 12; правка одного ассерт-литерала в тесте по факту
+  прогона — ниже).
+- `www/index.html`: import `pushHistory/buildMonitorData/buildSparklinePath`;
+  `state.mlHistory=[]` в init (пустой при старте); render() после `state.lastMood
+  = mood` — дельта-push `{t:now,S,state.S_struct,C:mood.C_tension}` через
+  pushHistory (только при изменении S или C, HISTORY_MAX капает историю; push на
+  каждом render() по контракту пасты 3.3, не только при открытом мониторе);
+  `renderLearningTab()` (ML-панель: S_struct, C_tension, moodBias 1 зн., ΔH ветки
+  °, Капсула, События, Последняя награда 2 зн. + svg-спарклайн S по истории
+  240×40 min0/max1, `path d=spark`) объявлена в IIFE монитора (hoist до
+  renderTab); ветка learning в renderTab: `await renderLearning(body,footer)` +
+  `body.insertAdjacentHTML('beforeend', renderLearningTab())` — панель добавлена
+  к существующему экрану «выученные слова» M7, не заменяет его.
+- CSS `.ml-panel/.ml-row/.ml-row b/.ml-spark` в `<style>` index.html (после
+  `.setting-row` блока; `.ml-spark` цвет oklch(var(--accent-l) var(--accent-c)
+  var(--accent-h)) — маркер в тон листа).
+- `www/sw.js`: ASSETS + service-monitor.js (тест покрытия модулей).
+- Версия `APP_VERSION 'v0.44'` → `'v0.45'`, package.json 0.4.4 → 0.4.5. Коммит
+  `16c6cb7` (`feat/service-monitor`) → ff `main` → push `origin main` + ветка
+  `feat/service-monitor`.
+- `DEVELOPER_LOG.md`: DL-004 → DONE (v0.45).
+- Вне этапа (правка по факту прогона, не строк кода): тест пасты §2
+  `startsWith('M 0 20.00')` противоречил собственному модулю пасты §1
+  (`x.toFixed(2)` → `'M 0.00 20.00'`; соседние ассертs `L 100.00 0.00`/`L 50.00`
+  уже в .00-формате, тесты 453/454 с вербатим-модулем прошли) → литерал приведён
+  к `'M 0.00 20.00'`; намерение (min=-1 → y=низ, max=1 → y=верх) сохранено.
+  Модуль service-monitor.js дословно из пасты.
+- Вне этапа: DL-005 user-prior-calibration (чистая математика decay 14 дней —
+  следующая по плану), DL-001/002/006.
+
 ## ML-6 — mood-bias-slider (DL-003, 2026-12-08, v0.44)
 
 - `www/js/mood-bias.js` (новый, чистое): `MOOD_BIAS_KEY='livenotepad.moodBias'`,

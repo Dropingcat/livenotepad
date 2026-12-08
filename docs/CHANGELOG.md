@@ -1,5 +1,24 @@
 # Изменения
 
+## 2026-12-08 — feat(service-monitor): DL-004 вкладка «Обучение» (монитор ML), v0.45
+- `www/js/service-monitor.js` (новый, чистые функции, без DOM): `HISTORY_MAX=120`,
+  `pushHistory` (без мутации, не-объекты/не-массив→пусто, срез по maxPoints),
+  `buildMonitorData(state,opts)` (дефолты, C_tension|null, capsuleCount приоритет
+  opts, features null-safe, history-копия), `buildSparklinePath` (пусто/одна
+  точка/мульти/кастомный min-max, toFixed(2)).
+- `test/service-monitor.test.js` (12); `npm test` 497/497.
+- `www/index.html`: import, `state.mlHistory=[]`, render() дельта-push истории
+  после `state.lastMood=mood` (HISTORY_MAX=120 капает), `renderLearningTab()`
+  (числа + svg-спарклайн S по истории, вкладка «Обучение» = M7 экран + панель,
+  append не замена), CSS `.ml-panel/.ml-row/.ml-spark` (oklch-маркер).
+- `www/sw.js`: ASSETS + service-monitor.js. `APP_VERSION 'v0.45'`, package.json
+  0.4.4 → 0.4.5. `DEVELOPER_LOG.md` DL-004 → DONE (v0.45).
+- Коммит `16c6cb7` (`feat/service-monitor`) → ff `main` → push `main` + ветка.
+- Правка по факту прогона: литерал теста `startsWith('M 0 20.00')` →
+  `'M 0.00 20.00'` (внутреннее противоречие пасты: модуль §1 toFixed(2); модуль
+  вербатим, намерение теста сохранено).
+- Вне этапа: DL-005 (decay полураспад 14 дней, чистая математика) следующая.
+
 ## 2026-12-08 — feat(mood-bias-slider): DL-003 ползунок «Характер листа», v0.44
 - `www/js/mood-bias.js` (новый, чистый): `clampBias`/`loadBias`/`saveBias`
   (storage-инъекция, клип ±1, битое→0), `biasToLabel` (Поток/Авто/Фокус),
