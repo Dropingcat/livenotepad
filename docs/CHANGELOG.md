@@ -1,5 +1,21 @@
 # Изменения
 
+## 2026-12-08 — feat(mood-bias-slider): DL-003 ползунок «Характер листа», v0.44
+- `www/js/mood-bias.js` (новый, чистый): `clampBias`/`loadBias`/`saveBias`
+  (storage-инъекция, клип ±1, битое→0), `biasToLabel` (Поток/Авто/Фокус),
+  `biasToAriaValueText`.
+- `test/mood-bias.test.js` (11); `npm test` 485/485.
+- `www/index.html`: state.moodBias = loadBias(window.localStorage) при старте
+  (0 без ползунка = v0.43); renderSettings .setting-row + wiring (value/label/
+  aria-valuetext, oninput → saveBias+state.moodBias+render() → oklch-маркер
+  листа двигается через computeMood bias).
+- CSS .setting-row/.setting-label/.setting-value/#moodBiasSlider (accent-color
+  oklch(var(--accent-l) var(--accent-c) var(--accent-h))).
+- `www/sw.js`: ASSETS + mood-bias.js. `APP_VERSION 'v0.44'`, package.json
+  0.4.3 → 0.4.4. `DEVELOPER_LOG.md` DL-003 → DONE (v0.44).
+- Коммит `5877ff6` (`feat/mood-bias-slider`) → ff `main` → push `main` + ветка.
+- Вне этапа: DL-001/002/004/005/006 по плану (DL-004 теперь разблокирован).
+
 ## 2026-12-08 — feat(platform-adapter): DL-000 (адаптер платформ), v0.43
 - `DEVELOPER_LOG.md` (новый): журнал контрактов DL-000..DL-006; Platform Matrix
   WEB-M/WEB-D/APK + EXT (browser-extension, собственный хост `extension/`);

@@ -106,6 +106,33 @@
 - `www/sw.js`: ASSETS + `adaptive-state.js` (тест покрытия модулей).
 - Коммит `18d9890` на `feat/ml-state-model` → fast-forward `main` → push `origin/main`.
 
+## ML-6 — mood-bias-slider (DL-003, 2026-12-08, v0.44)
+
+- `www/js/mood-bias.js` (новый, чистое): `MOOD_BIAS_KEY='livenotepad.moodBias'`,
+  `MOOD_BIAS_MIN/MAX` ±1, `clampBias` (NaN/нечисла→0), `loadBias(storage)`
+  (getItem→parseFloat→клип, битое/пустое/null→0), `saveBias(storage,value)`
+  (клип+setItem, без storage не падает, возвращает клип), `biasToLabel`
+  (≤-0.6 Поток / ≥0.6 Фокус / иначе Авто), `biasToAriaValueText`.
+- `test/mood-bias.test.js` (11): clamp диапазон/NaN/нечисла, loadBias 5 веток,
+  saveBias пишет-клип/без storage, label крайние+середина, aria содержит метку.
+- `npm test` 485/485 (474 + 11).
+- `www/index.html`: import 4 функции; `state.moodBias = loadBias(window.localStorage)`
+  (восстановление при старте, дефолт 0 без ползунка — поведение v0.43); в
+  renderSettings `.setting-row` (label for, range -1..1 step 0.1, aria-label,
+  `#moodBiasLabel`); wiring после monRefresh: value/label/aria-valuetext из
+  state, oninput → saveBias(localStorage)+state.moodBias+render() (computeMood
+  читает state.moodBias как bias — ползунок двигает oklch-маркер листа).
+- CSS `.setting-row/.setting-label/.setting-value/#moodBiasSlider`
+  (accent-color oklch(var(--accent-l) var(--accent-c) var(--accent-h))) — в
+  index.html <style> (платформенный platform.css не тронут: ползунок — chrome
+  настроек, не адаптер).
+- `www/sw.js`: ASSETS + mood-bias.js.
+- Версия `APP_VERSION 'v0.44'`, package.json 0.4.3 → 0.4.4. Коммит `5877ff6`
+  (`feat/mood-bias-slider`) → ff `main` → push `origin main` + ветка.
+- `DEVELOPER_LOG.md`: DL-003 → DONE (v0.44).
+- Вне этапа: DL-001 renderNoteRow, DL-002 IGNORE_CAPSULE (Ждёт DL-001), DL-004
+  service-monitor (ждёт DL-003 — теперь закрыт), DL-005, DL-006.
+
 ## ML-5 — platform-adapter (DL-000, 2026-12-08, v0.43)
 
 - `DEVELOPER_LOG.md` (новый, корень репо): журнал контрактов DL-000..DL-006 с Platform
