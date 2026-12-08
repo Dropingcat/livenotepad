@@ -1,5 +1,12 @@
 # Изменения
 
+## 2026-12-08 — test(bandit-policy): холодная рука в warm-контексте исследуется (7a23c01, DL-006 красный→зелёный)
+- По правилу пользователя («сначала тест, потом фикс chooseArm, не „на всякий случай“»): добавлен тест (test/bandit-policy.test.js) — warm-контекст total>0, обученная 0.02 (mean -1, n=5), холодная 0.08 (n=0), exploration 0.5 → выбор 0.08; на прежнем sentinel красный (№97: выбиралась обученная 0.02, холодная не исследовалась).
+- Фикс www/js/bandit-policy.js chooseArm: n=0 → Infinity только при ctx.total===0 (первый шаг контекста обязан взять руку + без NaN log(1)/0); при total>0 конечный счёт с полом max(n,1) — холодная исследуема, но не перетирает обученный лучший (тесты 88/90/560 держатся; противоречие пасты §2 «Infinity sentinel» vs тест 90 разрешено в пользу обоих).
+- Не доказательство прод-сходимости: засев warm n=1 в runSyntheticBandit только защита синтетики от sentinel (детерминизм seed сохранён) — записано в DEVELOPER_LOG DL-006.
+- `node --test` 584/584 (583 + 1; красный→зелёный факт прогона: 583/584 до фикса, 584/584 после).
+- Вне этапа: DL-001..DL-006 (DONE v0.44-v0.48), ML-9..ML-11.
+
 ## 2026-12-08 — feat(contextual-bandits): DL-002 ignore-capsule-toast + DL-006 bandit/synthetic/training, v0.48 (8f076f1)
 - Совместный залив двух паст (index.html/sw.js/ml-config.js/DEVELOPER_LOG пересекаются — одна запись истории, журнал DL-006; ветка feat/contextual-bandits → ff main → push main + ветка).
 - DL-002: capsule-ui.js shouldEmitIgnore/markIgnoreEmitted/ignoreEmitted (toggleCapsule не сбрасывает appearedBranchKey — видимость≠открытие; trackCapsuleAppearance сбрасывает ignoreEmitted); ml-config.js capsule.ignoreWindowMs 30000 [5000,120000]; index.html showCapsuleToast («Свернул в капсулу · N»/«Развернуть» → UNDO_AUTO_COLLAPSE; таймер windowMs+500 → IGNORE_CAPSULE, markIgnoreEmitted), render() — тост только при переходе «нет→есть», capsule===null чистит таймер; state.capsuleIgnoreTimer. +7 тестов (capsule-ui.test.js).
