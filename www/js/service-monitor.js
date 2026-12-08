@@ -1,6 +1,8 @@
 // www/js/service-monitor.js
 // Чистые функции монитора обучения. Без DOM.
 
+import { getConfigValue } from './ml-config.js';
+
 export const HISTORY_MAX = 120;
 
 export function pushHistory(history, point, maxPoints = HISTORY_MAX) {
@@ -12,7 +14,7 @@ export function pushHistory(history, point, maxPoints = HISTORY_MAX) {
 }
 
 export function buildMonitorData(state, opts = {}) {
-  const { now = Date.now(), history, features, mood, capsuleCount } = opts;
+  const { now = Date.now(), history, features, mood, capsuleCount, mlConfig } = opts;
   const s = Number.isFinite(state?.S_struct) ? state.S_struct : 0.5;
   const e = Number.isFinite(state?.eventsCount) ? state.eventsCount : 0;
   const r = Number.isFinite(state?.lastReward) ? state.lastReward : 0;
@@ -30,7 +32,13 @@ export function buildMonitorData(state, opts = {}) {
       ? capsuleCount
       : (Number.isFinite(state?.capsuleCount) ? state.capsuleCount : 0),
     history: Array.isArray(history) ? history.slice() : [],
-    now,
+        config: {
+          thetaSurface: getConfigValue(mlConfig, 'salience.thetaSurface'),
+          collapseBase: getConfigValue(mlConfig, 'collapse.base'),
+          collapseRange: getConfigValue(mlConfig, 'collapse.range'),
+          alpha: getConfigValue(mlConfig, 'sStruct.alpha'),
+        },
+        now,
   };
 }
 

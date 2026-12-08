@@ -68,6 +68,21 @@
   - `clampBias` в `context-mood.js` + тесты монотонности.
 - Инвариант: `bias = 0` → поведение идентично v0.42.
 
+## DL-004a — ml-config.js: единые дефолты и границы ML
+- Статус: DONE (v0.45)
+- Ветка: feat/service-monitor
+- Platforms: все (ядро, без UI)
+- Контракт: ML_DEFAULTS, ML_BOUNDS, clampConfigValue, resolveConfig, loadConfig, saveConfig, getConfigValue + 15 тестов (границы у каждого ключа, дефолт внутри границ, клип, нечисло→дефолт, неизвестный ключ как есть, resolve без/с оверрайдами/неизвестные ключи, load пусто/чтение/битый JSON, round-trip, save клипует, getConfigValue из конфига/fallback).
+- Инвариант: без конфига все модули работают на дефолтах (обратная совместимость).
+- Зависимости: нет. Заложен под DL-004b (монитор показывает пороги) и DL-005 (калибровка клипует результат).
+
+## DL-004b — service-monitor.js: вкладка «Обучение» показывает пороги
+- Статус: DONE (v0.45)
+- Ветка: feat/service-monitor
+- Platforms: WEB-M, APK (вкладки сверху), WEB-D (вкладки слева), EXT — свой хост
+- Контракт: buildMonitorData возвращает config-блок (thetaSurface/collapseBase/collapseRange/alpha из state.mlConfig через getConfigValue) + 12 тестов; вкладка «Обучение» = M7-экран «выученные слова» + ML-панель (S_struct, C_tension, moodBias, ΔH, Капсула, События, Последняя награда, θ surface, α, спарклайн S по mlHistory, HISTORY_MAX=120 дельта-push в render()).
+- Зависимости: DL-004a. Инвариант: монитор только читает state.mlConfig, не мутирует ML.
+
 ## DL-004 — Сервисный монитор как отдельная вкладка
 - Статус: DONE (v0.45)
 - Ветка: feat/service-monitor
@@ -79,8 +94,18 @@
   - Тесты: `buildMonitorData` чистые.
 - Зависимости: DL-003 (нужен `moodBias` для отображения).
 
-## DL-005 — user-prior-calibration
-- Статус: BACKLOG
+## DL-005 — ml-calibration.js: калибровка по статистике
+- Статус: DONE (v0.46)
+- Ветка: feat/user-prior-calibration
+- Platforms: все три (ядро; UI не меняется — только счёт правок калибровки во вкладке «Обучение»), EXT — ядро делит
+- Контракт:
+  - `appendSalienceSample`, `shouldRecalibrate`, `calibrateThetaSurface`, `calibrateAlpha`, `computeCalibration` + 16 тестов.
+  - `thetaSurface` подстраивается по фактической доле surfaced (> target → рост, < target → падение); `alpha` — по волатильности S_struct (высокая → уменьшение, низкая → рост; targetStdDev=0.03).
+  - Автовызов в `applyMlEvent` раз в `eventsCount - lastCalibrationAtEvents >= intervalEvents` (дефолт 20; false при i<=0/NaN).
+  - Результат клипуется `resolveConfig` в ML_BOUNDS и пишется в localStorage через saveConfig; computeCalibration не мутирует входящий config; сбор сэмпла в render() после partitionNotes (SALIENCE_STATS_MAX=200 капает).
+- Зависимости: DL-004a (ml-config). Инвариант: без накопленной статистики (samples < minSamples или totalOpen=0) config не меняется (changes=[]); любые изменения в границах ML_BOUNDS.
+
+## DL-006 — Contextual Bandits
 - Ветка: feat/user-prior-calibration
 - Platforms: все три (ядро, UI не меняется), EXT — ядро делит
 - Контракт:

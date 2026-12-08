@@ -383,6 +383,8 @@ import { applyAuditEventTo } from './js/audit.js';
 import { computeMood, cssVarsForMood } from './js/context-mood.js';
 import { applyPlatformClass, hapticLight, shareText, safeAreaInsets } from './js/platform.js';
 import { loadBias, saveBias, biasToLabel, biasToAriaValueText } from './js/mood-bias.js';
+import { loadConfig, saveConfig, getConfigValue } from './js/ml-config.js';
+import { appendSalienceSample, shouldRecalibrate, computeCalibration } from './js/ml-calibration.js';
 import { pushHistory, buildMonitorData, buildSparklinePath } from './js/service-monitor.js';
 import {
   initialCapsuleState, toggleCapsule, closeCapsuleOnSheetChange,
@@ -395,7 +397,7 @@ import {
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './js/action-log.js';
 import { UserOverrideService } from './js/learning-service.js';
 
-const APP_VERSION = 'v0.45';
+const APP_VERSION = 'v0.46';
 
 let diagTapCount = 0;
 let diagTapTimer = null;
@@ -899,10 +901,25 @@ function collectContext(text) {
   };
 }
 
-const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), mlHistory: [], lastMood: null };
+const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null };
 const addQueue = createSerialQueue();
 
 function liveSheet() { return filterLiveSheet(state.notes, Date.now()); }
+
+function applyMlEvent(ev) {
+  const next = applyAuditEventTo(state, ev);
+  state.S_struct = next.S_struct;
+  state.eventsCount = next.eventsCount;
+  state.lastReward = next.lastReward;
+
+  const interval = getConfigValue(state.mlConfig, 'calibration.intervalEvents');
+  if (shouldRecalibrate(state.eventsCount, state.lastCalibrationAtEvents, interval)) {
+    const cal = computeCalibration(state, { config: state.mlConfig });
+    state.mlConfig = cal.config;
+    state.lastCalibrationAtEvents = state.eventsCount;
+    saveConfig(window.localStorage, state.mlConfig);
+  }
+}
 
 function generateId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -1131,10 +1148,7 @@ function switchSheetTo(key) {
     Audit.log({ type: 'UI', source: 'ui', result: 'ok', details: { action: 'sheetSwitch', sheet: key ?? 'main' } });
     if (key != null) {
       const ev = makeEvent({ type: 'OPEN_BRANCH_SHEET', source: 'ui', result: 'ok', details: { sheet: key } });
-      const next = applyAuditEventTo(state, ev);
-      state.S_struct = next.S_struct;
-      state.eventsCount = next.eventsCount;
-      state.lastReward = next.lastReward;
+            applyMlEvent(ev);
     }
   }
 
@@ -1199,14 +1213,19 @@ async function render() {
           state.mlHistory = pushHistory(state.mlHistory, nextMl);
         }
         // Просачивание: surfaced — на лист, остальное — капсула (аккордеон UI — позже)
-    const { surfaced, capsule } = partitionNotes(open, {
-      S_struct: state.S_struct ?? 0.5,
-      salienceFn: (note, o) => computeSalience(note, { now: o.now }),
-    });
+                const openCountBefore = open.length;
+            const { surfaced, capsule } = partitionNotes(open, {
+          S_struct: state.S_struct ?? 0.5,
+          thetaSurface: getConfigValue(state.mlConfig, 'salience.thetaSurface'),
+          salienceFn: (note, o) => computeSalience(note, { now: o.now }),
+        });
     open.length = 0;
         open.push(...surfaced);
         state.capsuleCount = capsule ? capsule.count : 0;
-        state.capsuleUi = trackCapsuleAppearance(state.capsuleUi, !!capsule, activeKey, now);
+                if (openCountBefore > 0) {
+                  state.salienceStats = appendSalienceSample(state.salienceStats, { openCount: openCountBefore, surfacedCount: surfaced.length, t: now });
+                }
+                state.capsuleUi = trackCapsuleAppearance(state.capsuleUi, !!capsule, activeKey, now);
   open.sort((a,b) => {
     const sa = DueStateCalculator.sortKey(DueStateCalculator.of(a, now));
     const sb = DueStateCalculator.sortKey(DueStateCalculator.of(b, now));
@@ -1336,13 +1355,10 @@ async function render() {
       state.capsuleUi = toggleCapsule(state.capsuleUi, activeKey, Date.now());
       if (emitUndo && activeKey != null) {
         const ev = makeEvent({
-          type: 'UNDO_AUTO_COLLAPSE', source: 'ui', result: 'ok',
-          details: { sheet: activeKey },
-        });
-        const next = applyAuditEventTo(state, ev);
-        state.S_struct = next.S_struct;
-        state.eventsCount = next.eventsCount;
-        state.lastReward = next.lastReward;
+                  type: 'UNDO_AUTO_COLLAPSE', source: 'ui', result: 'ok',
+                  details: { sheet: activeKey },
+                });
+                applyMlEvent(ev);
       }
       render();
     };
@@ -1611,11 +1627,8 @@ function openBranchMenu(noteId, x, y) {
             Corrections.correct(note, br, Date.now(), originalSeedConf);
             Audit.log({ ts: Date.now(), type: 'REASSIGN_BRANCH', source: 'ui', result: 'ok', noteId: note.id, details: { from: fromBranch, to: br } });
             const ev = makeEvent({ type: 'REASSIGN_BRANCH', source: 'ui', result: 'ok', noteId: note.id, details: { from: fromBranch, to: br } });
-            const next = applyAuditEventTo(state, ev);
-            state.S_struct = next.S_struct;
-            state.eventsCount = next.eventsCount;
-            state.lastReward = next.lastReward;
-            menu.classList.remove('visible');
+                        applyMlEvent(ev);
+                        menu.classList.remove('visible');
     };
   });
 }
@@ -1853,37 +1866,44 @@ const Monitor = (() => {
   }
 
   function renderLearningTab() {
-    const data = buildMonitorData(state, {
-      history: state.mlHistory,
-      features: state.lastMood?.features ?? null,
-      mood: state.lastMood ?? null,
-      capsuleCount: state.capsuleCount,
-    });
+      const data = buildMonitorData(state, {
+        history: state.mlHistory,
+        features: state.lastMood?.features ?? null,
+        mood: state.lastMood ?? null,
+        capsuleCount: state.capsuleCount,
+        mlConfig: state.mlConfig,
+      });
 
-    const spark = buildSparklinePath(
-      data.history.map((p) => p.S),
-      240, 40, { min: 0, max: 1 }
-    );
+      const spark = buildSparklinePath(
+        data.history.map((p) => p.S),
+        240, 40, { min: 0, max: 1 }
+      );
 
-    const fmt = (v, d = 3) => (v == null ? '—' : Number(v).toFixed(d));
+      const fmt = (v, d = 3) => (v == null ? '—' : Number(v).toFixed(d));
 
-    return `
-      <div class="ml-panel">
-        <div class="ml-row"><span>S_struct</span><b>${fmt(data.S_struct)}</b></div>
-        <div class="ml-row"><span>C_tension</span><b>${fmt(data.C_tension)}</b></div>
-        <div class="ml-row"><span>moodBias</span><b>${fmt(data.moodBias, 1)}</b></div>
-        <div class="ml-row"><span>ΔH ветки</span><b>${fmt(data.deltaH, 1)}°</b></div>
-        <div class="ml-row"><span>Капсула</span><b>${data.capsuleCount}</b></div>
-        <div class="ml-row"><span>События</span><b>${data.eventsCount}</b></div>
-        <div class="ml-row"><span>Последняя награда</span><b>${fmt(data.lastReward, 2)}</b></div>
-        <div class="ml-spark">
-          <svg viewBox="0 0 240 40" width="100%" height="40" preserveAspectRatio="none">
-            <path d="${spark}" fill="none" stroke="currentColor" stroke-width="1.5"/>
-          </svg>
+          const cal = computeCalibration(state, { config: state.mlConfig });
+          const calCount = cal.changes.length;
+
+          return `
+        <div class="ml-panel">
+          <div class="ml-row"><span>S_struct</span><b>${fmt(data.S_struct)}</b></div>
+          <div class="ml-row"><span>C_tension</span><b>${fmt(data.C_tension)}</b></div>
+          <div class="ml-row"><span>moodBias</span><b>${fmt(data.moodBias, 1)}</b></div>
+          <div class="ml-row"><span>ΔH ветки</span><b>${fmt(data.deltaH, 1)}°</b></div>
+          <div class="ml-row"><span>Капсула</span><b>${data.capsuleCount}</b></div>
+          <div class="ml-row"><span>События</span><b>${data.eventsCount}</b></div>
+          <div class="ml-row"><span>Последняя награда</span><b>${fmt(data.lastReward, 2)}</b></div>
+          <div class="ml-row"><span>θ surface</span><b>${fmt(data.config.thetaSurface, 2)}</b></div>
+          <div class="ml-row"><span>α</span><b>${fmt(data.config.alpha, 2)}</b></div>
+        <div class="ml-row"><span>Калибровка</span><b>${calCount === 0 ? 'без изменений' : `${calCount} правк.`}</b></div>
+          <div class="ml-spark">
+            <svg viewBox="0 0 240 40" width="100%" height="40" preserveAspectRatio="none">
+              <path d="${spark}" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </div>
         </div>
-      </div>
-    `;
-  }
+      `;
+    }
 
   async function renderTab() {
     const body = document.getElementById('monitorBody');
@@ -2737,18 +2757,19 @@ const Monitor = (() => {
         const moodSliderEl = document.getElementById('moodBiasSlider');
         const moodLabelEl = document.getElementById('moodBiasLabel');
         if (moodSliderEl && moodLabelEl) {
-          const initial = state.moodBias ?? 0;
-          moodSliderEl.value = String(initial);
-          moodLabelEl.textContent = biasToLabel(initial);
-          moodSliderEl.setAttribute('aria-valuetext', biasToAriaValueText(initial));
+          const initialBias = state.moodBias ?? 0;
+                moodSliderEl.value = String(initialBias);
+                moodLabelEl.textContent = biasToLabel(initialBias, getConfigValue(state.mlConfig, 'moodBias.labelThreshold'));
+                moodSliderEl.setAttribute('aria-valuetext', biasToAriaValueText(initialBias));
 
           moodSliderEl.oninput = () => {
-            const v = saveBias(window.localStorage, parseFloat(moodSliderEl.value));
-            state.moodBias = v;
-            moodLabelEl.textContent = biasToLabel(v);
-            moodSliderEl.setAttribute('aria-valuetext', biasToAriaValueText(v));
-            render();
-          };
+                  const v = saveBias(window.localStorage, parseFloat(moodSliderEl.value));
+                  state.moodBias = v;
+                  const threshold = getConfigValue(state.mlConfig, 'moodBias.labelThreshold');
+                  moodLabelEl.textContent = biasToLabel(v, threshold);
+                  moodSliderEl.setAttribute('aria-valuetext', biasToAriaValueText(v, threshold));
+                  render();
+                };
         }
       }
 

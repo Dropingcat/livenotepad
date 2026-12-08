@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   HISTORY_MAX, pushHistory, buildMonitorData, buildSparklinePath,
 } from '../www/js/service-monitor.js';
+import { resolveConfig } from '../www/js/ml-config.js';
 
 test('pushHistory: добавляет точку', () => {
   const h = pushHistory([], { t: 1, S: 0.5 });
@@ -42,13 +43,15 @@ test('buildMonitorData: пустой state → дефолты', () => {
   assert.equal(d.moodBias, 0);
   assert.equal(d.C_tension, null);
   assert.equal(d.capsuleCount, 0);
-  assert.deepEqual(d.history, []);
-});
+    assert.deepEqual(d.history, []);
+    assert.equal(d.config.alpha, 0.08);
+  });
 
-test('buildMonitorData: полный state + mood', () => {
+test('buildMonitorData: полный state + mood + config', () => {
+  const cfg = resolveConfig({ 'salience.thetaSurface': 2.0, 'sStruct.alpha': 0.15 });
   const d = buildMonitorData(
     { S_struct: 0.7, eventsCount: 40, lastReward: 0.4, moodBias: -0.3, capsuleCount: 9 },
-    { mood: { C_tension: 0.6, deltaH: 12 }, features: { f_due: 0.3 }, history: [{ t: 1 }] }
+    { mood: { C_tension: 0.6, deltaH: 12 }, features: { f_due: 0.3 }, history: [{ t: 1 }], mlConfig: cfg }
   );
   assert.equal(d.S_struct, 0.7);
   assert.equal(d.eventsCount, 40);
@@ -57,7 +60,8 @@ test('buildMonitorData: полный state + mood', () => {
   assert.equal(d.C_tension, 0.6);
   assert.equal(d.deltaH, 12);
   assert.equal(d.capsuleCount, 9);
-  assert.deepEqual(d.history, [{ t: 1 }]);
+  assert.equal(d.config.thetaSurface, 2.0);
+  assert.equal(d.config.alpha, 0.15);
 });
 
 test('buildMonitorData: opts.capsuleCount приоритетнее state', () => {

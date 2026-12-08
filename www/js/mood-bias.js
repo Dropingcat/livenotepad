@@ -1,6 +1,8 @@
 // www/js/mood-bias.js
 // Чистые функции для ползунка «Характер листа». Без DOM, без прямого localStorage.
 
+import { ML_DEFAULTS } from './ml-config.js';
+
 export const MOOD_BIAS_KEY = 'livenotepad.moodBias';
 export const MOOD_BIAS_MIN = -1;
 export const MOOD_BIAS_MAX = 1;
@@ -31,13 +33,13 @@ export function saveBias(storage, value) {
   return v;
 }
 
-export function biasToLabel(value) {
+export function biasToLabel(value, threshold = ML_DEFAULTS['moodBias.labelThreshold']) {
   const v = clampBias(value);
-  if (v <= -0.6) return 'Поток';
-  if (v >= 0.6) return 'Фокус';
+  if (v <= -threshold) return 'Поток';
+  if (v >= threshold) return 'Фокус';
   return 'Авто';
 }
 
-export function biasToAriaValueText(value) {
-  return `Характер листа: ${biasToLabel(value)}`;
+export function biasToAriaValueText(value, threshold = ML_DEFAULTS['moodBias.labelThreshold']) {
+  return `Характер листа: ${biasToLabel(value, threshold)}`;
 }
