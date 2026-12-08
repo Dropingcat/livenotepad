@@ -27,7 +27,7 @@
 ## DL-000 — platform.js: адаптер платформы
 - Статус: DONE (v0.43)
 - Ветка: feat/platform-adapter
-- Platforms: WEB-M, WEB-D, APK (EXT — собственный хост, вне `www/js/*`)
+- Platforms: WEB-M, WEB-D, APK (EXT — собственный хост, вне `www/js/*`). Android: **build outside repo** — `android/` gitignored (проверка 2026-12-08: `git ls-tree origin/main` → 0 путей `android/*`, веток `*android*` нет; локальная папка `android/` существует вне истории, APK в репо не залит — кодер не ищет android/ в origin/main).
 - Контракт:
   - `www/js/platform.js` — чистые функции: `detectPlatform`, `getPlatform`, `hapticLight`, `shareText`, `safeAreaInsets`, `applyPlatformClass`.
   - Никаких `if (platform)` в `index.html` — только вызовы адаптера (прямые `navigator.share`/`window.__hapticLight` заменены на `shareText`/`hapticLight`).
@@ -37,6 +37,21 @@
 - Инвариант: без адаптера всё работает как в v0.42 (no-op).
 
 ## DL-001 — renderNoteRow как общий helper
+- Статус: DONE (v0.47)
+- Ветка: refactor/render-note-row
+- Platforms: WEB-M (инвариант: вид строки не меняется), WEB-D, APK (EXT — делит www/js/*, где импортируется)
+- Контракт:
+  - `www/js/render-note-row.js` — `escapeHtml`, `renderNoteRow(note, opts) -> string` (без DOM/IDB).
+  - `opts.variant: 'sheet' | 'capsule' | 'panel'`; default-опции дают HTML базовой строки (тест 4: `class="note"` data-id + `.note-text`, без обёрток/бейджей).
+  - Sheet-строка render() перенесена побайтово: опции compat {classes:{completed:'closed'}, swipeBg:true, branch:true, branchStyleFn, bodyWrap:true, dueHtml, diagHtml} — отличий от шаблона до DL-001 нет (escapeHtml на style не меняет вывод: branchStyle отдаёт цвет/пусто).
+  - Капсула: тот же helper `variant:'capsule'` (class `capsule-note note--capsule`, data-id escapeHtml; текст экранируется — строгое улучшение, инвариант DL-001 про sheet-строку WEB-M).
+  - CSS: `.note--capsule` (значения .capsule-note), `.note--panel` (заглушка-алиас); `.capsule-note` правило сохранено алиасом.
+  - 16 тестов: escapeHtml 5 спецсимволов + null/undefined, renderNoteRow null/undefined/'x' → '', базовый sheet, completed-класс, capsule/panel variant, экранирование текста, branch badge со style, branchName null, due badge, due null, pinned, showPin=false, showCompleted=false, кастомные классы.
+- Зависимости: нет (новый модуль + 1 строка ASSETS + точечные правки render(); обработчики note-edit/swipe/long-press не трогались — структура `.note[data-id]`/`.note-text` сохранена).
+- Инвариант: вид sheet-строки в WEB-M не меняется — helper подстроен под текущий шаблон (render() не менялся семантически; золотая сверка `.note` outerHTML — ручной шаг пользователя, браузер не исполнялся).
+- Вне этапа: DL-002 (тост «Свернул в капсулу · N» + IGNORE_CAPSULE через applyMlEvent — ждёт DL-001), DL-006.
+
+## DL-002 — IGNORE_CAPSULE: тост «капсула свёрнута»
 - Статус: BACKLOG
 - Ветка: refactor/render-note-row
 - Platforms: WEB-M, WEB-D, APK

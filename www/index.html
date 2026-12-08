@@ -79,11 +79,13 @@ html, body {
     border-top: 1px solid var(--border, rgba(255,255,255,0.06));
   }
   .capsule-note {
-    padding: 6px 0;
-    font-size: 14px;
-    color: var(--text);
-    opacity: 0.85;
-  }
+      padding: 6px 0;
+      font-size: 14px;
+      color: var(--text);
+      opacity: 0.85;
+    }
+    .note--capsule { font-size: 13px; opacity: 0.85; padding: 6px 0; }
+    .note--panel { /* вариант строки «панель» (desktop), DL-001: рендер из renderNoteRow variant:'panel' */ }
   @supports not (color: oklch(0 0 0)) {
     .capsule { border-left-color: var(--muted); }
         }
@@ -385,6 +387,7 @@ import { applyPlatformClass, hapticLight, shareText, safeAreaInsets } from './js
 import { loadBias, saveBias, biasToLabel, biasToAriaValueText } from './js/mood-bias.js';
 import { loadConfig, saveConfig, getConfigValue } from './js/ml-config.js';
 import { appendSalienceSample, shouldRecalibrate, computeCalibration } from './js/ml-calibration.js';
+import { renderNoteRow } from './js/render-note-row.js';
 import { pushHistory, buildMonitorData, buildSparklinePath } from './js/service-monitor.js';
 import {
   initialCapsuleState, toggleCapsule, closeCapsuleOnSheetChange,
@@ -397,7 +400,7 @@ import {
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './js/action-log.js';
 import { UserOverrideService } from './js/learning-service.js';
 
-const APP_VERSION = 'v0.46';
+const APP_VERSION = 'v0.47';
 
 let diagTapCount = 0;
 let diagTapTimer = null;
@@ -1282,8 +1285,15 @@ async function render() {
               if (isOpen) {
                 html += `<div class="capsule-body">`;
                 for (const n of capsule.notes) {
-                  html += `<div class="capsule-note" data-id="${CSS.escape(n.id)}">${n.text}</div>`;
-                }
+                                  html += renderNoteRow(n, {
+                                    variant: 'capsule',
+                                    now,
+                                    classes: { base: 'capsule-note', capsule: 'note--capsule' },
+                                    showBranch: false,
+                                    showDue: false,
+                                    showPin: false,
+                                  });
+                                }
                 html += `</div>`;
               }
               html += `</div>`;
@@ -1417,8 +1427,20 @@ function renderNote(n, now) {
   }
   
   const diagHtml = `<div class="note-diag"><span class="tag">branch: ${n.branch || '?'}</span><span class="tag">conf: ${(n.branchConfidence || 0).toFixed(2)}</span><span class="tag">src: ${n.branchSource || '?'}</span>${n.matchedToken ? `<span class="tag">tok: ${escapeHtml(n.matchedToken)}</span>` : ''}${n.correctionCount ? `<span class="tag">corr: ${n.correctionCount}</span>` : ''}<span class="tag">state: ${dueState}</span></div>${lifetimeHtml}`;
-  return `<div class="note ${closed?'closed':''}" data-id="${escapeHtml(n.id)}"><div class="swipe-bg">${closed ? 'снять' : 'выполнено'}</div><div class="note-branch" style="${branchStyle(n.branch)}"></div><div class="note-body"><div class="note-text">${escapeHtml(n.text)}</div>${dueHtml}${diagHtml}</div></div>`;
-}
+
+    return renderNoteRow(n, {
+      variant: 'sheet',
+      now,
+      classes: { completed: 'closed' },
+      swipeBg: true,
+      swipeBgText: (x) => (x.completedAt != null ? 'снять' : 'выполнено'),
+      branch: true,
+      branchStyleFn: branchStyle,
+      bodyWrap: true,
+      dueHtml: () => dueHtml,
+      diagHtml: () => diagHtml,
+    });
+  }
 
 function renderDeleted(n) {
   return `<div class="note deleted" data-deleted-id="${escapeHtml(n.id)}"><div class="note-branch" style="${branchStyle(n.branch)}"></div><div class="note-body"><div class="note-text">${escapeHtml(n.text)}</div><div class="note-trash-actions"><span class="note-trash-hint">в корзине до полуночи</span><button class="note-restore" data-restore="${escapeHtml(n.id)}">вернуть</button></div></div></div>`;
