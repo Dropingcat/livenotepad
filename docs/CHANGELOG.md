@@ -1,5 +1,15 @@
 # Изменения
 
+## 2026-12-08 — feat(control-system): DL-007 control.js (платформенные input/navigation/lifecycle/viewport), v0.49 (db968f1)
+- `www/js/control.js` (новый): detectControlProfile (APK: hardware-back/capacitor/touch/long-press; WEB-M: history/address-bar/touch; WEB-D: fixed-panel/keyboard/right-click; EXT: host='extension'), installControlSystem (единственная точка listeners, uninstall), getViewportMetrics (usableHeight, не 100vh). `PLATFORMS.EXT` в platform.js (хост говорит сам). Контракт: никаких if(isAPK) вне control.js.
+- `test/control.test.js` — 11 блоков пасты (заголовок «14» — факт 11, в журнале DL-007); index.html: импорт + установка после applyPlatformClass (onBack/onPause/onResume → state.controlProfile) + §5.4 инлайн-Esc при input==='pointer+keyboard' (DL-008 заменит на installShortcuts — без дубля обработчиков); sw.js ASSETS +control.js.
+- `node --test` 595/595 (584+11; paste-arithmetic §8 ошибочна дважды — сумма 595 совпала случайно, задокументировано).
+- Версия v0.49 в трёх местах (const APP_VERSION, `<title>Живой блокнот · v0.49</title>`, package.json 0.4.9 — правило ML-13/третьим местом title).
+- §5.3: букв `isTouch/isMouse` в index.html grep 0 → замена не требовалась (isCompatMouse — слой жестов DL-003, не тронут).
+- Открыто: живой сайт v0.49 после пересборки Pages (DL-002 регламент + §9 DL-007 — Esc/капсула, N-фокус, Ctrl+M — browser_exec при слове), APK фон (proc_f15f6e7dcfe8; решение Releases.v.android/ по факту сборки), DL-008 в очереди пользователя (installShortcuts вместо §5.4, v0.50), publish карточки при факте apk.
+
+## 2026-12-08 — chore(index): title сайта `Живой блокнот · v0.48` синхрон с APP_VERSION (66729e9)
+
 ## 2026-12-08 — chore(index): title сайта `Живой блокнот · v0.48` синхрон с APP_VERSION (66729e9)
 - Живая страница (Pages) отдавала `<title>v0.4` при `APP_VERSION='v0.48'` (плюс в живой served-сборке нет window.__exportTraining и #appVersion — проба шла по старому билду; Pages катит 793cb1b/66729e9 после пуша). Правило bump: <title> + const APP_VERSION + package.json — три места. gh-pages f85c191 title v0.48 проверен на origin.
 - Заливка gh-pages ранее (793cb1b): www-оболочка v0.48 + bandit cold-arm fix (DL-006) — дельта 1 файл (js/bandit-policy.js n-floor).
