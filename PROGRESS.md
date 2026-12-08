@@ -106,6 +106,22 @@
 - `www/sw.js`: ASSETS + `adaptive-state.js` (тест покрытия модулей).
 - Коммит `18d9890` на `feat/ml-state-model` → fast-forward `main` → push `origin/main`.
 
+## ML-10 — android/ в репо (решение пользователя, 2026-12-08, c2ed446)
+
+Пользователь явно: «клади папку андроид в гит хаб» (после моего отчёта 2026-12-08
+«0 путей android/* в origin/main»). `android/` снят с gitignore → отслеживается:
+55 путей в `origin/main` (app/src MainActivity+AndroidManifest+res/, gradle-wrapper,
+build.gradle/settings.gradle/variables.gradle/gradle.properties/proguard-rules,
+capacitor.settings.gradle, capacitor-cordova-android-plugins/src, ассеты drawable/
+mipmap/values/xml — splash/icon 18 png). В истории НЕ держим: `android/.gradle/`,
+`android/.kotlin/`, `android/**/build/*` (регенерируемые кэши/сборки; app/build,
+android/build/reports, plugins/build). Файлов >100M нет (макс <10M; 23M всего
+локально, staged 56 файлов/1005 строк). Ветка `feat/android-in-repo` → ff `main`
+→ push `main` + ветка. `.gitignore` правило `android/` заменено тремя точечными;
+`extension/js/`, `extension/manifest.json` остаются ignored (не android). Тест-гейт
+не менялся (android-контент вне node:test): 544/544. DL-000 Platforms строка
+обновлена: Android IN repo (аннулирован фикс «build outside repo» от того же дня).
+
 ## ML-9 — DL-001 render-note-row (refactor, 2026-12-08, v0.47)
 
 Рефактор, не фича: текущий sheet-шаблон `renderNote()` извлечён в чистый helper

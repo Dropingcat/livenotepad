@@ -27,7 +27,7 @@
 ## DL-000 — platform.js: адаптер платформы
 - Статус: DONE (v0.43)
 - Ветка: feat/platform-adapter
-- Platforms: WEB-M, WEB-D, APK (EXT — собственный хост, вне `www/js/*`). Android: **build outside repo** — `android/` gitignored (проверка 2026-12-08: `git ls-tree origin/main` → 0 путей `android/*`, веток `*android*` нет; локальная папка `android/` существует вне истории, APK в репо не залит — кодер не ищет android/ в origin/main).
+- Platforms: WEB-M, WEB-D, APK (EXT — собственный хост, вне `www/js/*`). Android: **IN repo** с `c2ed446` (2026-12-08, решение пользователя «клади папку андроид в гит хаб»): `android/` отслеживается (55 путей в `origin/main`: `app/src`, gradle-wrapper, build.gradle/settings.gradle/variables.gradle, capacitor.settings.gradle, capacitor-cordova-android-plugins/src, drawable/mipmap/values/xml) — APK-сборочные исходники видны кодеру; в истории НЕ держим регенерируемое: `android/.gradle/`, `android/.kotlin/`, `android/**/build/` (проверка пуша: 0 файлов >100M, максимум <10M; 23M локально, в историю вошло 56 файлов/1005 строк локально-измеренных; до заливки 0 путей `android/*` — фикс «build outside repo» от 2026-12-08 аннулирован: папка в репо). extension/js/ и extension/manifest.json остаются gitignored (не android).
 - Контракт:
   - `www/js/platform.js` — чистые функции: `detectPlatform`, `getPlatform`, `hapticLight`, `shareText`, `safeAreaInsets`, `applyPlatformClass`.
   - Никаких `if (platform)` в `index.html` — только вызовы адаптера (прямые `navigator.share`/`window.__hapticLight` заменены на `shareText`/`hapticLight`).

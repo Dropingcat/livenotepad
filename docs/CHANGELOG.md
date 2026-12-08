@@ -1,5 +1,15 @@
 # Изменения
 
+## 2026-12-08 — feat(android): папка android/ в репозиторий (c2ed446)
+- Явное решение пользователя («клади папку андроид в гит хаб»): корень `.gitignore`
+  снимает `android/` → `android/.gradle/`, `android/.kotlin/`, `android/**/build/`
+  остаются вне истории (регенерируемые кэши/сборки), исходники APK-сборки льются:
+  55 путей в `origin/main`, 56 файлов/1005 строк, 0 файлов >100M (max<10M).
+- `extension/js/`, `extension/manifest.json` — остаются gitignored (не android).
+- DL-000 Platforms: Android IN repo (аннулирован «build outside repo» 2026-12-08).
+- Коммит `c2ed446` (feat/android-in-repo) → ff `main` → push `main` + ветка.
+- Тест-гейт не менялся (android вне node:test): 544/544.
+
 ## 2026-12-08 — refactor(render-note-row): DL-001 извлечение строки заметки в helper, v0.47
 - `www/js/render-note-row.js` (новый, чистый, без DOM/IDB): `escapeHtml` (5 спецсимволов),
   `renderNoteRow(note, opts)` — variant sheet/capsule/panel, бейджи branch/due/pin
