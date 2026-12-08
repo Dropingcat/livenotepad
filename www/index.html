@@ -49,8 +49,44 @@ html, body {
 }
 @supports not (color: oklch(0 0 0)) {
   .capsule-count { border-left-color: var(--muted); }
-}
-#app { height: 100%; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; position: relative; }
+  }
+  .capsule {
+    margin: 8px 0;
+    border-radius: 10px;
+    background: var(--surface);
+    border-left: 3px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));
+    transition: border-color 1.5s ease;
+  }
+  .capsule-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    cursor: pointer;
+    user-select: none;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .capsule-head .chev {
+    transition: transform 0.2s ease;
+  }
+  .capsule-head .chev.open {
+    transform: rotate(90deg);
+  }
+  .capsule-body {
+    padding: 0 12px 10px;
+    border-top: 1px solid var(--border, rgba(255,255,255,0.06));
+  }
+  .capsule-note {
+    padding: 6px 0;
+    font-size: 14px;
+    color: var(--text);
+    opacity: 0.85;
+  }
+  @supports not (color: oklch(0 0 0)) {
+    .capsule { border-left-color: var(--muted); }
+    }
+    #app { height: 100%; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; position: relative; }
 header { padding: 20px 20px 6px; flex-shrink: 0; position: relative; }
 .date-title { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
 .date-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -330,13 +366,33 @@ import { computeSalience } from './js/adaptive-state.js';
 import { applyAuditEventTo } from './js/audit.js';
 import { computeMood, cssVarsForMood } from './js/context-mood.js';
 import {
+  initialCapsuleState, toggleCapsule, closeCapsuleOnSheetChange,
+  trackCapsuleAppearance, shouldEmitUndo,
+} from './js/capsule-ui.js';
+import {
   makeEvent, errorEvent, createSessionId, getOrCreateDeviceId,
   truncateText, buildAuditExport, createFallbackQueue, flushAuditQueue, readAuditLogs, DEFAULT_FALLBACK_KEY
 } from './js/audit.js';
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './js/action-log.js';
 import { UserOverrideService } from './js/learning-service.js';
 
-const APP_VERSION = 'v0.41';
+const APP_VERSION = 'v0.42';
+
+let diagTapCount = 0;
+let diagTapTimer = null;
+
+window.handleVersionTap = function handleVersionTap() {
+  diagTapCount++;
+  clearTimeout(diagTapTimer);
+  diagTapTimer = setTimeout(() => { diagTapCount = 0; }, 1500);
+  if (diagTapCount >= 7) {
+    diagTapCount = 0;
+    state.diagMode = !state.diagMode;
+    toast(state.diagMode ? 'Монитор открыт' : 'Монитор скрыт');
+    if (!state.diagMode) document.body.classList.remove('diag-on');
+    render();
+  }
+};
 
 const DB = (() => {
   let db = null;
@@ -824,7 +880,7 @@ function collectContext(text) {
   };
 }
 
-const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, moodBias: 0, lastMood: null, capsuleCount: 0 };
+const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: 0, lastMood: null };
 const addQueue = createSerialQueue();
 
 function liveSheet() { return filterLiveSheet(state.notes, Date.now()); }
@@ -1049,8 +1105,9 @@ function switchSheetTo(key) {
   const sheets = computeSheets(state.notes);
   if (key !== null) key = resolveActiveSheet(sheets, key);
   if (key === state.activeSheet) return;
-  state.activeSheet = key;
-  render();
+    state.activeSheet = key;
+    state.capsuleUi = closeCapsuleOnSheetChange(state.capsuleUi, key);
+    render();
   document.getElementById('list').scrollTop = 0;
   const fn = window.__hapticLight;
   if (fn) fn();
@@ -1125,8 +1182,9 @@ async function render() {
       salienceFn: (note, o) => computeSalience(note, { now: o.now }),
     });
     open.length = 0;
-    open.push(...surfaced);
-    state.capsuleCount = capsule ? capsule.count : 0;
+        open.push(...surfaced);
+        state.capsuleCount = capsule ? capsule.count : 0;
+        state.capsuleUi = trackCapsuleAppearance(state.capsuleUi, !!capsule, activeKey, now);
   open.sort((a,b) => {
     const sa = DueStateCalculator.sortKey(DueStateCalculator.of(a, now));
     const sb = DueStateCalculator.sortKey(DueStateCalculator.of(b, now));
@@ -1174,8 +1232,21 @@ async function render() {
           html += `<div class="overdue-block" id="overdueBlock"><div class="overdue-head" id="overdueHead"><span>Просрочено · ${overdue.length}</span><span class="chev">›</span></div><div id="overdueBody"></div></div>`;
         }
         if (capsule) {
-          html += `<div class="capsule-count" id="capsuleBlock">Капсула · ${capsule.count}</div>`;
-        }
+              const isOpen = state.capsuleUi.open && state.capsuleUi.branchKey === activeKey;
+              html += `<div class="capsule" id="capsuleBlock" data-branch="${activeKey ?? ''}">`;
+              html += `<div class="capsule-head" data-action="toggle-capsule">`;
+              html += `<span>Капсула · ${capsule.count}</span>`;
+              html += `<span class="chev ${isOpen ? 'open' : ''}">›</span>`;
+              html += `</div>`;
+              if (isOpen) {
+                html += `<div class="capsule-body">`;
+                for (const n of capsule.notes) {
+                  html += `<div class="capsule-note" data-id="${CSS.escape(n.id)}">${n.text}</div>`;
+                }
+                html += `</div>`;
+              }
+              html += `</div>`;
+            }
     // Дайджест: только на главном
     if (activeKey === null) {
       const alertNotes = overdue.length > 0 || rest.some(n => DueStateCalculator.of(n, now) === DueState.DUE_TODAY);
@@ -1235,6 +1306,25 @@ async function render() {
     </div>`;
   }
   list.innerHTML = html;
+  const capsuleHead = list.querySelector('.capsule-head[data-action="toggle-capsule"]');
+  if (capsuleHead) {
+    capsuleHead.onclick = (e) => {
+      e.stopPropagation();
+      const emitUndo = shouldEmitUndo(state.capsuleUi, Date.now());
+      state.capsuleUi = toggleCapsule(state.capsuleUi, activeKey, Date.now());
+      if (emitUndo && activeKey != null) {
+        const ev = makeEvent({
+          type: 'UNDO_AUTO_COLLAPSE', source: 'ui', result: 'ok',
+          details: { sheet: activeKey },
+        });
+        const next = applyAuditEventTo(state, ev);
+        state.S_struct = next.S_struct;
+        state.eventsCount = next.eventsCount;
+        state.lastReward = next.lastReward;
+      }
+      render();
+    };
+  }
   list.querySelectorAll('[data-restore]').forEach(btn => {
     btn.addEventListener('click', e => {
       e.stopPropagation();
@@ -2540,7 +2630,7 @@ const Monitor = (() => {
     body.innerHTML = `
       <div class="mon-section-title">Настройки</div>
       <div class="mon-item">
-        <span class="k">Версия приложения:</span> <span class="v">${APP_VERSION}</span>
+        <span class="k">Версия приложения:</span> <span class="v" id="appVersion" style="cursor:pointer" onclick="window.handleVersionTap()">${APP_VERSION}</span>
       </div>
     `;
 
