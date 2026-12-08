@@ -106,6 +106,20 @@
 - `www/sw.js`: ASSETS + `adaptive-state.js` (тест покрытия модулей).
 - Коммит `18d9890` на `feat/ml-state-model` → fast-forward `main` → push `origin/main`.
 
+## ML-2 — branch-capsules (этап 2.1–2.3, 2026-12-08)
+
+- `www/js/sheet-policy.js` (новый): `computeCollapseThreshold` (`T_collapse = round(4+(1-S)*8)`), `partitionNotes` (surfaced/hidden/capsule по `salience > thetaSurface`).
+- `www/js/audit-rewards.js` (новый): `REWARDS` (`OPEN_BRANCH_SHEET +0.4`, `REASSIGN_BRANCH +0.3`, `UNDO_AUTO_COLLAPSE -0.5`, `IGNORE_CAPSULE -0.2`), `rewardForEvent`, `shouldCountEvent`, `applyAuditEvent` (композиция чистая через `updateSStruct`).
+- `test/sheet-policy.test.js` (12), `test/audit-rewards.test.js` (9). `npm test` 438/438.
+- `www/js/sheets.js`: `computeSheets(notes, opts={})` — при `opts.S_struct` порог = `computeCollapseThreshold` (применение; математика в sheet-policy). Дефолт `TUNING.SHEET_OVERFLOW_THRESHOLD` сохранён.
+- `www/js/audit.js`: `applyAuditEventTo(state, event, opts)` — делегирование в audit-rewards, только применение результата.
+- `www/index.html`: `state.S_struct/eventsCount/lastReward` (0.5/0/0); `render()` — `partitionNotes` для `open` (surfaced в рендер, `capsule.count` → DOM «Капсула · N», аккордеон — позже); `switchSheetTo` → событие `OPEN_BRANCH_SHEET` + применение к state; `openBranchMenu` (переназначение ветки) → `REASSIGN_BRANCH` + применение (`from` до `Corrections.correct`).
+- `www/sw.js`: ASSETS + `sheet-policy.js`, `audit-rewards.js`.
+- Коммит `56de552` на `feat/branch-capsules` → ff-merge `main` → push.
+- Отдельно: `chore 5ad51e7` — «приложение блокноt/» исключена из индекса (root `.gitignore`), мусор не коммитится.
+
+## Рамка «Что мы делаем» — 2026-12-08
+
 ## Рамка «Что мы делаем» — 2026-12-08
 
 Зафиксировано в `CLAUDE.md` (не в коде): продукт = «Живой блокнот»; текст про поиск решений — методология-линза (инварианты → эвристики → ландшафт → тупик → переключение), не ТЗ плагина и не зависимость; `dom-memory-plugin`/`search_kernel` — не продукт. Этапы: `feat/ml-state-model` → `feat/branch-capsules` → `feat/oklch-markers` → `chore/ui-polish-and-hide-debug`.

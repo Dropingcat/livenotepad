@@ -1,5 +1,16 @@
 # Изменения
 
+## 2026-12-08 — feat(branch-capsules): этап 2.1–2.3 (данные капсул + события аудита)
+- `www/js/sheet-policy.js` (новый): `computeCollapseThreshold`, `partitionNotes` (surfaced/hidden/capsule).
+- `www/js/audit-rewards.js` (новый): `REWARDS`, `rewardForEvent`, `shouldCountEvent`, `applyAuditEvent` (чистая композиция с `updateSStruct`).
+- `test/sheet-policy.test.js` (12), `test/audit-rewards.test.js` (9); `npm test` 438/438.
+- `www/js/sheets.js`: `computeSheets(notes, opts)` — порог из `opts.S_struct` через `computeCollapseThreshold`; дефолт TUNING сохранён.
+- `www/js/audit.js`: `applyAuditEventTo` (делегирование, без математики).
+- `www/index.html`: init state ML-полями; `render()` — `partitionNotes` (surfaced → лист, `capsule.count` → «Капсула · N»); `switchSheetTo` → `OPEN_BRANCH_SHEET`; `openBranchMenu` → `REASSIGN_BRANCH` (from до Corrections.correct).
+- `www/sw.js`: ASSETS + `sheet-policy.js`, `audit-rewards.js`.
+- `chore 5ad51e7`: «приложение блокноt/» — в root `.gitignore`, из индекса убрана.
+- 2.4 (UI-аккордеон), thetaSurface в настройки, Contextual Bandits, буфер холодного старта — не входили (этап 3/позже).
+
 ## 2026-12-08 — feat(ml-state-model): этап 1 (чистые функции ядра)
 - `www/js/adaptive-state.js` (новый): `clip01`, `sigmoid`, `updateSStruct` (холодный старт = `prior`, EMA после `minEvents` с `decay`), `computeCTension`, `computeSalience`.
 - `test/adaptive-state.test.js` (новый): 11 тестов; `npm test` 417/417.
