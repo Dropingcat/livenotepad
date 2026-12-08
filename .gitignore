@@ -6,7 +6,13 @@ node_modules/
 .DS_Store
 Thumbs.db
 
-android/
+# android/ — в репо по решению пользователя (2026-12-08); в истории НЕ держим
+# регенерируемые кэши/сборки: .gradle, .kotlin/sessions, **/build (app/build,
+# android/build/reports, capacitor-cordova-android-plugins/build). APK-сборочные
+# исходники (app/src, gradle-wrapper, build.gradle, capacitor*, plugins/src) — льём.
+android/.gradle/
+android/.kotlin/
+android/**/build/
 extension/js/
 extension/manifest.json
 extension/generate-icons.cjs
