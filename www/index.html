@@ -16,6 +16,7 @@
 :root {
   color-scheme: light dark;
   --bg: #fafaf7; --ink: #1a1a1a; --muted: #8a8a85; --line: #e8e8e3; --accent: #5a5a55;
+  --accent-h: 145; --accent-c: 0.04; --accent-l: 0.72;
   --branch-rabota: #90CAF9; --branch-byt: #B0BEC5; --branch-ljudi: #FFCC80;
   --branch-zdorovie: #A5D6A7; --branch-ucheba: #CE93D8; --branch-none: #E0E0E0;
   --overdue: #c94a3a; --due: #c97b3a;
@@ -23,6 +24,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #1a1a1c; --ink: #e8e8e3; --muted: #9a9a95; --line: #2a2a2c; --accent: #b0b0ab;
+    --accent-h: 145; --accent-c: 0.04; --accent-l: 0.72;
     --branch-rabota: #42A5F5; --branch-byt: #607D8B; --branch-ljudi: #FFB74D;
     --branch-zdorovie: #66BB6A; --branch-ucheba: #AB47BC; --branch-none: #555;
     --overdue: #f08a7a; --due: #e8a06a;
@@ -31,6 +33,7 @@
 html[data-force-dark="true"] {
   color-scheme: dark;
   --bg: #1a1a1c; --ink: #e8e8e3; --muted: #9a9a95; --line: #2a2a2c; --accent: #b0b0ab;
+  --accent-h: 145; --accent-c: 0.04; --accent-l: 0.72;
   --branch-rabota: #42A5F5; --branch-byt: #607D8B; --branch-ljudi: #FFB74D;
   --branch-zdorovie: #66BB6A; --branch-ucheba: #AB47BC; --branch-none: #555;
   --overdue: #f08a7a; --due: #e8a06a;
@@ -39,6 +42,13 @@ html, body {
   height: 100%; background: var(--bg); color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 16px; line-height: 1.4; overflow: hidden;
+}
+.capsule-count {
+  border-left: 3px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));
+  transition: border-color 1.5s ease;
+}
+@supports not (color: oklch(0 0 0)) {
+  .capsule-count { border-left-color: var(--muted); }
 }
 #app { height: 100%; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; position: relative; }
 header { padding: 20px 20px 6px; flex-shrink: 0; position: relative; }
@@ -318,6 +328,7 @@ import { computeSheets, overflowKeys, filterBySheet, resolveActiveSheet, shiftSh
 import { computeCollapseThreshold, partitionNotes } from './js/sheet-policy.js';
 import { computeSalience } from './js/adaptive-state.js';
 import { applyAuditEventTo } from './js/audit.js';
+import { computeMood, cssVarsForMood } from './js/context-mood.js';
 import {
   makeEvent, errorEvent, createSessionId, getOrCreateDeviceId,
   truncateText, buildAuditExport, createFallbackQueue, flushAuditQueue, readAuditLogs, DEFAULT_FALLBACK_KEY
@@ -325,7 +336,7 @@ import {
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './js/action-log.js';
 import { UserOverrideService } from './js/learning-service.js';
 
-const APP_VERSION = 'v0.4';
+const APP_VERSION = 'v0.41';
 
 const DB = (() => {
   let db = null;
@@ -813,7 +824,7 @@ function collectContext(text) {
   };
 }
 
-const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0 };
+const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, moodBias: 0, lastMood: null, capsuleCount: 0 };
 const addQueue = createSerialQueue();
 
 function liveSheet() { return filterLiveSheet(state.notes, Date.now()); }
@@ -1097,6 +1108,17 @@ async function render() {
     const sheet = filterBySheet(allSheet, activeKey, overflow);
     const open = sheet.filter(n => n.completedAt === null);
     const closed = sheet.filter(n => n.completedAt !== null);
+    // Настроение листа: чистая функция, render() только применяет результат
+    const mood = computeMood(sheet, {
+      branchKey: activeKey ?? null,
+      bias: state.moodBias ?? 0,
+      now,
+    });
+    const moodVars = cssVarsForMood(mood.oklch);
+    for (const [k, v] of Object.entries(moodVars)) {
+      document.documentElement.style.setProperty(k, v);
+    }
+    state.lastMood = mood;
     // Просачивание: surfaced — на лист, остальное — капсула (аккордеон UI — позже)
     const { surfaced, capsule } = partitionNotes(open, {
       S_struct: state.S_struct ?? 0.5,
