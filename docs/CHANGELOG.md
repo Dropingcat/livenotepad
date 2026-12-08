@@ -1,6 +1,6 @@
 # Изменения
 
-## 2026-12-08 — feat(control-shortcuts): DL-008 shortcuts.js (клавиатурный слой), v0.50 (6156c2a)
+## 2026-12-08 — feat(control-shortcuts): DL-008 shortcuts.js (клавиатурный слой), v0.50 (0637ff0)
 - `www/js/shortcuts.js` (новый): `SHORTCUT_ACTIONS`, `isEditableTarget`, `resolveShortcut(profile,event,context)` (чистая резолюция; editable — только Escape, Ctrl+Z/стрелки нативные; Ctrl+Shift+Z null; UNDO/Esc/↑/↓/n/Ctrl+M/?), `installShortcuts(env,handlers,getContext)→{active,uninstall}` (touch→active:false без listener).
 - Интеграция index.html: импорт + `focusNoteByDelta` + `installShortcuts` единой точкой после `installControlSystem` (Esc: branchMenu.visible → diagMode → капсула; UNDO точка window.__undo; ↑/↓ фокус .note.focused scrollIntoView nearest; NEW_NOTE #input/textarea; TOGGLE_MONITOR diagMode; HELP toast), `state.shortcutsActive`, CSS `.note.focused`.
 - sw.js ASSETS + `./js/shortcuts.js`. Версия v0.50 в трёх местах (const APP_VERSION, `<title>`, package.json 0.5.0 — правило ML-13).
