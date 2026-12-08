@@ -1,6 +1,8 @@
 // Аудит «Живого блокнота» — чистые функции без DOM.
 // storage инъектируется: localStorage, фейк в тестах или null.
 
+import { applyAuditEvent as applyRewardAuditEvent, shouldCountEvent } from './audit-rewards.js';
+
 export const DEFAULT_DEVICE_KEY = 'livenotepad.deviceId';
 export const DEFAULT_FALLBACK_KEY = 'livenotepad.auditFallback';
 export const DEFAULT_APP_VERSION = 'v0.4';
@@ -308,5 +310,13 @@ export async function flushAuditQueue(queue, addLog) {
   }
   if (failed.length > 0) queue.restore(failed);
   return { written, failed: failed.length, lastError };
-}
+  }
+
+  // Применение событий аудита к ML-состоянию (вся математика — в audit-rewards.js
+  // и adaptive-state.js; здесь только применение результата).
+  // state = { S_struct, eventsCount, lastReward, ... }
+  export function applyAuditEventTo(state, event, opts = {}) {
+    if (!shouldCountEvent(event)) return state;
+    return applyRewardAuditEvent(state, event, opts);
+  }
 

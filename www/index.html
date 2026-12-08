@@ -315,6 +315,9 @@ import { buildExport, validateExport, computeFileHash } from './js/export-format
 import { promTx, applyMergePlan, readSnapshot, applyDecay } from './js/idb.js';
 import { extractEntities, computeCooccurrence, clusterNotes } from './js/entities.js';
 import { computeSheets, overflowKeys, filterBySheet, resolveActiveSheet, shiftSheet, sheetTitle } from './js/sheets.js';
+import { computeCollapseThreshold, partitionNotes } from './js/sheet-policy.js';
+import { computeSalience } from './js/adaptive-state.js';
+import { applyAuditEventTo } from './js/audit.js';
 import {
   makeEvent, errorEvent, createSessionId, getOrCreateDeviceId,
   truncateText, buildAuditExport, createFallbackQueue, flushAuditQueue, readAuditLogs, DEFAULT_FALLBACK_KEY
@@ -810,7 +813,7 @@ function collectContext(text) {
   };
 }
 
-const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null };
+const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0 };
 const addQueue = createSerialQueue();
 
 function liveSheet() { return filterLiveSheet(state.notes, Date.now()); }
@@ -1041,7 +1044,14 @@ function switchSheetTo(key) {
   const fn = window.__hapticLight;
   if (fn) fn();
   Audit.log({ type: 'UI', source: 'ui', result: 'ok', details: { action: 'sheetSwitch', sheet: key ?? 'main' } });
-}
+    if (key != null) {
+      const ev = makeEvent({ type: 'OPEN_BRANCH_SHEET', source: 'ui', result: 'ok', details: { sheet: key } });
+      const next = applyAuditEventTo(state, ev);
+      state.S_struct = next.S_struct;
+      state.eventsCount = next.eventsCount;
+      state.lastReward = next.lastReward;
+    }
+  }
 
 function switchSheetBy(delta) {
   const sheets = computeSheets(state.notes);
@@ -1083,10 +1093,18 @@ async function render() {
   const overflow = new Set(overflowKeys(sheets));
 
   // Живой лист, отфильтрованный по активному листу
-  const allSheet = liveSheet();
-  const sheet = filterBySheet(allSheet, activeKey, overflow);
-  const open = sheet.filter(n => n.completedAt === null);
-  const closed = sheet.filter(n => n.completedAt !== null);
+    const allSheet = liveSheet();
+    const sheet = filterBySheet(allSheet, activeKey, overflow);
+    const open = sheet.filter(n => n.completedAt === null);
+    const closed = sheet.filter(n => n.completedAt !== null);
+    // Просачивание: surfaced — на лист, остальное — капсула (аккордеон UI — позже)
+    const { surfaced, capsule } = partitionNotes(open, {
+      S_struct: state.S_struct ?? 0.5,
+      salienceFn: (note, o) => computeSalience(note, { now: o.now }),
+    });
+    open.length = 0;
+    open.push(...surfaced);
+    state.capsuleCount = capsule ? capsule.count : 0;
   open.sort((a,b) => {
     const sa = DueStateCalculator.sortKey(DueStateCalculator.of(a, now));
     const sb = DueStateCalculator.sortKey(DueStateCalculator.of(b, now));
@@ -1131,8 +1149,11 @@ async function render() {
     }
   } else {
     if (overdue.length > 0) {
-      html += `<div class="overdue-block" id="overdueBlock"><div class="overdue-head" id="overdueHead"><span>Просрочено · ${overdue.length}</span><span class="chev">›</span></div><div id="overdueBody"></div></div>`;
-    }
+          html += `<div class="overdue-block" id="overdueBlock"><div class="overdue-head" id="overdueHead"><span>Просрочено · ${overdue.length}</span><span class="chev">›</span></div><div id="overdueBody"></div></div>`;
+        }
+        if (capsule) {
+          html += `<div class="capsule-count" id="capsuleBlock">Капсула · ${capsule.count}</div>`;
+        }
     // Дайджест: только на главном
     if (activeKey === null) {
       const alertNotes = overdue.length > 0 || rest.some(n => DueStateCalculator.of(n, now) === DueState.DUE_TODAY);
@@ -1452,9 +1473,16 @@ function openBranchMenu(noteId, x, y) {
         return;
       }
       const br = item.dataset.branch;
-      const originalSeedConf = (br === '') ? 0 : (note.branchConfidence >= TUNING.SEED_HIGH_CONFIDENCE && note.branchSource === 'SEED' ? note.branchConfidence : 0);
-      Corrections.correct(note, br, Date.now(), originalSeedConf);
-      menu.classList.remove('visible');
+            const originalSeedConf = (br === '') ? 0 : (note.branchConfidence >= TUNING.SEED_HIGH_CONFIDENCE && note.branchSource === 'SEED' ? note.branchConfidence : 0);
+            const fromBranch = note.branch;
+            Corrections.correct(note, br, Date.now(), originalSeedConf);
+            Audit.log({ ts: Date.now(), type: 'REASSIGN_BRANCH', source: 'ui', result: 'ok', noteId: note.id, details: { from: fromBranch, to: br } });
+            const ev = makeEvent({ type: 'REASSIGN_BRANCH', source: 'ui', result: 'ok', noteId: note.id, details: { from: fromBranch, to: br } });
+            const next = applyAuditEventTo(state, ev);
+            state.S_struct = next.S_struct;
+            state.eventsCount = next.eventsCount;
+            state.lastReward = next.lastReward;
+            menu.classList.remove('visible');
     };
   });
 }

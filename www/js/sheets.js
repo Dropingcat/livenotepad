@@ -1,4 +1,5 @@
 import { BRANCHES, BRANCH_KEYS, TUNING } from './constants.js';
+import { computeCollapseThreshold } from './sheet-policy.js';
 
 export const SHEET_MAIN = null;
 
@@ -24,7 +25,10 @@ export function sheetTitle(key) {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-export function computeSheets(notes, threshold = TUNING.SHEET_OVERFLOW_THRESHOLD) {
+export function computeSheets(notes, opts = {}) {
+  const threshold = opts.threshold ?? (typeof opts.S_struct === 'number'
+    ? computeCollapseThreshold(opts.S_struct)
+    : TUNING.SHEET_OVERFLOW_THRESHOLD);
   const counts = countActiveByBranch(notes);
   const overflow = BRANCH_KEYS.filter(k => (counts.get(k) || 0) > threshold);
   const overflowSet = new Set(overflow);
