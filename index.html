@@ -11,11 +11,13 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <title>Живой блокнот · v0.4</title>
 <style>:root{--splash-background:#fafaf7}</style>
+<link rel="stylesheet" href="./css/platform.css">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 :root {
   color-scheme: light dark;
   --bg: #fafaf7; --ink: #1a1a1a; --muted: #8a8a85; --line: #e8e8e3; --accent: #5a5a55;
+  --accent-h: 145; --accent-c: 0.04; --accent-l: 0.72;
   --branch-rabota: #90CAF9; --branch-byt: #B0BEC5; --branch-ljudi: #FFCC80;
   --branch-zdorovie: #A5D6A7; --branch-ucheba: #CE93D8; --branch-none: #E0E0E0;
   --overdue: #c94a3a; --due: #c97b3a;
@@ -23,6 +25,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #1a1a1c; --ink: #e8e8e3; --muted: #9a9a95; --line: #2a2a2c; --accent: #b0b0ab;
+    --accent-h: 145; --accent-c: 0.04; --accent-l: 0.72;
     --branch-rabota: #42A5F5; --branch-byt: #607D8B; --branch-ljudi: #FFB74D;
     --branch-zdorovie: #66BB6A; --branch-ucheba: #AB47BC; --branch-none: #555;
     --overdue: #f08a7a; --due: #e8a06a;
@@ -31,6 +34,7 @@
 html[data-force-dark="true"] {
   color-scheme: dark;
   --bg: #1a1a1c; --ink: #e8e8e3; --muted: #9a9a95; --line: #2a2a2c; --accent: #b0b0ab;
+  --accent-h: 145; --accent-c: 0.04; --accent-l: 0.72;
   --branch-rabota: #42A5F5; --branch-byt: #607D8B; --branch-ljudi: #FFB74D;
   --branch-zdorovie: #66BB6A; --branch-ucheba: #AB47BC; --branch-none: #555;
   --overdue: #f08a7a; --due: #e8a06a;
@@ -40,7 +44,67 @@ html, body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 16px; line-height: 1.4; overflow: hidden;
 }
-#app { height: 100%; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; position: relative; }
+.capsule-count {
+  border-left: 3px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));
+  transition: border-color 1.5s ease;
+}
+@supports not (color: oklch(0 0 0)) {
+  .capsule-count { border-left-color: var(--muted); }
+  }
+  .capsule {
+    margin: 8px 0;
+    border-radius: 10px;
+    background: var(--surface);
+    border-left: 3px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));
+    transition: border-color 1.5s ease;
+  }
+  .capsule-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    cursor: pointer;
+    user-select: none;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .capsule-head .chev {
+    transition: transform 0.2s ease;
+  }
+  .capsule-head .chev.open {
+    transform: rotate(90deg);
+  }
+  .capsule-body {
+    padding: 0 12px 10px;
+    border-top: 1px solid var(--border, rgba(255,255,255,0.06));
+  }
+  .capsule-note {
+      padding: 6px 0;
+      font-size: 14px;
+      color: var(--text);
+      opacity: 0.85;
+    }
+    .note--capsule { font-size: 13px; opacity: 0.85; padding: 6px 0; }
+    .note--panel { /* вариант строки «панель» (desktop), DL-001: рендер из renderNoteRow variant:'panel' */ }
+  @supports not (color: oklch(0 0 0)) {
+    .capsule { border-left-color: var(--muted); }
+        }
+        .setting-row {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 10px 0;
+          font-size: 14px;
+          color: var(--text);
+        }
+        .setting-label { min-width: 120px; color: var(--muted); }
+        .setting-value { min-width: 48px; text-align: right; color: var(--muted); font-size: 12px; }
+        #moodBiasSlider { flex: 1; accent-color: oklch(var(--accent-l) var(--accent-c) var(--accent-h)); }
+    .ml-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; font-size: 13px; }
+    .ml-row { display: flex; justify-content: space-between; color: var(--muted); }
+    .ml-row b { color: var(--text); font-weight: 500; }
+    .ml-spark { margin-top: 8px; color: oklch(var(--accent-l) var(--accent-c) var(--accent-h)); }
+        #app { height: 100%; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; position: relative; }
 header { padding: 20px 20px 6px; flex-shrink: 0; position: relative; }
 .date-title { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
 .date-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -315,13 +379,47 @@ import { buildExport, validateExport, computeFileHash } from './js/export-format
 import { promTx, applyMergePlan, readSnapshot, applyDecay } from './js/idb.js';
 import { extractEntities, computeCooccurrence, clusterNotes } from './js/entities.js';
 import { computeSheets, overflowKeys, filterBySheet, resolveActiveSheet, shiftSheet, sheetTitle } from './js/sheets.js';
+import { computeCollapseThreshold, partitionNotes } from './js/sheet-policy.js';
+import { computeSalience } from './js/adaptive-state.js';
+import { applyAuditEventTo } from './js/audit.js';
+import { computeMood, cssVarsForMood } from './js/context-mood.js';
+import { applyPlatformClass, hapticLight, shareText, safeAreaInsets } from './js/platform.js';
+import { loadBias, saveBias, biasToLabel, biasToAriaValueText } from './js/mood-bias.js';
+import { loadConfig, saveConfig, getConfigValue } from './js/ml-config.js';
+import { appendSalienceSample, shouldRecalibrate, computeCalibration } from './js/ml-calibration.js';
+import { renderNoteRow } from './js/render-note-row.js';
+import { pushHistory, buildMonitorData, buildSparklinePath } from './js/service-monitor.js';
+import { contextKey, chooseArm, updateArm, loadBandit, saveBandit } from './js/bandit-policy.js';
+import { appendTrainingRecord, summarizeTraining, readTrainingLog, exportTrainingLog, clearTrainingLog } from './js/training-audit.js';
+import {
+  initialCapsuleState, toggleCapsule, closeCapsuleOnSheetChange,
+  trackCapsuleAppearance, shouldEmitUndo,
+  shouldEmitIgnore, markIgnoreEmitted,
+} from './js/capsule-ui.js';
 import {
   makeEvent, errorEvent, createSessionId, getOrCreateDeviceId,
   truncateText, buildAuditExport, createFallbackQueue, flushAuditQueue, readAuditLogs, DEFAULT_FALLBACK_KEY
 } from './js/audit.js';
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './js/action-log.js';
+import { UserOverrideService } from './js/learning-service.js';
 
-const APP_VERSION = 'v0.4';
+const APP_VERSION = 'v0.48';
+
+let diagTapCount = 0;
+let diagTapTimer = null;
+
+window.handleVersionTap = function handleVersionTap() {
+  diagTapCount++;
+  clearTimeout(diagTapTimer);
+  diagTapTimer = setTimeout(() => { diagTapCount = 0; }, 1500);
+  if (diagTapCount >= 7) {
+    diagTapCount = 0;
+    state.diagMode = !state.diagMode;
+    toast(state.diagMode ? 'Монитор открыт' : 'Монитор скрыт');
+    if (!state.diagMode) document.body.classList.remove('diag-on');
+    render();
+  }
+};
 
 const DB = (() => {
   let db = null;
@@ -639,39 +737,64 @@ const WordLearningService = {
       : (best.distinctNotes >= TUNING.PROVISIONAL_MIN_DISTINCT_NOTES ? 'PROVISIONAL' : 'CANDIDATE');
     await DB.putMeta({ stem, state, distinctNotes: best.distinctNotes, userCurated: existing.userCurated || false });
   },
-  async effectiveBranch(stem) {
-    const allMeta = await DB.getAllMeta();
-    const meta = allMeta.find(m => m.stem === stem);
-    if (!meta || meta.state === 'CANDIDATE') return null;
-    const allEv = await DB.getAllEvidence();
-    const rows = allEv.filter(e => e.stem === stem && e.evidence > 0);
+  async effectiveBranch(stem, allMeta, allEvidence) {
+    const meta = Array.isArray(allMeta) ? allMeta : await DB.getAllMeta();
+    const m = meta.find(x => x.stem === stem);
+    if (!m || m.state === 'CANDIDATE') return null;
+    const ev = Array.isArray(allEvidence) ? allEvidence : await DB.getAllEvidence();
+    const rows = ev.filter(e => e.stem === stem && e.evidence > 0);
     if (rows.length === 0) return null;
     const best = rows.reduce((a, b) => a.evidence > b.evidence ? a : b);
     const total = rows.reduce((s, r) => s + r.evidence, 0);
     const ratio = best.evidence / total;
     if (ratio < TUNING.CONFLICT_RATIO_THRESHOLD) return null;
-    const conf = meta.state === 'CONFIRMED' ? Math.max(ratio, TUNING.LEARNED_CONFIRMED_CONFIDENCE) : Math.max(ratio, TUNING.LEARNED_MIN_CONFIDENCE);
+    const conf = m.state === 'CONFIRMED' ? Math.max(ratio, TUNING.LEARNED_CONFIRMED_CONFIDENCE) : Math.max(ratio, TUNING.LEARNED_MIN_CONFIDENCE);
     return { branch: best.branch, confidence: conf };
   }
 };
 
 async function classify(text, ctx) {
-  const seedResult = SeedsClassifier.classify(text);
-  if (seedResult && seedResult.confidence >= TUNING.SEED_HIGH_CONFIDENCE) return { ...seedResult, source: 'SEED' };
   const stems = Tokenizer.stems(text);
   if (stems.length === 0) return { branch: '', source: 'NONE', confidence: 0, matched: '' };
+  
+  // batch-чтение evidence + meta одним вызовом
+  const [allEvidence, allMeta] = await Promise.all([DB.getAllEvidence(), DB.getAllMeta()]);
+  
+  // 1. USER_OVERRIDE — максимальный приоритет
+  for (const s of stems) {
+    const override = UserOverrideService.findOverride(s, allMeta, allEvidence);
+    if (override) return override;
+  }
+  // Аббревиатуры ищутся по a: префиксу
+  const tokens = Tokenizer.tokens(text);
+  for (const tok of tokens) {
+    const override = UserOverrideService.findOverride(tok.stem, allMeta, allEvidence);
+    if (override) return override;
+  }
+  
+  // 2. SEED (биграммы + слова + fuzzy)
+  const seedResult = SeedsClassifier.classify(text);
+  if (seedResult && seedResult.confidence >= TUNING.SEED_HIGH_CONFIDENCE) return { ...seedResult, source: 'SEED' };
+  
+  // 3. Learned CONFIRMED
   const learnedHits = [];
   for (const stem of stems) {
     try {
-      const r = await WordLearningService.effectiveBranch(stem);
+      const r = await effectiveBranch(stem, allMeta, allEvidence);
       if (r) learnedHits.push({ stem, branch: r.branch, confidence: r.confidence });
     } catch (e) { console.error('effectiveBranch error:', e); Audit.error('note', e, { action: 'effectiveBranch', stem }); }
   }
   const confirmed = learnedHits.filter(h => h.confidence >= TUNING.LEARNED_CONFIRMED_CONFIDENCE).sort((a,b) => b.confidence - a.confidence)[0];
   if (confirmed) return { branch: confirmed.branch, source: 'LEARNED_CONFIRMED', confidence: confirmed.confidence, matched: confirmed.stem };
+  
+  // 4. SEED (low confidence)
   if (seedResult) return { ...seedResult, source: 'SEED' };
+  
+  // 5. Learned PROVISIONAL
   const provisional = learnedHits.filter(h => h.confidence >= TUNING.LEARNED_MIN_CONFIDENCE).sort((a,b) => b.confidence - a.confidence)[0];
   if (provisional) return { branch: provisional.branch, source: 'LEARNED_PROVISIONAL', confidence: provisional.confidence, matched: provisional.stem };
+  
+  // 6. TIME_FALLBACK / NONE
   if (ctx.bootMs < TUNING.MIN_BOOT_MS_FOR_FALLBACK) return fallbackGuard({ branch: '', source: 'NONE', confidence: 0, matched: '' }, ctx.wordCount);
   const h = ctx.hour, weekend = ctx.isWeekend;
   let fb = null;
@@ -700,9 +823,13 @@ const Corrections = (() => {
         const c = chains.get(note.id);
         if (c && c.lastBranch !== c.originalBranch) {
           try {
-            await WordLearningService.onCorrection(c.noteText, c.originalBranch, c.lastBranch, Date.now(), c.originalSeedConf, note.id);
-            Audit.log({ ts: Date.now(), type: 'CORRECT', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
-            Audit.log({ ts: Date.now(), type: 'BRANCH_CHANGE', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
+            // M3-LEARN: override через UserOverrideService (без guard)
+            const now = Date.now();
+            const createdStems = await UserOverrideService.override(c.noteText, c.lastBranch, note.id, now, DB);
+            // Старое обучение тоже работает (для learned, но guard остаётся)
+            await WordLearningService.onCorrection(c.noteText, c.originalBranch, c.lastBranch, now, c.originalSeedConf, note.id);
+            Audit.log({ ts: now, type: 'CORRECT', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
+            Audit.log({ ts: now, type: 'BRANCH_CHANGE', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
             const notes = await DB.getAllNotes();
             const n = notes.find(x => x.id === note.id);
             if (n) {
@@ -710,16 +837,16 @@ const Corrections = (() => {
               n.branchSource = 'USER_CORRECTED';
               n.correctionCount = (n.correctionCount || 0) + 1;
               await DB.putNote(n);
-              await loadNotes(); // ИСПРАВЛЕНО: обновляем state.notes
+              await loadNotes();
               await render();
-              // toast с учётом листов
+              // toast с учётом листов + undo
               const cur = state.notes.find(x => x.id === note.id);
               if (cur) {
                 const tgt = noteTargetSheet(cur, computeSheets(state.notes));
                 if (tgt !== state.activeSheet) {
-                  toast(`Ветка → ${BRANCHES[c.lastBranch]?.name || 'пусто'} · на листе`, { actionLabel: 'Открыть', onAction: () => switchSheetTo(tgt), duration: 4000 });
+                  toast(`Запомнил: → ${BRANCHES[c.lastBranch]?.name || 'пусто'} · на листе`, { actionLabel: 'Открыть', onAction: () => switchSheetTo(tgt), duration: 4000 });
                 } else {
-                  toast(`ветка → ${BRANCHES[c.lastBranch]?.name || 'пусто'}`);
+                  showOverrideToast(createdStems, c.lastBranch, note.id);
                 }
               }
             }
@@ -780,10 +907,98 @@ function collectContext(text) {
   };
 }
 
-const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null };
+const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage) };
 const addQueue = createSerialQueue();
 
 function liveSheet() { return filterLiveSheet(state.notes, Date.now()); }
+
+function applyMlEvent(ev) {
+  const beforeS = state.S_struct;
+  const context = contextKey(state);
+  const minEvents = getConfigValue(state.mlConfig, 'bandit.minEvents');
+
+  let alpha = getConfigValue(state.mlConfig, 'sStruct.alpha');
+  let armChoice = null;
+  if (state.eventsCount >= minEvents) {
+    armChoice = chooseArm(state.bandit, context, {
+      exploration: getConfigValue(state.mlConfig, 'bandit.exploration'),
+    });
+    alpha = armChoice.alpha;
+  }
+
+  const next = applyAuditEventTo(state, ev, { alpha });
+  const reward = next.lastReward ?? 0;
+
+  if (armChoice && reward !== 0) {
+    state.bandit = updateArm(state.bandit, context, armChoice.alpha, reward);
+    saveBandit(window.localStorage, state.bandit);
+  }
+
+  state.S_struct = next.S_struct;
+  state.eventsCount = next.eventsCount;
+  state.lastReward = next.lastReward;
+
+  appendTrainingRecord(
+    window.localStorage,
+    {
+      type: ev?.type ?? 'UNKNOWN',
+      context,
+      alpha,
+      reward,
+      S_before: beforeS,
+      S_after: state.S_struct,
+      eventsCount: state.eventsCount,
+      config: {
+        thetaSurface: getConfigValue(state.mlConfig, 'salience.thetaSurface'),
+        alphaDefault: getConfigValue(state.mlConfig, 'sStruct.alpha'),
+      },
+    },
+    getConfigValue(state.mlConfig, 'training.maxRecords')
+  );
+
+  const interval = getConfigValue(state.mlConfig, 'calibration.intervalEvents');
+  if (shouldRecalibrate(state.eventsCount, state.lastCalibrationAtEvents, interval)) {
+    const cal = computeCalibration(state, { config: state.mlConfig });
+    state.mlConfig = cal.config;
+    state.lastCalibrationAtEvents = state.eventsCount;
+    saveConfig(window.localStorage, state.mlConfig);
+  }
+}
+
+function showCapsuleToast(count, branchKey) {
+  clearTimeout(state.capsuleIgnoreTimer);
+  const windowMs = getConfigValue(state.mlConfig, 'capsule.ignoreWindowMs');
+
+  toast(`Свернул в капсулу · ${count}`, {
+    actionLabel: 'Развернуть',
+    duration: windowMs,
+    onAction: () => {
+      clearTimeout(state.capsuleIgnoreTimer);
+      state.capsuleIgnoreTimer = null;
+      state.capsuleUi = toggleCapsule(state.capsuleUi, branchKey, Date.now());
+      applyMlEvent(makeEvent({
+        type: 'UNDO_AUTO_COLLAPSE',
+        source: 'ui',
+        result: 'ok',
+        details: { sheet: branchKey, count },
+      }));
+      render();
+    },
+  });
+
+  state.capsuleIgnoreTimer = setTimeout(() => {
+    if (shouldEmitIgnore(state.capsuleUi, Date.now(), windowMs)) {
+      applyMlEvent(makeEvent({
+        type: 'IGNORE_CAPSULE',
+        source: 'system',
+        result: 'ok',
+        details: { sheet: branchKey, count },
+      }));
+      state.capsuleUi = markIgnoreEmitted(state.capsuleUi);
+    }
+    state.capsuleIgnoreTimer = null;
+  }, windowMs + 500);
+}
 
 function generateId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -833,10 +1048,9 @@ async function addNote(text) {
 
 async function toggleNote(id) {
   const n = state.notes.find(x => x.id === id);
-  if (!n) return;
-  const hapticFn = window.__hapticLight;
-  if (hapticFn) hapticFn();
-  const now = Date.now();
+    if (!n) return;
+    hapticLight();
+    const now = Date.now();
   const completing = n.completedAt === null;
   n.completedAt = completing ? now : null;
   n.reopenedAt = completing ? null : now;
@@ -892,14 +1106,22 @@ async function undoDelete() {
 }
 
 async function loadNotes() {
-  // Применить decay ко всем evidence
+  // Применить decay с retire ко всем evidence
   try {
+    const now = Date.now();
     const evidence = await DB.getAllEvidence();
+    const retireAfterMs = TUNING.RETIRE_AFTER_DAYS * 86400000;
     for (const row of evidence) {
-      const decayed = applyDecay(row, Date.now());
+      const decayed = applyDecay(row, now);
       if (decayed !== row) {
         await DB.putEvidence(decayed);
         await WordLearningService.recomputeMeta(row.stem);
+      }
+      // Retire: удалить если evidence=0 и истёк RETIRE_AFTER_DAYS
+      if (decayed.evidence <= 0 && now - (decayed.lastSeenAt || now) > retireAfterMs) {
+        if (!decayed.userCurated) {
+          await DB.deleteEvidence([decayed.stem, decayed.branch]);
+        }
       }
     }
   } catch (e) { console.error('decay pass error:', e); Audit.error('note', e, { action: 'decayPass' }); }
@@ -997,13 +1219,17 @@ function switchSheetTo(key) {
   const sheets = computeSheets(state.notes);
   if (key !== null) key = resolveActiveSheet(sheets, key);
   if (key === state.activeSheet) return;
-  state.activeSheet = key;
-  render();
+    state.activeSheet = key;
+    state.capsuleUi = closeCapsuleOnSheetChange(state.capsuleUi, key);
+    render();
   document.getElementById('list').scrollTop = 0;
-  const fn = window.__hapticLight;
-  if (fn) fn();
-  Audit.log({ type: 'UI', source: 'ui', result: 'ok', details: { action: 'sheetSwitch', sheet: key ?? 'main' } });
-}
+    hapticLight();
+    Audit.log({ type: 'UI', source: 'ui', result: 'ok', details: { action: 'sheetSwitch', sheet: key ?? 'main' } });
+    if (key != null) {
+      const ev = makeEvent({ type: 'OPEN_BRANCH_SHEET', source: 'ui', result: 'ok', details: { sheet: key } });
+            applyMlEvent(ev);
+    }
+  }
 
 function switchSheetBy(delta) {
   const sheets = computeSheets(state.notes);
@@ -1045,10 +1271,48 @@ async function render() {
   const overflow = new Set(overflowKeys(sheets));
 
   // Живой лист, отфильтрованный по активному листу
-  const allSheet = liveSheet();
-  const sheet = filterBySheet(allSheet, activeKey, overflow);
-  const open = sheet.filter(n => n.completedAt === null);
-  const closed = sheet.filter(n => n.completedAt !== null);
+    const allSheet = liveSheet();
+    const sheet = filterBySheet(allSheet, activeKey, overflow);
+    const open = sheet.filter(n => n.completedAt === null);
+    const closed = sheet.filter(n => n.completedAt !== null);
+    // Настроение листа: чистая функция, render() только применяет результат
+    const mood = computeMood(sheet, {
+      branchKey: activeKey ?? null,
+      bias: state.moodBias ?? 0,
+      now,
+    });
+    const moodVars = cssVarsForMood(mood.oklch);
+    for (const [k, v] of Object.entries(moodVars)) {
+      document.documentElement.style.setProperty(k, v);
+    }
+    state.lastMood = mood;
+        const prevMl = state.mlHistory[state.mlHistory.length - 1];
+        const nextMl = { t: now, S: state.S_struct, C: mood.C_tension };
+        if (!prevMl || prevMl.S !== nextMl.S || prevMl.C !== nextMl.C) {
+          state.mlHistory = pushHistory(state.mlHistory, nextMl);
+        }
+        // Просачивание: surfaced — на лист, остальное — капсула (аккордеон UI — позже)
+                const openCountBefore = open.length;
+            const { surfaced, capsule } = partitionNotes(open, {
+          S_struct: state.S_struct ?? 0.5,
+          thetaSurface: getConfigValue(state.mlConfig, 'salience.thetaSurface'),
+          salienceFn: (note, o) => computeSalience(note, { now: o.now }),
+        });
+    open.length = 0;
+        open.push(...surfaced);
+        state.capsuleCount = capsule ? capsule.count : 0;
+                const hadCapsuleBefore = state.capsuleUi.appearedBranchKey !== null;
+                        if (openCountBefore > 0) {
+                          state.salienceStats = appendSalienceSample(state.salienceStats, { openCount: openCountBefore, surfacedCount: surfaced.length, t: now });
+                        }
+                        state.capsuleUi = trackCapsuleAppearance(state.capsuleUi, !!capsule, activeKey, now);
+
+                        if (!capsule) {
+                          clearTimeout(state.capsuleIgnoreTimer);
+                          state.capsuleIgnoreTimer = null;
+                        } else if (!hadCapsuleBefore) {
+                          showCapsuleToast(capsule.count, activeKey);
+                        }
   open.sort((a,b) => {
     const sa = DueStateCalculator.sortKey(DueStateCalculator.of(a, now));
     const sb = DueStateCalculator.sortKey(DueStateCalculator.of(b, now));
@@ -1093,8 +1357,31 @@ async function render() {
     }
   } else {
     if (overdue.length > 0) {
-      html += `<div class="overdue-block" id="overdueBlock"><div class="overdue-head" id="overdueHead"><span>Просрочено · ${overdue.length}</span><span class="chev">›</span></div><div id="overdueBody"></div></div>`;
-    }
+          html += `<div class="overdue-block" id="overdueBlock"><div class="overdue-head" id="overdueHead"><span>Просрочено · ${overdue.length}</span><span class="chev">›</span></div><div id="overdueBody"></div></div>`;
+        }
+        if (capsule) {
+              const isOpen = state.capsuleUi.open && state.capsuleUi.branchKey === activeKey;
+              html += `<div class="capsule" id="capsuleBlock" data-branch="${activeKey ?? ''}">`;
+              html += `<div class="capsule-head" data-action="toggle-capsule">`;
+              html += `<span>Капсула · ${capsule.count}</span>`;
+              html += `<span class="chev ${isOpen ? 'open' : ''}">›</span>`;
+              html += `</div>`;
+              if (isOpen) {
+                html += `<div class="capsule-body">`;
+                for (const n of capsule.notes) {
+                                  html += renderNoteRow(n, {
+                                    variant: 'capsule',
+                                    now,
+                                    classes: { base: 'capsule-note', capsule: 'note--capsule' },
+                                    showBranch: false,
+                                    showDue: false,
+                                    showPin: false,
+                                  });
+                                }
+                html += `</div>`;
+              }
+              html += `</div>`;
+            }
     // Дайджест: только на главном
     if (activeKey === null) {
       const alertNotes = overdue.length > 0 || rest.some(n => DueStateCalculator.of(n, now) === DueState.DUE_TODAY);
@@ -1154,6 +1441,22 @@ async function render() {
     </div>`;
   }
   list.innerHTML = html;
+  const capsuleHead = list.querySelector('.capsule-head[data-action="toggle-capsule"]');
+  if (capsuleHead) {
+    capsuleHead.onclick = (e) => {
+      e.stopPropagation();
+      const emitUndo = shouldEmitUndo(state.capsuleUi, Date.now());
+      state.capsuleUi = toggleCapsule(state.capsuleUi, activeKey, Date.now());
+      if (emitUndo && activeKey != null) {
+        const ev = makeEvent({
+                  type: 'UNDO_AUTO_COLLAPSE', source: 'ui', result: 'ok',
+                  details: { sheet: activeKey },
+                });
+                applyMlEvent(ev);
+      }
+      render();
+    };
+  }
   list.querySelectorAll('[data-restore]').forEach(btn => {
     btn.addEventListener('click', e => {
       e.stopPropagation();
@@ -1208,8 +1511,20 @@ function renderNote(n, now) {
   }
   
   const diagHtml = `<div class="note-diag"><span class="tag">branch: ${n.branch || '?'}</span><span class="tag">conf: ${(n.branchConfidence || 0).toFixed(2)}</span><span class="tag">src: ${n.branchSource || '?'}</span>${n.matchedToken ? `<span class="tag">tok: ${escapeHtml(n.matchedToken)}</span>` : ''}${n.correctionCount ? `<span class="tag">corr: ${n.correctionCount}</span>` : ''}<span class="tag">state: ${dueState}</span></div>${lifetimeHtml}`;
-  return `<div class="note ${closed?'closed':''}" data-id="${escapeHtml(n.id)}"><div class="swipe-bg">${closed ? 'снять' : 'выполнено'}</div><div class="note-branch" style="${branchStyle(n.branch)}"></div><div class="note-body"><div class="note-text">${escapeHtml(n.text)}</div>${dueHtml}${diagHtml}</div></div>`;
-}
+
+    return renderNoteRow(n, {
+      variant: 'sheet',
+      now,
+      classes: { completed: 'closed' },
+      swipeBg: true,
+      swipeBgText: (x) => (x.completedAt != null ? 'снять' : 'выполнено'),
+      branch: true,
+      branchStyleFn: branchStyle,
+      bodyWrap: true,
+      dueHtml: () => dueHtml,
+      diagHtml: () => diagHtml,
+    });
+  }
 
 function renderDeleted(n) {
   return `<div class="note deleted" data-deleted-id="${escapeHtml(n.id)}"><div class="note-branch" style="${branchStyle(n.branch)}"></div><div class="note-body"><div class="note-text">${escapeHtml(n.text)}</div><div class="note-trash-actions"><span class="note-trash-hint">в корзине до полуночи</span><button class="note-restore" data-restore="${escapeHtml(n.id)}">вернуть</button></div></div></div>`;
@@ -1400,11 +1715,10 @@ function openBranchMenu(noteId, x, y) {
         return;
       }
       if (item.dataset.action === 'share') {
-        menu.classList.remove('visible');
-        const fn = window.__shareNote;
-        if (fn) fn(note.text);
-        return;
-      }
+              menu.classList.remove('visible');
+              await shareText(note.text);
+              return;
+            }
       if (item.dataset.action === 'delete') {
         menu.classList.remove('visible');
         Audit.log({ type: 'UI', source: 'ui', result: 'ok', noteId: note.id, details: { action: 'menuDelete' } });
@@ -1414,9 +1728,13 @@ function openBranchMenu(noteId, x, y) {
         return;
       }
       const br = item.dataset.branch;
-      const originalSeedConf = (br === '') ? 0 : (note.branchConfidence >= TUNING.SEED_HIGH_CONFIDENCE && note.branchSource === 'SEED' ? note.branchConfidence : 0);
-      Corrections.correct(note, br, Date.now(), originalSeedConf);
-      menu.classList.remove('visible');
+            const originalSeedConf = (br === '') ? 0 : (note.branchConfidence >= TUNING.SEED_HIGH_CONFIDENCE && note.branchSource === 'SEED' ? note.branchConfidence : 0);
+            const fromBranch = note.branch;
+            Corrections.correct(note, br, Date.now(), originalSeedConf);
+            Audit.log({ ts: Date.now(), type: 'REASSIGN_BRANCH', source: 'ui', result: 'ok', noteId: note.id, details: { from: fromBranch, to: br } });
+            const ev = makeEvent({ type: 'REASSIGN_BRANCH', source: 'ui', result: 'ok', noteId: note.id, details: { from: fromBranch, to: br } });
+                        applyMlEvent(ev);
+                        menu.classList.remove('visible');
     };
   });
 }
@@ -1555,6 +1873,48 @@ document.getElementById('girlUndo').addEventListener('click', undoDelete);
 document.getElementById('girl').addEventListener('click', e => { if (e.target.id !== 'girlUndo') undoDelete(); });
 
 let toastTimer = null;
+let overrideUndo = null;
+
+function showOverrideToast(stems, branch, noteId) {
+  if (stems.length === 0) return;
+  const label = stems.length === 1 ? stems[0] : `${stems[0]} +${stems.length - 1}`;
+  overrideUndo = { stems, branch, noteId };
+  toast(`Запомнил: ${label} → ${BRANCHES[branch]?.name || branch}`, {
+    actionLabel: 'Отменить',
+    onAction: undoOverride,
+    duration: 8000
+  });
+}
+
+async function undoOverride() {
+  if (!overrideUndo) return;
+  const { stems, noteId } = overrideUndo;
+  overrideUndo = null;
+  try {
+    for (const stem of stems) {
+      const ev = await DB.getAllEvidence();
+      const meta = await DB.getAllMeta();
+      const existingEv = ev.filter(e => e.stem === stem);
+      for (const e of existingEv) {
+        await DB.deleteEvidence([e.stem, e.branch]);
+      }
+      const existingMeta = meta.find(m => m.stem === stem);
+      if (existingMeta) {
+        if (existingMeta.userCurated) {
+          await DB.deleteMeta(stem);
+        }
+      }
+    }
+    await loadNotes();
+    await render();
+    toast('Отменено: обучение возвращено к seed');
+  } catch (e) {
+    console.error('undo override error:', e);
+    Audit.error('db', e, { action: 'undoOverride' });
+    toast('Ошибка отмены');
+  }
+}
+
 function toast(msg, opts = {}) {
   const t = document.getElementById('toast');
   clearTimeout(toastTimer);
@@ -1611,6 +1971,52 @@ const Monitor = (() => {
     Audit.log({ type: 'UI', source: 'ui', result: 'ok', details: { action: 'monitorTab', tab } });
   }
 
+  function renderLearningTab() {
+      const data = buildMonitorData(state, {
+        history: state.mlHistory,
+        features: state.lastMood?.features ?? null,
+        mood: state.lastMood ?? null,
+        capsuleCount: state.capsuleCount,
+        mlConfig: state.mlConfig,
+      });
+
+      const spark = buildSparklinePath(
+        data.history.map((p) => p.S),
+        240, 40, { min: 0, max: 1 }
+      );
+
+      const fmt = (v, d = 3) => (v == null ? '—' : Number(v).toFixed(d));
+
+          const cal = computeCalibration(state, { config: state.mlConfig });
+          const calCount = cal.changes.length;
+                const train = summarizeTraining(readTrainingLog(window.localStorage));
+                const banditCtx = Object.keys(state.bandit?.contexts ?? {}).length;
+
+                return `
+        <div class="ml-panel">
+          <div class="ml-row"><span>S_struct</span><b>${fmt(data.S_struct)}</b></div>
+          <div class="ml-row"><span>C_tension</span><b>${fmt(data.C_tension)}</b></div>
+          <div class="ml-row"><span>moodBias</span><b>${fmt(data.moodBias, 1)}</b></div>
+          <div class="ml-row"><span>ΔH ветки</span><b>${fmt(data.deltaH, 1)}°</b></div>
+          <div class="ml-row"><span>Капсула</span><b>${data.capsuleCount}</b></div>
+          <div class="ml-row"><span>События</span><b>${data.eventsCount}</b></div>
+          <div class="ml-row"><span>Последняя награда</span><b>${fmt(data.lastReward, 2)}</b></div>
+          <div class="ml-row"><span>θ surface</span><b>${fmt(data.config.thetaSurface, 2)}</b></div>
+          <div class="ml-row"><span>α</span><b>${fmt(data.config.alpha, 2)}</b></div>
+        <div class="ml-row"><span>Калибровка</span><b>${calCount === 0 ? 'без изменений' : `${calCount} правк.`}</b></div>
+          <div class="ml-row"><span>Обучение · записей</span><b>${train.total}</b></div>
+          <div class="ml-row"><span>Средняя награда</span><b>${train.avgReward.toFixed(3)}</b></div>
+          <div class="ml-row"><span>Средняя α</span><b>${train.avgAlpha.toFixed(3)}</b></div>
+          <div class="ml-row"><span>Контекстов бандита</span><b>${banditCtx}</b></div>
+          <div class="ml-spark">
+            <svg viewBox="0 0 240 40" width="100%" height="40" preserveAspectRatio="none">
+              <path d="${spark}" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </div>
+        </div>
+      `;
+    }
+
   async function renderTab() {
     const body = document.getElementById('monitorBody');
     const footer = document.getElementById('monitorFooter');
@@ -1620,7 +2026,7 @@ const Monitor = (() => {
     try {
       if (currentTab === 'overview') await renderOverview(body, footer);
       else if (currentTab === 'notes') await renderNotes(body, footer);
-      else if (currentTab === 'learning') await renderLearning(body, footer);
+      else if (currentTab === 'learning') { await renderLearning(body, footer); body.insertAdjacentHTML('beforeend', renderLearningTab()); }
       else if (currentTab === 'logs') await renderLogs(body, footer);
       else if (currentTab === 'backups') await renderBackups(body, footer);
       else if (currentTab === 'settings') await renderSettings(body, footer);
@@ -1670,9 +2076,10 @@ const Monitor = (() => {
       <div class="mon-section-title">Обучение</div>
       <div class="mon-item">
         <span class="k">Слов в словаре:</span> <span class="v">${meta.length}</span><br>
-        <span class="k">CONFIRMED:</span> <span class="v">${meta.filter(m => m.state === 'CONFIRMED').length}</span> · 
-        <span class="k">PROVISIONAL:</span> <span class="v">${meta.filter(m => m.state === 'PROVISIONAL').length}</span> · 
-        <span class="k">CANDIDATE:</span> <span class="v">${meta.filter(m => m.state === 'CANDIDATE').length}</span><br>
+        <span class="k">CONFIRMED:</span> <span class="v">${meta.filter(m => m.state === 'CONFIRMED' && !m.userCurated).length}</span> · 
+        <span class="k">PROVISIONAL:</span> <span class="v">${meta.filter(m => m.state === 'PROVISIONAL' && !m.userCurated).length}</span> · 
+        <span class="k">CANDIDATE:</span> <span class="v">${meta.filter(m => m.state === 'CANDIDATE' && !m.userCurated).length}</span> · 
+        <span class="k">OVERRIDE:</span> <span class="v" style="color:#6d28d9">${meta.filter(m => m.userCurated).length}</span><br>
         <span class="k">Evidence записей:</span> <span class="v">${evidence.length}</span>
       </div>
       <div class="mon-section-title">Система</div>
@@ -1732,9 +2139,10 @@ const Monitor = (() => {
     const meta = await DB.getAllMeta();
     const evidence = await DB.getAllEvidence();
 
-    const confirmed = meta.filter(m => m.state === 'CONFIRMED').sort((a,b) => b.distinctNotes - a.distinctNotes);
-    const provisional = meta.filter(m => m.state === 'PROVISIONAL').sort((a,b) => b.distinctNotes - a.distinctNotes);
-    const candidate = meta.filter(m => m.state === 'CANDIDATE').sort((a,b) => b.distinctNotes - a.distinctNotes);
+    const confirmed = meta.filter(m => m.state === 'CONFIRMED' && !m.userCurated).sort((a,b) => b.distinctNotes - a.distinctNotes);
+    const overrides = meta.filter(m => m.userCurated).sort((a,b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const provisional = meta.filter(m => m.state === 'PROVISIONAL' && !m.userCurated).sort((a,b) => b.distinctNotes - a.distinctNotes);
+    const candidate = meta.filter(m => m.state === 'CANDIDATE' && !m.userCurated).sort((a,b) => b.distinctNotes - a.distinctNotes);
 
     const filterStates = ['ALL', 'CONFIRMED', 'PROVISIONAL', 'CANDIDATE'];
     let currentFilter = Monitor.__learningFilter || 'ALL';
@@ -1749,6 +2157,7 @@ const Monitor = (() => {
 
     const renderGroup = (title, items, tagClass) => {
       if (items.length === 0) return '';
+      const isOverride = tagClass === 'user';
       return `
         <div class="mon-section-title">${title} (${items.length})</div>
         ${items.map(m => {
@@ -1758,6 +2167,7 @@ const Monitor = (() => {
             <span class="tag ${tagClass}">${m.state}</span>
             <strong>${escapeHtml(m.stem)}</strong>
             ${m.userCurated ? '<span class="tag" style="background:rgba(139,92,246,0.15);color:#6d28d9">user</span>' : ''}
+            ${isOverride ? `<button class="mon-forget-btn" data-forget-stem="${escapeHtml(m.stem)}" title="Забыть">✕</button>` : ''}
             <br>
             <span class="k">заметок:</span> <span class="v">${m.distinctNotes}</span> · 
             <span class="k">evidence:</span> <span class="v">{${details}}</span>
@@ -1779,7 +2189,7 @@ const Monitor = (() => {
         ${filterStates.map(f => `<button class="mon-filter-btn ${currentFilter === f ? 'active' : ''}" data-learning-filter="${f}">${f}${f !== 'ALL' ? ` (${meta.filter(m => m.state === f).length})` : ''}</button>`).join('')}
       </div>
       ${currentFilter === 'ALL'
-        ? `${renderGroup('CONFIRMED', confirmed, 'confirmed')}${renderGroup('PROVISIONAL', provisional, 'provisional')}${renderGroup('CANDIDATE', candidate, 'candidate')}`
+        ? `${renderGroup('Явные правки (override)', overrides, 'user')}${renderGroup('CONFIRMED', confirmed, 'confirmed')}${renderGroup('PROVISIONAL', provisional, 'provisional')}${renderGroup('CANDIDATE', candidate, 'candidate')}`
         : sortedFiltered.length === 0 ? '<div class="mon-empty">Нет записей этого статуса</div>'
           : sortedFiltered.map(m => {
             const evForStem = evidence.filter(e => e.stem === m.stem);
@@ -1805,6 +2215,24 @@ const Monitor = (() => {
 
     document.querySelectorAll('[data-learning-filter]').forEach(btn => {
       btn.onclick = () => setFilter(btn.dataset.learningFilter);
+    });
+    // M3-LEARN: кнопка «Забыть» для override
+    document.querySelectorAll('[data-forget-stem]').forEach(btn => {
+      btn.onclick = async () => {
+        const stem = btn.dataset.forgetStem;
+        try {
+          const evidence = await DB.getAllEvidence();
+          for (const e of evidence.filter(x => x.stem === stem)) {
+            await DB.deleteEvidence([e.stem, e.branch]);
+          }
+          await DB.deleteMeta(stem);
+          toast(`Override забыт: ${stem}`);
+          renderTab();
+        } catch (err) {
+          Audit.error('db', err, { action: 'forgetOverride' });
+          toast('Ошибка: ' + err.message);
+        }
+      };
     });
     document.getElementById('monExportLearning').onclick = () => exportLearning();
     document.getElementById('monExportLearningJSONL').onclick = () => exportLearningJSONL();
@@ -2387,10 +2815,21 @@ const Monitor = (() => {
 
     body.innerHTML = `
       <div class="mon-section-title">Настройки</div>
-      <div class="mon-item">
-        <span class="k">Версия приложения:</span> <span class="v">${APP_VERSION}</span>
-      </div>
-    `;
+            <div class="mon-item">
+              <span class="k">Версия приложения:</span> <span class="v" id="appVersion" style="cursor:pointer" onclick="window.handleVersionTap()">${APP_VERSION}</span>
+            </div>
+            <div class="setting-row">
+              <label for="moodBiasSlider" class="setting-label">Характер листа</label>
+              <input
+                id="moodBiasSlider"
+                type="range"
+                min="-1" max="1" step="0.1"
+                value="0"
+                aria-label="Характер листа"
+              >
+              <span id="moodBiasLabel" class="setting-value">Авто</span>
+            </div>
+          `;
 
     const diagLabel = state.diagMode ? 'выключить' : 'включить';
     footer.innerHTML = `
@@ -2426,9 +2865,27 @@ const Monitor = (() => {
     };
 
     document.getElementById('monRefresh').onclick = () => renderTab();
-  }
 
-  return { open, close, setTab, renderTab };
+        const moodSliderEl = document.getElementById('moodBiasSlider');
+        const moodLabelEl = document.getElementById('moodBiasLabel');
+        if (moodSliderEl && moodLabelEl) {
+          const initialBias = state.moodBias ?? 0;
+                moodSliderEl.value = String(initialBias);
+                moodLabelEl.textContent = biasToLabel(initialBias, getConfigValue(state.mlConfig, 'moodBias.labelThreshold'));
+                moodSliderEl.setAttribute('aria-valuetext', biasToAriaValueText(initialBias));
+
+          moodSliderEl.oninput = () => {
+                  const v = saveBias(window.localStorage, parseFloat(moodSliderEl.value));
+                  state.moodBias = v;
+                  const threshold = getConfigValue(state.mlConfig, 'moodBias.labelThreshold');
+                  moodLabelEl.textContent = biasToLabel(v, threshold);
+                  moodSliderEl.setAttribute('aria-valuetext', biasToAriaValueText(v, threshold));
+                  render();
+                };
+        }
+      }
+
+      return { open, close, setTab, renderTab };
 })();
 
 document.getElementById('monitorBtn').addEventListener('click', () => Monitor.open());
@@ -2575,8 +3032,12 @@ window.addEventListener('beforeunload', () => {
   try {
     console.log('[INIT] Starting initialization...');
     await DB.init();
-    console.log('[INIT] DB initialized');
-    await loadNotes();
+        console.log('[INIT] DB initialized');
+        applyPlatformClass();
+        const insets = safeAreaInsets();
+        document.documentElement.style.setProperty('--safe-area-top', insets.top + 'px');
+        document.documentElement.style.setProperty('--safe-area-bottom', insets.bottom + 'px');
+        await loadNotes();
     console.log('[INIT] Notes loaded:', state.notes.length);
     let startCounts = { notes: state.notes.length, evidence: 0, meta: 0, logs: 0 };
     try {
@@ -2646,6 +3107,10 @@ window.addEventListener('beforeunload', () => {
     }
   }
 })();
+
+// DL-006: экспорт/очистка журнала обучения (консоль браузера).
+window.__exportTraining = () => exportTrainingLog(window.localStorage);
+window.__clearTraining = () => { clearTrainingLog(window.localStorage); };
 
 // Регистрация service worker: app shell в кэше, офлайн-перезапуск.
 // После определения Audit, чтобы не было TDZ.
