@@ -13,6 +13,7 @@ Thumbs.db
 android/.gradle/
 android/.kotlin/
 android/**/build/
+capacitor.config.json
 extension/js/
 extension/manifest.json
 extension/generate-icons.cjs
