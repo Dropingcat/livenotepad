@@ -11,3 +11,5 @@ extension/js/
 extension/manifest.json
 extension/generate-icons.cjs
 dist/
+
+приложение блокноt/
