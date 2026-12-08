@@ -1,5 +1,40 @@
 # Изменения
 
+## 2026-12-08 — feat(service-monitor): DL-004a ml-config + DL-004b монитор + DL-005 калибровка, v0.46
+- `www/js/ml-config.js` (новый): ML_DEFAULTS/ML_BOUNDS (10 ключей, version=1),
+  clampConfigValue/resolveConfig/loadConfig/saveConfig/getConfigValue (STORAGE_KEY
+  livenotepad.mlConfig, клип при save, битый JSON→дефолт, fallback). 15 тестов.
+- `www/js/service-monitor.js` (переписан §3 Захода 1): buildMonitorData с config-блоком
+  (thetaSurface/collapseBase/collapseRange/alpha из state.mlConfig), 12 тестов.
+- `www/js/ml-calibration.js` (новый Заход 2 §1): appendSalienceSample (валидность
+  open>0/surfaced≤open, SALIENCE_STATS_MAX=200), shouldRecalibrate (разность событий,
+  i<=0/NaN→false), calibrateThetaSurface (ratio vs targetRatio 0.3, step 0.1,
+  minSamples из конфига, reasons insufficient/no-data/calibrated),
+  calibrateAlpha (std S_struct vs targetStdDev 0.03, low→рост/high→падение),
+  computeCalibration (resolveConfig-клип обоих ключей, changes[] с from/to/reason/
+  actualRatio/stdDev, не мутирует вход). 16 тестов.
+- `www/js/mood-bias.js`: biasToLabel/biasToAriaValueText с threshold (дефолт 0.6 из
+  ML_DEFAULTS, обратная совместимость).
+- `www/index.html`: import ml-config+ml-calibration; state.mlConfig/mlHistory/
+  salienceStats/lastCalibrationAtEvents; render() дельта-push mlHistory (120) +
+  salience-сэмпл после partition (200); thetaSurface из mlConfig в partitionNotes;
+  applyMlEvent (единая точка: applyAuditEventTo + shouldRecalibrate по intervalEvents →
+  computeCalibration → saveConfig localStorage, lastCalibrationAtEvents); 3 прямых
+  applyAuditEventTo → applyMlEvent; moodBias wiring с threshold; renderLearningTab:
+  config-строки θ surface/α + строка «Калибровка» (0 → без изменений).
+- `www/sw.js` ASSETS: ml-config.js, ml-calibration.js.
+- Версия `v0.45`→`v0.46`, package.json 0.4.5→0.4.6. Коммит `43f5fae`
+  (`feat/user-prior-calibration`, ветка feat/user-prior-calibration) → ff `main` →
+  push `main` + ветка.
+- `DEVELOPER_LOG.md`: DL-004a/DL-004b DONE (v0.45), DL-005 DONE (v0.46).
+- `npm test` 528/528 (497+15+16; 12 service-monitor без изменения счётчика).
+- Правка по факту прогона: sparkline-литерал `'M 0 20.00'`→`'M 0.00 20.00'`
+  (внутреннее противоречие пасты §3 toFixed(2), модуль вербатим, намерение сохранено);
+  одна строка-теста, не код.
+- Заходы 1 и 2 залиты одним коммитом этапа: index.html/sw.js/DEVELOPER_LOG несли
+  хунки обоих заходов — разделение = хирургия истории; порядок внедрения пасты
+  соблюдён пофайлово. Вне этапа: DL-001 renderNoteRow, DL-002 IGNORE_CAPSULE, DL-006.
+
 ## 2026-12-08 — feat(service-monitor): DL-004 вкладка «Обучение» (монитор ML), v0.45
 - `www/js/service-monitor.js` (новый, чистые функции, без DOM): `HISTORY_MAX=120`,
   `pushHistory` (без мутации, не-объекты/не-массив→пусто, срез по maxPoints),

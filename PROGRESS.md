@@ -106,6 +106,78 @@
 - `www/sw.js`: ASSETS + `adaptive-state.js` (тест покрытия модулей).
 - Коммит `18d9890` на `feat/ml-state-model` → fast-forward `main` → push `origin/main`.
 
+## ML-8 — ml-config + service-monitor refresh + ml-calibration (DL-004a/b + DL-005, 2026-12-08, v0.46)
+
+Заход 1 (DL-004a+DL-004b, один пакет — конфиг нужен монитору для порогов) и Заход 2
+(DL-005, калибровка) залиты одним коммитом этапа `43f5fae`
+(`feat/user-prior-calibration`) — те же файлы index.html/sw.js/DEVELOPER_LOG нес
+ли хунки обоих заходов, разделение потребовало бы хирургии истории; порядок
+внедрения пасты сохранён пофайлово (config → monitor → mood-bias → sw → index.html →
+версия → журнал; калибровка после монитора).
+
+- `www/js/ml-config.js` (новый, чистые, без DOM): ML_DEFAULTS (version=1, 10 плоских
+  ключей: moodBias.labelThreshold 0.6, salience.thetaSurface 1.5, collapse.base 4,
+  collapse.range 8, sStruct.alpha 0.08/prior 0.5/minEvents 30/decay 1,
+  calibration.minSamples 20/intervalEvents 20), ML_BOUNDS (по ключам; [0.3,0.9],
+  [0.5,3.0], [2,8], [2,12], [0.01,0.3], [0.1,0.9], [10,100], [0.5,1], [5,100], [5,200]),
+  STORAGE_KEY livenotepad.mlConfig, clampConfigValue (границы/нечисло→дефолт/
+  неизвестный ключ как есть), resolveConfig (копия дефолтов, оверрайды клипуются,
+  version не оверрайдится, неизвестные игнорируются), loadConfig (нет storage/пусто/
+  битый JSON → дефолт), saveConfig (клипует перед записью, без storage не падает),
+  getConfigValue (fallback на ML_DEFAULTS).
+- `test/ml-config.test.js` (15): границы×2, clamp 3, resolve 3, load 3, save 2 (round-
+  trip + клипует), getConfigValue 2. `npm test` — пайплайн ниже.
+- `www/js/service-monitor.js` (переписан по Заходу 1 §3, поведение pushHistory/buildSpark
+  linePath сохранено): import getConfigValue; buildMonitorData(state,{now,history,
+  features,mood,capsuleCount,mlConfig}) — S_struct/eventsCount/lastReward/moodBias
+  дефолты, C_tension null-safe, deltaH, capsuleCount приоритет opts, features null-safe,
+  history копия + НОВЫЙ config-блок {thetaSurface (salience.thetaSurface), collapseBase,
+  collapseRange, alpha (sStruct.alpha)} через getConfigValue(mlConfig,...), now.
+- `test/service-monitor.test.js` (12 — те же имена; пустой state теперь `config.alpha
+  0.08`, полный state+mlConfig config.thetaSurface/alpha 2.0/0.15, capsuleCount приоритет,
+  sparkline 4 с `M 0.00 20.00`-литералом под фактический toFixed(2)-вывод вербатим-модуля;
+  импортирован resolveConfig для cfg-фикстуры).
+- `www/js/mood-bias.js`: biasToLabel(value, threshold=ML_DEFAULTS['moodBias.labelThreshold']),
+  biasToAriaValueText(value, threshold=...) — порог из конфига, обратная совместимость
+  0.6 сохранена (11 старых тестов без изменений; -0.5 → «Авто» по-прежнему).
+- `www/index.html` (DL-004+DL-005 хунки, порядок внедрения по пасте):
+  import {loadConfig,saveConfig,getConfigValue} + import {appendSalienceSample,
+  shouldRecalibrate,computeCalibration}; state.mlConfig=loadConfig(localStorage),
+  mlHistory (DL-004), salienceStats/lastCalibrationAtEvents (DL-005); render() после
+  state.lastMood=mood — дельта-push mlHistory (HISTORY_MAX); ДО partitionNotes —
+  openCountBefore, ПОСЛЕ capsuleCount — appendSalienceSample({openCount,surfacedCount,t:now})
+  при openCountBefore>0 (SALIENCE_STATS_MAX капает); partitionNotes получает
+  thetaSurface=getConfigValue(mlConfig,'salience.thetaSurface'); applyMlEvent(ev) —
+  единая точка (applyAuditEventTo → state.S_struct/eventsCount/lastReward +
+  shouldRecalibrate(eventsCount,lastCalibrationAtEvents,interval=getConfigValue
+  (mlConfig,'calibration.intervalEvents')) → computeCalibration({config:mlConfig}) →
+  state.mlConfig=cal.config, lastCalibrationAtEvents=eventsCount, saveConfig(localStorage));
+  прямые applyAuditEventTo в switchSheetTo / UNDO_AUTO_COLLAPSE / openBranchMenu(REASSIGN)
+  заменены на applyMlEvent(ev) (3 сайта); moodBias wiring (initial + oninput):
+  threshold=getConfigValue(mlConfig,'moodBias.labelThreshold'), biasToLabel/biasToAria
+  ValueText с порогом; renderLearningTab() — buildMonitorData(...,mlConfig:state.mlConfig),
+  строки θ surface/α + строка «Калибровка»: `computeCalibration(state,{config:state.mlConfig})`
+  `calCount` (0 → «без изменений», иначе «N правк.»); вкладка «Обучение» = M7-экран +
+  ML-панель (append, не замена).
+- `www/sw.js` ASSETS: + ml-config.js (DL-004a), + ml-calibration.js (DL-005) — тест
+  покрытия модулей: 528/528 после добавления обеих строк (до C2-строки актива рабочий
+  дерево падало на coverage — порядок пасты, не баг).
+- Версия: `APP_VERSION 'v0.45'` → `'v0.46'`, package.json 0.4.5 → 0.4.6 (Заход 2 §5;
+  v0.45 из DL-004 был на дереве после прошлого цикла — один видимый bump до v0.46).
+- `DEVELOPER_LOG.md`: DL-004a/DL-004b DONE (v0.45) + DL-005 DONE (v0.46, ветка
+  feat/user-prior-calibration, контракт §6 пасты 2). DL-001/002/006 остаются BACKLOG.
+- `npm test`: 528/528 (497 база + 15 ml-config + 16 ml-calibration; 12 service-monitor
+  без изменения счётчика). Арифметика паст «485+14+12=511» и «511+17=528» — устаревшие
+  базлайны (после DL-003 было 485, после DL-004 цикла 497); факт 497+15+16=528 совпал
+  с финальным числом пасты 2 по другой траектории.
+- Вне этапа (правки по факту прогона, не строк кода): литерал sparkline-теста
+  `startsWith('M 0 20.00')` → `'M 0.00 20.00'` (внутреннее противоречие пасты: модуль
+  §3 x.toFixed(2); соседние ассертs того же теста уже .00-формат; модуль вербатим).
+- Ручная регрессия (браузер не исполнялся, не выдумываю): ползунок «Характер листа»
+  с порогом из mlConfig; вкладка «Обучение» — числа + θ/α + строка Калибровка + спарклайн;
+  salience-сэмпл капает при render(openCountBefore>0); калибровка раз в intervalEvents
+  событий через applyMlEvent (applyAuditEventTo-пути только через обёртку).
+
 ## ML-7 — service-monitor (DL-004, 2026-12-08, v0.45)
 
 - `www/js/service-monitor.js` (новый, чистое, без DOM): `HISTORY_MAX=120`,
