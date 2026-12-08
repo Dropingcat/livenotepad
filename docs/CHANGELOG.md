@@ -1,5 +1,21 @@
 # Изменения
 
+## 2026-12-08 — feat(platform-adapter): DL-000 (адаптер платформ), v0.43
+- `DEVELOPER_LOG.md` (новый): журнал контрактов DL-000..DL-006; Platform Matrix
+  WEB-M/WEB-D/APK + EXT (browser-extension, собственный хост `extension/`);
+  Platform Invariant (без `if(isPlatform)` в ядре, различия только css/platform.js/вход).
+- `www/js/platform.js` (новый): detectPlatform/getPlatform/hapticLight/shareText
+  (share→clipboard→none)/safeAreaInsets/applyPlatformClass; env-инъекция.
+- `test/platform.test.js` (15); `npm test` 474/474.
+- `www/css/platform.css` (новый): `:root --safe-area-*`, тост над safe-area (WEB-M/APK),
+  `.sheet-panel` 420px + `.note-row:hover` (WEB-D).
+- `www/sw.js`: ASSETS + platform.js + platform.css.
+- `www/index.html`: import, head link, init до первого render() (applyPlatformClass +
+  `--safe-area-top/bottom`), прямые navigator.share/window.__hapticLight/window.__shareNote
+  → hapticLight()/await shareText(); `APP_VERSION 'v0.43'`.
+- package.json 0.4.2 → 0.4.3. Коммит `bfbf59e` (`feat/platform-adapter`) → ff `main` → push.
+- Вне этапа: пустые backlog-ветки DL-001..006 (порядок плана 3: ветка при старте контракта).
+
 ## 2026-12-08 — chore(ui-polish-and-hide-debug): этап 4 (капсула-аккордеон, 7 тапов, v0.42)
 - `www/js/capsule-ui.js` (новый): чистое состояние аккордеона (toggleCapsule,
   closeCapsuleOnSheetChange, trackCapsuleAppearance, shouldEmitUndo 30с).

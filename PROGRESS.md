@@ -106,6 +106,30 @@
 - `www/sw.js`: ASSETS + `adaptive-state.js` (тест покрытия модулей).
 - Коммит `18d9890` на `feat/ml-state-model` → fast-forward `main` → push `origin/main`.
 
+## ML-5 — platform-adapter (DL-000, 2026-12-08, v0.43)
+
+- `DEVELOPER_LOG.md` (новый, корень репо): журнал контрактов DL-000..DL-006 с Platform
+  Matrix (WEB-M/WEB-D/APK + EXT — browser-extension со своим хостом `extension/`,
+  делит `www/js/*` где импортируется; различия только в `www/css/`, `www/js/platform.js`,
+  точке входа) + Platform Invariant (нет `if(isPlatform)` в ядре, `npm test`
+  платформенно-независим).
+- `www/js/platform.js` (новый): чистые `detectPlatform/getPlatform/hapticLight/
+  shareText/safeAreaInsets/applyPlatformClass` (env-инъекция для тестов).
+- `test/platform.test.js` (15). `npm test` 474/474 (459 + 15).
+- `www/css/platform.css` (новый): `:root --safe-area-* env()`, тост над safe-area
+  (WEB-M/APK), `.sheet-panel` 420px + hover `.note-row` (WEB-D).
+- `www/sw.js`: ASSETS + `platform.js`, `platform.css`.
+- `www/index.html`: import + `<link platform.css>` в head; init до первого
+  `render()` — `applyPlatformClass()` + `--safe-area-top/bottom` из
+  `safeAreaInsets()`; прямые `window.__hapticLight` (toggleNote, switchSheetTo)
+  → `hapticLight()`, `window.__shareNote` (share в меню ветки) → `await shareText()`,
+  экспорт-аудит `navigator.share` → `await shareText(json)` (инвариант «только
+  вызовы адаптера в index.html»).
+- Версия: `APP_VERSION 'v0.43'`, package.json 0.4.2 → 0.4.3. Коммит `bfbf59e`
+  на `feat/platform-adapter` → ff-merge `main` → push `origin main` + ветка.
+- Вне этапа (явно): пустые backlog-ветки DL-001..006 из плана 1 НЕ создавались —
+  порядок плана 3 («ветка заводится при старте контракта»); DL-003 — следующая.
+
 ## ML-4 — ui-polish-and-hide-debug (этап 4.1–4.3, 2026-12-08)
 
 - `www/js/capsule-ui.js` (новый): чистое состояние аккордеона капсулы —
