@@ -59,7 +59,7 @@
 - Зависимости: DL-001, DL-000 (`--toast-offset` платформы).
 
 ## DL-003 — Ползунок «Характер листа» (state.moodBias)
-- Статус: BACKLOG
+- Статус: DONE (v0.44)
 - Ветка: feat/mood-bias-slider
 - Platforms: WEB-M, APK (touch-слайдер), WEB-D (range + клавиатура ←/→)
 - Контракт:

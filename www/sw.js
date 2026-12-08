@@ -33,6 +33,7 @@ const ASSETS = [
     './js/sheet-policy.js',
     './js/audit-rewards.js',
       './js/capsule-ui.js',
+        './js/mood-bias.js',
         './js/platform.js',
         './css/platform.css',
         './js/context-mood.js',
