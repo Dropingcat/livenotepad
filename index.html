@@ -9,8 +9,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<title>Живой блокнот · v0.49</title>
-<style>:root{--splash-background:#fafaf7}</style>
+<title>Живой блокнот · v0.50</title>
+<style>:root{--splash-background:#fafaf7}
+.note.focused{outline:2px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));outline-offset:2px;border-radius:6px;}</style>
 <link rel="stylesheet" href="./css/platform.css">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -390,6 +391,7 @@ import { appendSalienceSample, shouldRecalibrate, computeCalibration } from './j
 import { renderNoteRow } from './js/render-note-row.js';
 import { pushHistory, buildMonitorData, buildSparklinePath } from './js/service-monitor.js';
 import { installControlSystem, getViewportMetrics } from './js/control.js';
+import { SHORTCUT_ACTIONS, installShortcuts } from './js/shortcuts.js';
 import { contextKey, chooseArm, updateArm, loadBandit, saveBandit } from './js/bandit-policy.js';
 import { appendTrainingRecord, summarizeTraining, readTrainingLog, exportTrainingLog, clearTrainingLog } from './js/training-audit.js';
 import {
@@ -404,7 +406,7 @@ import {
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './js/action-log.js';
 import { UserOverrideService } from './js/learning-service.js';
 
-const APP_VERSION = 'v0.49';
+const APP_VERSION = 'v0.50';
 
 let diagTapCount = 0;
 let diagTapTimer = null;
@@ -908,7 +910,7 @@ function collectContext(text) {
   };
 }
 
-const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null };
+const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null, shortcutsActive: false };
 const addQueue = createSerialQueue();
 
 function liveSheet() { return filterLiveSheet(state.notes, Date.now()); }
@@ -3069,20 +3071,67 @@ window.addEventListener('beforeunload', () => {
                     },
                   }
                 );
-                state.controlProfile = control.profile;
+                      state.controlProfile = control.profile;
 
-                // DL-007 §5.4: WEB-D клавиатурный слой — инлайн, до feat/control-shortcuts (DL-008 расширит).
-                if (state.controlProfile.input === 'pointer+keyboard') {
-                  document.addEventListener('keydown', (e) => {
-                    if (e.key === 'Escape') {
-                      if (state.diagMode) { state.diagMode = false; render(); e.preventDefault(); }
-                      else if (state.capsuleUi.open) {
-                        state.capsuleUi = toggleCapsule(state.capsuleUi, state.activeSheet, Date.now());
-                        render(); e.preventDefault();
+                      // DL-008: клавиатурный слой — модуль installShortcuts (заменяет инлайн §5.4 DL-007; дубля Esc-обработчиков нет).
+                      function focusNoteByDelta(delta) {
+                        const els = Array.from(document.querySelectorAll('.note[data-id]'));
+                        if (els.length === 0) return;
+                        let idx = els.findIndex(el => el.classList.contains('focused'));
+                        idx = idx < 0 ? 0 : Math.min(els.length - 1, Math.max(0, idx + delta));
+                        els.forEach(el => el.classList.remove('focused'));
+                        els[idx].classList.add('focused');
+                        els[idx].scrollIntoView({ block: 'nearest' });
                       }
-                    }
-                  });
-                }
+
+                      const shortcuts = installShortcuts(
+                        {
+                          matchMedia: window.matchMedia.bind(window),
+                          window,
+                          document,
+                          host: window.__DOM_HOST__ ?? undefined,
+                        },
+                        {
+                          [SHORTCUT_ACTIONS.ESCAPE]: () => {
+                            const menu = document.getElementById('branchMenu');
+                            if (menu?.classList.contains('visible')) {
+                              menu.classList.remove('visible');
+                              return;
+                            }
+                            if (state.diagMode) { state.diagMode = false; render(); return; }
+                            if (state.capsuleUi.open) {
+                              state.capsuleUi = toggleCapsule(state.capsuleUi, state.activeSheet, Date.now());
+                              render();
+                            }
+                          },
+                          [SHORTCUT_ACTIONS.UNDO]: () => {
+                            // Точка расширения: приложение может выставить window.__undo
+                            if (typeof window.__undo === 'function') window.__undo();
+                          },
+                          [SHORTCUT_ACTIONS.PREV_NOTE]: () => focusNoteByDelta(-1),
+                          [SHORTCUT_ACTIONS.NEXT_NOTE]: () => focusNoteByDelta(1),
+                          [SHORTCUT_ACTIONS.NEW_NOTE]: () => {
+                            const el = document.getElementById('input')
+                              || document.querySelector('textarea, input[type="text"]');
+                            el?.focus();
+                          },
+                          [SHORTCUT_ACTIONS.TOGGLE_MONITOR]: () => {
+                            state.diagMode = !state.diagMode;
+                            render();
+                          },
+                          [SHORTCUT_ACTIONS.HELP]: () => {
+                            toast('Esc — закрыть · ↑/↓ — навигация · N — новая · Ctrl/Cmd+Z — отмена · Ctrl/Cmd+M — монитор');
+                          },
+                        },
+                        () => ({
+                          editing: !!document.activeElement && (
+                            document.activeElement.tagName === 'TEXTAREA'
+                            || document.activeElement.tagName === 'INPUT'
+                            || document.activeElement.isContentEditable
+                          ),
+                        })
+                      );
+                      state.shortcutsActive = shortcuts.active;
         document.documentElement.style.setProperty('--safe-area-bottom', insets.bottom + 'px');
         await loadNotes();
     console.log('[INIT] Notes loaded:', state.notes.length);
