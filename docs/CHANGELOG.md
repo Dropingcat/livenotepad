@@ -1,5 +1,15 @@
 # Изменения
 
+## 2026-12-08 — feat(control-shortcuts): DL-008 shortcuts.js (клавиатурный слой), v0.50 (6156c2a)
+- `www/js/shortcuts.js` (новый): `SHORTCUT_ACTIONS`, `isEditableTarget`, `resolveShortcut(profile,event,context)` (чистая резолюция; editable — только Escape, Ctrl+Z/стрелки нативные; Ctrl+Shift+Z null; UNDO/Esc/↑/↓/n/Ctrl+M/?), `installShortcuts(env,handlers,getContext)→{active,uninstall}` (touch→active:false без listener).
+- Интеграция index.html: импорт + `focusNoteByDelta` + `installShortcuts` единой точкой после `installControlSystem` (Esc: branchMenu.visible → diagMode → капсула; UNDO точка window.__undo; ↑/↓ фокус .note.focused scrollIntoView nearest; NEW_NOTE #input/textarea; TOGGLE_MONITOR diagMode; HELP toast), `state.shortcutsActive`, CSS `.note.focused`.
+- sw.js ASSETS + `./js/shortcuts.js`. Версия v0.50 в трёх местах (const APP_VERSION, `<title>`, package.json 0.5.0 — правило ML-13).
+- `node --test` 613/613 (595+18; паста §7 «583+18=601» — база 583 ошибочна, факт 595+18=613; заголовок «18» верный).
+- Инлайн §5.4 DL-007 (keydown Escape) удалён — дубля обработчиков нет.
+- Открыто: живой сайт v0.50 после Pages (DL-002 регламент + §9 DL-008 — browser_exec при слове), APK фон (proc; решение Releases/по факту), DL-009 feat/undo-stack (очередь), chore/ui-polish.
+
+## 2026-12-08 — feat(control-system): DL-007 control.js (платформенные input/navigation/lifecycle/viewport), v0.49 (db968f1)
+
 ## 2026-12-08 — feat(control-system): DL-007 control.js (платформенные input/navigation/lifecycle/viewport), v0.49 (db968f1)
 - `www/js/control.js` (новый): detectControlProfile (APK: hardware-back/capacitor/touch/long-press; WEB-M: history/address-bar/touch; WEB-D: fixed-panel/keyboard/right-click; EXT: host='extension'), installControlSystem (единственная точка listeners, uninstall), getViewportMetrics (usableHeight, не 100vh). `PLATFORMS.EXT` в platform.js (хост говорит сам). Контракт: никаких if(isAPK) вне control.js.
 - `test/control.test.js` — 11 блоков пасты (заголовок «14» — факт 11, в журнале DL-007); index.html: импорт + установка после applyPlatformClass (onBack/onPause/onResume → state.controlProfile) + §5.4 инлайн-Esc при input==='pointer+keyboard' (DL-008 заменит на installShortcuts — без дубля обработчиков); sw.js ASSETS +control.js.

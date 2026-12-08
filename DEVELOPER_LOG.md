@@ -143,3 +143,22 @@
 - Тесты: 584 → 595 (факт `node --test`: 11 блоков control.test.js; паста §8 «583+12=595» дважды ошибочна: база 584 не 583, блоков 11 не 12 — сумма 595 совпадает случайно; задокументировано).
 - Браузерный путь: installControlSystem/keydown-слой node:test не исполняет (инлайн-обработчик в index.html) — флаг честности тот же: модули покрыты 11 тестами пасты, интеграция wired по коду; рантайм — живой сайт v0.49 после пересборки Pages (DL-002 регламент + §9 DL-007: Esc-меню/капсула, N-фокус, Ctrl+M — отдельная фаза browser_exec при слове).
 - Не в этапе: DL-008 (feat/control-shortcuts — в очереди пользователя, следующий, ставит installShortcuts вместо §5.4 инлайна; ветка feat/control-shortcuts; v0.50), chore/ui-polish, DL-007×APK-сборка (фоновый proc.
+
+## DL-008 — control-shortcuts: клавиатурный слой
+- Статус: DONE (v0.50)
+- Ветка: feat/control-shortcuts
+- Platforms: WEB-D, EXT (только `profile.input === 'pointer+keyboard'`); WEB-M/APK — `installShortcuts` возвращает active:false (listener не навешан).
+- Контракт:
+  - `www/js/shortcuts.js`: `SHORTCUT_ACTIONS`, `isEditableTarget`, `resolveShortcut(profile,event,context)` (чистая резолюция; editable-режим — только Escape, Ctrl+Z/стрелки нативные; Ctrl+Shift+Z не маппится; UNDO/Ctrl+M/Esc/↑/↓/n/?), `installShortcuts(env,handlers,getContext)→{active,uninstall}`.
+  - `index.html`: import + `focusNoteByDelta` + `installShortcuts` единая точка после `installControlSystem`; `state.shortcutsActive` в init.
+  - `www/sw.js` ASSETS `./js/shortcuts.js`.
+  - 18 тестов тела пасты: резолюция, editable, install/uninstall, getContext.editing (факт `node --test`: 18; заголовок пасты «18» совпал).
+  - Заменил инлайн §5.4 DL-007 (keydown Escape) на модульный `installShortcuts` — дубля Esc-обработчиков нет (инлайн удалён, не дополнен).
+  - CSS `.note.focused` (oklch accent outline) в head `<style>`.
+- Зависимости: DL-007 (control.js detectControlProfile/INPUT_MODELS).
+- Инвариант: без installShortcuts приложение работает как v0.49; на touch-платформах listener не навешан (active:false).
+- Не в этапе: Enter-редактирование выделенной строки, Ctrl+Z как реальный undo-стек (только точка window.__undo), Cmd+Enter, EXT-хост (window.__DOM_HOST__ только читается, выставляется хостом), DL-001..DL-007 (DONE v0.44-v0.49).
+- Версия v0.50 в трёх местах (const APP_VERSION 'v0.50', `<title>Живой блокнот · v0.50</title>`, package.json 0.5.0 — правило ML-13).
+- Прогон: 595 → 613 (fakt `node --test`; паста §7 «583+18=601» — база 583 ошибочна, сумма 613 по факту 595+18).
+- Браузерный путь (installShortcuts/keydown на живой странице, Esc-меню/капсула, ↑/↓ фокус .note.focused, N-фокус на #draft/textarea, Ctrl+M, window.__undo) node:test не исполняет — флаг честности тот же: модули 18 тестов пасты + интеграция wired по коду; рантайм после пересборки Pages v0.50 (DL-002 регламент + §9 DL-008), отдельно browser_exec при слове.
+- Открыто: живой сайт v0.50 после пересборки Pages (title v0.50 + shortcuts.js в origin/gh-pages проверяется после пуша), APK фон (proc_f15f6e7dcfe8; решение Releases.v.android/ по факту), DL-009 (feat/undo-stack — window.__undo с ограничением глубины, очередь пользователя), chore/ui-polish.
