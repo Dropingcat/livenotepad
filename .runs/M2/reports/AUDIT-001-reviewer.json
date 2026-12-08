@@ -1,0 +1,366 @@
+{
+  "role": "reviewer",
+  "card_id": "M2-AUDIT-001",
+  "verdict": "APPROVE",
+  "comments": [
+    {
+      "id": "R-1",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "376-385, 1245-1256",
+      "problem": "Audit.buildExport swallows DB.getAllLogs() failure and returns a valid JSON with counts.events=0; the button's catch is unreachable and the user sees 'Аудит: 0 событий' as success, not as a read failure.",
+      "proposal": "Add meta.readError or rethrow from buildExport so the existing catch (1251-1255) logs EXPORT_AUDIT result:error and shows an error toast; do not show the success toast when readError is set.",
+      "falsification": "In a debug copy make the log read throw (or stub DB.getAllLogs to reject), press «Скачать аудит»: file has counts.events=0 and toast «Аудит: 0 событий»; no ERROR / EXPORT_AUDIT error event appears."
+    },
+    {
+      "id": "R-2",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/js/audit.js",
+      "line": "153",
+      "problem": "counts.errors counts only events with type==='ERROR' and misses real failures recorded as result:'error' (IMPORT/EXPORT). Probe with [legacy CREATE, IMPORT result:error, CREATE] gives counts={events:3,errors:0}.",
+      "proposal": "Count errors as type==='ERROR' || result==='error' and/or add counts.failed; add a test for IMPORT result:error.",
+      "falsification": "Import {} (logs IMPORT result:error at www/index.html:1371), then «Скачать аудит»: the event with result:'error' is present but counts.errors is unchanged."
+    },
+    {
+      "id": "R-3",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "485-486, 1192, 1212-1217",
+      "problem": "One branch correction writes CORRECT + BRANCH_CHANGE with the same ts/from/to (journal x2), and BRANCH_CHANGE is absent from monitor filters and is rendered with the 'reopen' tag class and an empty noteId details line.",
+      "proposal": "In 002c keep one canonical event (BRANCH_CHANGE) and teach renderLogs/filters about it, or mark the duplicate with details.legacyAlias='CORRECT'.",
+      "falsification": "Long-press, change branch, open «Логи» on ALL: two rows for one action; no BRANCH_CHANGE filter chip; its details line shows empty noteId."
+    },
+    {
+      "id": "R-4",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "485-486 vs 493",
+      "problem": "CORRECT and BRANCH_CHANGE are logged before DB.putNote persists the branch, unlike CREATE/COMPLETE/EDIT which log after the write. If putNote fails, the journal claims a successful branch change and only then records ERROR db.",
+      "proposal": "Move both Audit.log calls after successful putNote/loadNotes and before render.",
+      "falsification": "In a debug copy make DB.putNote reject, change branch: log contains CORRECT ok + BRANCH_CHANGE ok + ERROR db while n.branch is unchanged."
+    },
+    {
+      "id": "R-5",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "1562-1565",
+      "problem": "pageshow logs APP_RESUME on every cold start (persisted:false), so each launch yields APP_START + APP_RESUME; when pageshow fires before DB readiness the resume is queued and then flushed after APP_START, so DB id order disagrees with ts order.",
+      "proposal": "Log APP_RESUME from pageshow only when e.persisted (BFCache), matching the previous onResume condition.",
+      "falsification": "Fresh load, «Скачать аудит»: exactly one APP_START and one APP_RESUME with details.via='pageshow', persisted:false."
+    },
+    {
+      "id": "R-6",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "1311",
+      "problem": "downloadJSON revokes the object URL synchronously right after a.click(); on some mobile browsers (iOS Safari, some Android WebViews) this cancels the download, so «Скачать аудит» reports success without a file. 002b already decided to use setTimeout for revokeObjectURL.",
+      "proposal": "Revoke in setTimeout(() => URL.revokeObjectURL(url), 0) (or ~1000 ms) in the shared helper.",
+      "falsification": "Android Chrome and iOS Safari over LAN HTTP: press «Скачать аудит» with a non-empty journal and check Downloads / share sheet; missing file confirms it."
+    },
+    {
+      "id": "R-7",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "332, 339, 344",
+      "problem": "The boolean result of fallback.push is ignored. With storage=null, a throwing storage, or an exceeded quota, the event is silently lost (in the !DB.isReady branch even without console.error); long stacks in a 200-item ring increase quota pressure.",
+      "proposal": "On false log a one-shot console.warn('[audit] fallback push failed') and keep an in-memory loss counter.",
+      "falsification": "Override localStorage.setItem to throw before app load, perform an action before DB is ready: the event is absent from both DB and livenotepad.auditFallback, and the console stays silent."
+    },
+    {
+      "id": "R-8",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "571-580, 582-589, 591-598, 600-611",
+      "problem": "toggleNote/deleteNote/restoreNote/undoDelete do not wrap DB.putNote in try/catch and callers do not await them, so a write failure produces ERROR with context:'promise' and no noteId/action instead of context:'db'.",
+      "proposal": "Wrap the four bodies in try/catch with Audit.error('db', e, {action, noteId}) plus toast, or add a shared withDbAction helper.",
+      "falsification": "Make DB.putNote reject in a debug copy, tap a note: the export contains ERROR context='promise' with neither details.action nor noteId."
+    },
+    {
+      "id": "R-9",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "866-869",
+      "problem": "startEdit has a duplicated `if (!el) return;` guard (867 and 869) with only the Audit.log call between them; dead code.",
+      "proposal": "Remove line 869.",
+      "falsification": "Read lines 866-869: two identical guards in a row."
+    },
+    {
+      "id": "R-10",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "360-374",
+      "problem": "flush() drains (read + write([])) before writing to DB. A crash between drain and addLog loses queued events; on repeated addLog failures events are re-pushed to the tail (order changes) and may evict older ones past the 200 limit.",
+      "proposal": "Write one item at a time and remove it only after success (peek/shift API), or re-push failures to the head.",
+      "falsification": "In a debug copy throw between drain() and the loop: the queue is empty and the events are not in DB."
+    },
+    {
+      "id": "R-11",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "376-385; www/js/audit.js:208-210",
+      "problem": "The audit export reads only DB.getAllLogs; events still sitting in the localStorage fallback (because addLog rejected this session) are absent from the export and no pending marker is reported, so a phone test may look like the event was never recorded.",
+      "proposal": "Add pending: fallback.size() to export meta and optionally include pending events deduplicated by eventId; or show a banner in the Logs tab.",
+      "falsification": "Break DB.addLog in debug, perform an action (queued with console.error), then «Скачать аудит»: the event is absent from events and meta while localStorage['livenotepad.auditFallback'] contains it."
+    },
+    {
+      "id": "R-12",
+      "severity": "minor",
+      "blocking": false,
+      "file": ".runs/M2/reports/AUDIT-001-worker.md",
+      "line": "49, 51, 54",
+      "problem": "Some line references are off by one: Monitor.open/setTab/renderTab cited as 996/1013/1029 while the log/error lines are 997/1014/1030; audit buttons 1227-1228 vs 1228-1229; importAll 1363/1370/1379-1387/1419/1434 vs 1364/1371/1379-1389/1420/1435. Substantive claims are correct.",
+      "proposal": "Correct the references on the next edit of the report.",
+      "falsification": "Open www/index.html:996 — it is `renderTab();`, the monitorOpen log is at 997."
+    }
+  ],
+  "checks": [
+    {
+      "id": 1,
+      "command": "npm test",
+      "expected": "# fail 0",
+      "actual": "# tests 194, # pass 194, # fail 0, duration_ms 586.6068",
+      "status": "PASS"
+    },
+    {
+      "id": 2,
+      "command": "node --test test/audit.test.js",
+      "expected": "at least 12 tests, # fail 0",
+      "actual": "# tests 23, # pass 23, # fail 0, duration_ms 131.648",
+      "status": "PASS"
+    },
+    {
+      "id": 3,
+      "command": "node --check www/js/audit.js",
+      "expected": "exit 0",
+      "actual": "exit 0",
+      "status": "PASS"
+    },
+    {
+      "id": 4,
+      "command": "extract <script type=\"module\">...</script> to C:\\Temp\\opencode\\audit001-inline.mjs; node --check",
+      "expected": "exit 0, size matches worker report",
+      "actual": "67,419 bytes (matches worker report); exit 0",
+      "status": "PASS"
+    },
+    {
+      "id": 5,
+      "command": "Get-FileHash -Algorithm SHA256 www/index.html vs artifact appHash",
+      "expected": "equal",
+      "actual": "9b7d7846c0d050fdfb7718bd060ade653a111f6b14e21ede83831a4dad37ec57 equals sha256:9b7d7846...",
+      "status": "PASS"
+    },
+    {
+      "id": 6,
+      "command": "inspect .runs/M2/artifacts/AUDIT-001/browser-gate.json (not rerun)",
+      "expected": "10/10, clean console, steps consistent with code",
+      "actual": "stepCount 10, passCount 10, ok true, consoleErrors [], errors []; app-start meta present (count 2 explained by an earlier manual launch; code has a single APP_START at 1597); window/promise contexts match 1569-1575; audit buttons at 1228-1229; export format/version/meta from audit.js:154-165; export-audit-logged at 1249/1268/1279/1287; no-audit-internal-errors = 0 (F-11)",
+      "status": "PASS"
+    },
+    {
+      "id": 7,
+      "command": "Select-String 'DB\\.addLog' www/index.html",
+      "expected": "only inside Audit",
+      "actual": "lines 336 (Audit.log) and 366 (Audit.flush)",
+      "status": "PASS"
+    },
+    {
+      "id": 8,
+      "command": "python difflib unified diff .runs/M2/before/AUDIT-001/index.html www/index.html",
+      "expected": "only allowed places",
+      "actual": "42 hunks, -30/+264 lines; changes confined to .audit-json CSS, audit.js import + APP_VERSION, the Audit block, catch logging, UI logs, audit buttons/handlers, showAuditTextarea, EXPORT/IMPORT logs, MIDNIGHT, visibilitychange/pageshow, global handlers, init; no rewrites of Monitor/renderNote/renderTab/attachNoteHandlers",
+      "status": "PASS"
+    },
+    {
+      "id": 9,
+      "command": "node C:\\Temp\\opencode\\audit001-probe.mjs",
+      "expected": "APP_START schema, legacy export, truncation, counts.errors behaviour",
+      "actual": "APP_START keys complete, meta ok true; counts {events:3,errors:0} with an IMPORT result:'error' present; legacy entry preserved; text len 100, details.text undefined; errorEvent promise/error/promise; emoji text 100 code units",
+      "status": "PASS"
+    },
+    {
+      "id": 10,
+      "command": "inventory of event types in www/index.html",
+      "expected": "all card types present",
+      "actual": "APP_HIDDEN, APP_RESUME, APP_START, MIDNIGHT, CORRECT, BRANCH_CHANGE, CREATE, EDIT, DELETE, RESTORE, UNDO_DELETE, IMPORT, EXPORT, EXPORT_AUDIT, UI + COMPLETE/REOPEN via ternary at 578 + ERROR from errorEvent",
+      "status": "PASS"
+    },
+    {
+      "id": 11,
+      "command": "static review of Monitor.renderLogs (1188-1225) against schema",
+      "expected": "legacy fields read, details harmless",
+      "actual": "filter by l.type; search/rendering use top-level text/branch/from/to/noteId; details is not read; new types appear only under ALL and use the 'reopen' tag class (R-3, TD 1)",
+      "status": "PASS"
+    },
+    {
+      "id": 12,
+      "command": "diff audit of WordLearningService, resetToDefault, clearAll, importAll, planImport/mergeAll, renderNote, renderTab",
+      "expected": "behaviour unchanged",
+      "actual": "no hunks in WordLearningService/renderNote/attachNoteHandlers; resetToDefault and clearAll only got Audit.error in catch (1454/1460); importAll only got Audit.event/Audit.error; planImport/mergeAll call sites unchanged; renderTab only got the catch log (1030) and renderLogs footer/handlers",
+      "status": "PASS"
+    },
+    {
+      "id": 13,
+      "command": "review test/audit.test.js for tautology",
+      "expected": "asserts concrete values and boundaries",
+      "actual": "23 tests against the real module: UUID regex, exact message/stack, legacy fields looped over LEGACY_FIELDS, 100-char truncation, ring-buffer eviction, storage=null and throwing storage, broken JSON, export order and counts",
+      "status": "PASS"
+    },
+    {
+      "id": 14,
+      "command": "Get-FileHash again after all checks",
+      "expected": "unchanged (reviewer did not edit code)",
+      "actual": "9b7d7846c0d050fdfb7718bd060ade653a111f6b14e21ede83831a4dad37ec57 (unchanged)",
+      "status": "PASS"
+    },
+    {
+      "id": 15,
+      "command": "audit worker report claims",
+      "expected": "no false statements",
+      "actual": "'no direct DB.addLog (336, 366)' true; inline module 67,419 bytes true; 23 tests true; UNDO_DELETE captured before hideGirl true; Monitor/importAll line references off by one (R-12)",
+      "status": "PASS"
+    }
+  ],
+  "tds": [
+    "002c: filters/tags/details for new types (IMPORT/EXPORT/EXPORT_AUDIT/ERROR/UI/APP_*/BRANCH_CHANGE) and display of details.counts/text/method; today they are ALL-only and styled as 'reopen'.",
+    "002c: decide the CORRECT+BRANCH_CHANGE duplication (R-3) and move correction logging after the DB commit (R-4).",
+    "002b: revokeObjectURL via setTimeout for the shared downloadJSON helper (R-6), as already decided for 002b.",
+    "002d: offer «Скачать аудит» before reset/clearLogs (spec §5 line 69); monClearLogs (1289-1296) currently only confirms and wipes the journal; full audit preservation on reset is 002d.",
+    "Integration test for Audit.log -> fallback -> flush -> training_log with a delayed/broken DB (fake-indexeddb or a browser scenario); only the queue itself is unit-tested.",
+    "Per-event meta (sessionId/deviceId/appVersion/stack) bloats training_log; consider compaction or a separate store in 002d.",
+    "www/index.html:1432 calls renderTab() from importAll, but renderTab is local to the Monitor IIFE, so the monitor is not refreshed after import (pre-existing, outside this card); call Monitor.renderTab() or drop it in 002c.",
+    "classify logs effectiveBranch DB failures with context:'note' though it is a DB read; the same class as R-8 and worth normalising to 'db'."
+  ],
+  "findings": [
+    {
+      "id": "L3-1",
+      "level": "L3",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "376-385, 1245-1256",
+      "summary": "buildExport turns a getAllLogs failure into a successful-looking export with 0 events; the button catch is unreachable in that case.",
+      "recommendation": "Rethrow or add meta.readError and surface it in the UI."
+    },
+    {
+      "id": "L3-2",
+      "level": "L3",
+      "blocking": false,
+      "file": "www/js/audit.js",
+      "line": "153",
+      "summary": "counts.errors counts only type:'ERROR' and not result:'error' (proved by probe: 0 errors with an IMPORT result:error).",
+      "recommendation": "Count both and add a test."
+    },
+    {
+      "id": "L3-3",
+      "level": "L3",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "485-486",
+      "summary": "One correction writes CORRECT + BRANCH_CHANGE (journal x2); BRANCH_CHANGE is missing from filters and renders with a 'reopen' tag and empty noteId.",
+      "recommendation": "Unify in 002c or add a filter/tag."
+    },
+    {
+      "id": "L3-4",
+      "level": "L3",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "485-486 vs 493",
+      "summary": "Correction events are logged before DB.putNote, so a failed write still leaves CORRECT ok / BRANCH_CHANGE ok in the journal.",
+      "recommendation": "Log after the commit."
+    },
+    {
+      "id": "L3-5",
+      "level": "L3",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "1562-1565",
+      "summary": "pageshow logs APP_RESUME on every cold start; each launch yields APP_START + APP_RESUME.",
+      "recommendation": "Restrict to e.persisted."
+    },
+    {
+      "id": "L3-6",
+      "level": "L3",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "1311",
+      "summary": "Synchronous revokeObjectURL after a.click() may cancel downloads on mobile browsers, affecting the key audit-export path (pre-existing helper).",
+      "recommendation": "Defer revoke via setTimeout (002b pattern); verify on a device."
+    },
+    {
+      "id": "L3-7",
+      "level": "L3",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "332, 339, 344",
+      "summary": "fallback.push may return false (no storage/quota) and the event is lost without any diagnostic.",
+      "recommendation": "Warn once and count losses."
+    },
+    {
+      "id": "L3-8",
+      "level": "L3",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "571-611",
+      "summary": "DB write failures in toggle/delete/restore/undo surface as ERROR context:'promise' without noteId/action.",
+      "recommendation": "Explicit try/catch with context 'db'."
+    },
+    {
+      "id": "L3-9",
+      "level": "L3",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "866-869",
+      "summary": "Duplicated `if (!el) return;` guard in startEdit (dead code).",
+      "recommendation": "Remove line 869."
+    },
+    {
+      "id": "L3-10",
+      "level": "L3",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "360-374",
+      "summary": "flush() drains before writing; a crash in between loses events, and failures are re-queued at the tail.",
+      "recommendation": "Shift-after-success or unshift failures."
+    },
+    {
+      "id": "L3-11",
+      "level": "L3",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": "376-385",
+      "summary": "Pending fallback events are absent from the audit export and no pending marker is reported.",
+      "recommendation": "Expose fallback.size()/pending events in the export meta."
+    },
+    {
+      "id": "L3-12",
+      "level": "L3",
+      "blocking": false,
+      "file": ".runs/M2/reports/AUDIT-001-worker.md",
+      "line": "49, 51, 54",
+      "summary": "Several worker-report line references in the Monitor/importAll sections are off by one; code claims are correct.",
+      "recommendation": "Correct references on the next edit."
+    }
+  ],
+  "written_by": "general",
+  "verified_by_commands": [
+    "npm test",
+    "node --test test/audit.test.js",
+    "node --check www/js/audit.js",
+    "extract inline module -> node --check C:\\Temp\\opencode\\audit001-inline.mjs",
+    "node C:\\Temp\\opencode\\audit001-probe.mjs",
+    "Get-FileHash -Algorithm SHA256 www/index.html (twice: before and after checks)",
+    "python difflib unified diff .runs/M2/before/AUDIT-001/index.html www/index.html",
+    "Select-String 'DB\\.addLog' / 'Audit\\.log' / 'Audit\\.error' / \"type: '...'\" www/index.html",
+    "inspect .runs/M2/artifacts/AUDIT-001/browser-gate.json (not rerun)"
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "url": "http://localhost:8081",
+  "ts": "2026-11-25T20:34:02.291Z",
+  "appFile": "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\index.html",
+  "appHash": "sha256:3f87c60798ad9d4e58a96a33821308decd3ccf2c95f9352887fe3ef029956eaf",
+  "stepCount": 7,
+  "passCount": 7,
+  "steps": [
+    {
+      "name": "app-loaded",
+      "pass": true,
+      "detail": {
+        "ready": "complete"
+      }
+    },
+    {
+      "name": "seeds-present",
+      "pass": true,
+      "detail": {
+        "count": 4
+      }
+    },
+    {
+      "name": "real-touch-tap-completes",
+      "pass": true,
+      "detail": {
+        "startedOpen": true,
+        "completedAt": 1795638838843,
+        "reopenedAt": null
+      }
+    },
+    {
+      "name": "real-touch-tap-reopens",
+      "pass": true,
+      "detail": {
+        "completedAt": null,
+        "reopenedAt": 1795638839544
+      }
+    },
+    {
+      "name": "real-touch-longpress-menu",
+      "pass": true,
+      "detail": {
+        "menuDuring": true,
+        "menuAfter": true,
+        "before": null,
+        "after": null,
+        "deletedAt": null
+      }
+    },
+    {
+      "name": "real-touch-swipe-completes",
+      "pass": true,
+      "detail": {
+        "completedAt": 1795638841676,
+        "deletedAt": null,
+        "stillThere": true
+      }
+    },
+    {
+      "name": "console-clean",
+      "pass": true,
+      "detail": {
+        "count": 0
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "ok": true
+}

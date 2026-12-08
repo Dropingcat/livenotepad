@@ -1,0 +1,150 @@
+{
+  "role": "reviewer",
+  "card_id": "M2-UX-001",
+  "round": 3,
+  "verdict": "APPROVE",
+  "verdict_reason": "M-1 и M-2 закрыты и подтверждены на реальной мыши и реальном таче; B-1 не сломан; оба гейта воспроизводятся (27/27 и 7/7, consoleErrors [], appHash 8268dc14 = SHA-256 текущего www/index.html). m-3 остаётся minor/open: код ровно по контракту и n-1 не сломан, но второй палец вне заметки без touchmove всё ещё открывает меню и в одном порядке отпускания даёт COMPLETE. m-4 PASS по заявленному критерию, но геометрия покрытия точки меню не исполняется. Блокеров нет.",
+  "closed": [
+    "M-1",
+    "M-2",
+    "m-4"
+  ],
+  "comments": [
+    {
+      "id": "M-1",
+      "level": "major",
+      "status": "closed",
+      "verdict": "PASS",
+      "summary": "ЛКМ-long-press любой длительности больше не закрывает меню: подавление привязано к отпусканию (mouseup, wasLong → suppressMenuClickUntil = now+150) и к открытию меню (now+150), menuOpenedAt удалён.",
+      "evidence": "www/index.html:943-947 (wasLong, suppress), :972 (объявление), :991 (open), :1072 (capture-guard < suppressMenuClickUntil); menuOpenedAt — 0 вхождений. Реальная мышь CDP Input.dispatchMouseEvent 390x844: hold 350/650/900/1500 → menuDuring:true, menuAfterRelease:true, completedAt:null, deletedAt:null, аудит только UI:openBranchMenu. Клик по пункту «Удалить» через 250 мс после отпускания на 900 мс → deletedAt:1795553404705. Шаг гейта long-press-mouse-hold-keeps-menu PASS (артефакт и мой перезапуск)."
+    },
+    {
+      "id": "M-2",
+      "level": "major",
+      "status": "closed",
+      "verdict": "PASS",
+      "summary": "Скользящего окна 400 мс больше нет; реальный тап по пункту меню сразу после long-press удаляет заметку.",
+      "evidence": "В guard нет '< 400' (400 встречается только как z-index:122 и 86400000:667). Реальный тач CDP 390x844: hold450_delay0 → deletedAt:1795553002570, hold900_delay0 → deleted, hold450_delay400 → deleted; все три openDuring:true, menuStillOpenBeforeTap:true (*rereview2-m2.json*). Шаг menu-delete-moves-to-trash PASS. Остаточное окно 150 мс от открытия/отпускания (n-2) — принятая плата за подавление click-хвоста; доказательство держится на моей пробе, т.к. в touch-gate нет шага «long-press → пункт» (n-1)."
+    },
+    {
+      "id": "m-3",
+      "level": "minor",
+      "status": "open",
+      "verdict": "FAIL",
+      "summary": "Код соответствует контракту (touchmove при touches.length !== 1 → clearTouchTimer + multi; touchend при multi || touches.length > 0 → без toggle; сброс multi только при length === 0; n-1 не сломан), но исходный симптом воспроизводится: второй палец вне заметки не порождает событий на заметке, таймер long-press не снимается.",
+      "evidence": "Событийный лог (rereview2-m3.json): второй палец вне заметки, удержание 450 мс → заметка видела только touchstart n=1 и touchend n=1, меню ОТКРЫЛОСЬ (menuDuring:true, UI:openBranchMenu). Двухпальцевый тап 120 мс, первым снят палец вне заметки → touchend n=0 на заметке → COMPLETE (completedAt:1795553046851). Порядок «первым снят палец на заметке» → touchend n=1 → toggle нет. Сдвиг первого пальца на 1 px даёт touchmove n=2 → меню не открывается. Два пальца на одной заметке (450 и 120 мс) → ни меню, ни toggle. Falsification: замечание ложно, если жест «палец на заметке + палец вне» никогда не открывает меню и не ставит COMPLETE ни при каком порядке отпускания."
+    },
+    {
+      "id": "m-4",
+      "level": "minor",
+      "status": "closed_with_td",
+      "verdict": "PASS",
+      "summary": "Шаг long-press-bottom-edge теперь на реальном rect заметки (scrollIntoView, rr.bottom), в pass входят границы экрана и неизменность данных. Достаточно для «меню не выходит за экран», недостаточно для A-1-геометрии: покрытие точки меню не воспроизводится.",
+      "evidence": "gate-ux-001-expr.js:199-226: scrollIntoView({block:'end'}), getBoundingClientRect, ey = min(rr.bottom-6, innerHeight-30), pass включает menuRect.top >= 7 && menuRect.bottom <= innerHeight+1 и completedAt/deletedAt без изменений. Артефакт: pressY 409, menu top 82 / bottom 399 / h 317 / vh 485, menuCoversPressPoint:false. Повторный прогон — PASS. TD-DEV-20 остаётся: нужен шаг с vh, где меню реально накрывает точку."
+    }
+  ],
+  "checks": [
+    { "check": "npm test", "expected": "242/242", "fact": "# tests 242, # pass 242, # fail 0", "pass": true },
+    { "check": "node --test test/gestures.test.js", "expected": "25/25", "fact": "# tests 25, # pass 25, # fail 0", "pass": true },
+    { "check": "node --check www/js/gestures.js / www/sw.js", "expected": "exit 0", "fact": "exit 0 / exit 0", "pass": true },
+    { "check": "inline <script type=\"module\"> по маркерам → node --check", "expected": "exit 0", "fact": "extractedChars 72276, scriptTags 1, exit 0", "pass": true },
+    { "check": "SHA-256 файлов", "expected": "index 8268dc14, gestures/sw/тесты не менялись", "fact": "index 8268DC14…, gestures 5FE8CAA8…, sw D4D6DAC4…, gestures.test 311E8360…, pwa.test 354E163C…", "pass": true },
+    { "check": "appHash обоих артефактов = SHA-256 текущего www/index.html", "expected": "равно", "fact": "sha256:8268dc14605ad62d41039792b5936de8ad4b3aa768662f3afd274a94bdcb464b (browser-gate, touch-gate) = Get-FileHash", "pass": true },
+    { "check": "перезапуск DOM-гейта с чистым профилем", "expected": "27/27, console []", "fact": "27/27, ok:true, consoleErrors:[], expressionHash 4adc925d…, appHash 8268dc14… (rereview2-dom.json, 20:48:44Z)", "pass": true },
+    { "check": "перезапуск real-touch гейта с чистым профилем", "expected": "7/7, console []", "fact": "7/7, ok:true, consoleErrors:[], appHash 8268dc14… (rereview2-touch.json, 20:48:56Z)", "pass": true },
+    { "check": "menuOpenedAt / suppressMenuClickUntil", "expected": "0 / 4 места", "fact": "0 вхождений menuOpenedAt; suppress на :947, :972, :991, :1072", "pass": true },
+    { "check": "'< 400' в guard", "expected": "нет", "fact": "400 только z-index:122 и 86400000:667", "pass": true },
+    { "check": "реальная мышь: hold 350/650/900/1500", "expected": "меню видимо, данные целы", "fact": "4/4 menuAfterRelease:true, completedAt:null, deletedAt:null", "pass": true },
+    { "check": "реальная мышь: long-press 900 → клик по «Удалить» через 250 мс", "expected": "удаление", "fact": "deletedAt:1795553404705", "pass": true },
+    { "check": "реальная мышь: тот же клик через 100 мс", "expected": "подавление (ожидаемо)", "fact": "deleted:false", "pass": true },
+    { "check": "реальный тач: long-press 450/900/450+400 → тап «Удалить»", "expected": "удаление", "fact": "3/3 deleted:true", "pass": true },
+    { "check": "реальный тач: второй палец вне заметки, удержание 450 мс", "expected": "ни меню, ни toggle", "fact": "меню открылось", "pass": false },
+    { "check": "реальный тач: второй палец вне заметки, тап 120 мс, палец вне заметки снят первым", "expected": "ни меню, ни toggle", "fact": "COMPLETE (completedAt:1795553046851)", "pass": false },
+    { "check": "реальный тач: второй палец вне заметки + сдвиг 1 px", "expected": "ни меню, ни toggle", "fact": "touchmove n=2, меню нет, toggle нет", "pass": true },
+    { "check": "реальный тач: два пальца на одной заметке (450 и 120 мс)", "expected": "ни меню, ни toggle", "fact": "menuDuring:false, audit:[] в обоих", "pass": true },
+    { "check": "diff before/UX-001 → текущий www/index.html", "expected": "только скоуп карты", "fact": "38 хунков, 214/69; все в CSS, импорте gestures, state, toggleNote, restoreNote, undoDelete, render/renderDeleted, attachNoteHandlers, openBranchMenu, документном click", "pass": true },
+    { "check": "сверка UX-001-fix3.md §1 с кодом (7 правок и номера строк)", "expected": "совпадает", "fact": ":865, :888-893, :943-947, :968-972, :990-991, menuOpenedAt удалён, :1065-1074 — все точны", "pass": true },
+    { "check": "гейт не подогнан под фикс", "expected": "правки только усиливают шаги", "fact": "expressionHash f93893f9→4adc925d: добавлен шаг 7b, long-press-bottom-edge переведён на реальный rect + assert границ; click в 7b через 60 мс (внутри окна 150 мс); артефакты сняты после fix3 (23:39:22/23:39:36 vs 23:38:28)", "pass": true },
+    { "check": "TD-DEV-18", "expected": "реальный, не блокирует", "fact": ".overdue-item → только toggleNote (:790-791), PROBLEMS_REGISTER.md:26 OPEN", "pass": true },
+    { "check": "TD-DEV-19/20 в реестре", "expected": "зарегистрированы", "fact": "0 совпадений по проекту; в реестре только TD-DEV-16…18", "pass": false },
+    { "check": "журнал: гейт после фикса", "expected": "запись есть", "fact": "journal.jsonl: coder-fix3 00:35, orchestrator GATE 00:45 (27/27 + 7/7, appHash 8268dc14)", "pass": true }
+  ],
+  "tds": [
+    {
+      "id": "TD-DEV-18",
+      "level": "MEDIUM",
+      "status": "OPEN",
+      "summary": "Пункты «Просрочено» без меню: нельзя сменить ветку, править, удалить напрямую. Подтверждён: .overdue-item получает только click → toggleNote; карту не блокирует (поведение до карты, DoD-4 обходится тапом)."
+    },
+    {
+      "id": "TD-DEV-19",
+      "level": "MEDIUM",
+      "status": "PROPOSE_RESCOPE",
+      "summary": "Семантика активации меню. Не зарегистрирован. После фикса 3 от него остались только (в) «меню накрывает точку при vh ≲ 662» и click-based активация пункта; пункты (а) M-1 и (б) M-2 закрыты кодом и пробами."
+    },
+    {
+      "id": "TD-DEV-20",
+      "level": "LOW",
+      "status": "PROPOSE_REGISTER",
+      "summary": "Геометрия шага long-press-bottom-edge. Не зарегистрирован. Шаг теперь на реальном rect и проверяет границы экрана, но menuCoversPressPoint:false и в pass не входит; нужен шаг с vh, где меню реально накрывает точку, либо assert покрытия."
+    },
+    {
+      "id": "TD-DEV-21",
+      "level": "MEDIUM",
+      "status": "PROPOSE_REGISTER",
+      "summary": "Мультитач со вторым пальцем вне заметки: заметка не получает событий, пока первый палец не сдвинется, поэтому таймер long-press не снимается; меню открывается (450 мс), двухпальцевый тап 120 мс даёт COMPLETE при порядке «палец вне заметки снят первым». Условия закрытия: document-level счётчик активных касаний (или touchstart-наблюдатель на document на время взведённого жеста) со снятием таймера и multi=true при touches.length > 1; шаг real-touch-гейта с обоими порядками отпускания; исправить утверждения UX-001-fix3.md §4 F-3 и §2."
+    },
+    {
+      "id": "DOC-UX001-3",
+      "level": "LOW",
+      "status": "PROPOSE_REGISTER",
+      "summary": "План docs/superpowers/plans/2026-11-23-m2-plan.md:113 всё ещё описывает «document capture-guard 400 мс» (в коде 150 мс), :112 «мультитач игнорируется» шире кода; комментарий gate-ux-001-expr.js:39-40 тоже про 400 мс."
+    }
+  ],
+  "findings": [
+    { "id": "F-1", "level": "major", "status": "closed", "summary": "M-1 round 2: ЛКМ-long-press ≥700 мс закрывал меню. Закрыто; реальная мышь 350/650/900/1500 — меню видимо, данные целы; клик по пункту через 250 мс работает." },
+    { "id": "F-2", "level": "major", "status": "closed", "summary": "M-2 round 2: первый тап/клик по пункту в 400 мс проглатывался. Закрыто; реальный тач hold450_delay0 удаляет. Остаточное окно 150 мс — принятая плата (n-2)." },
+    { "id": "F-3", "level": "minor", "status": "open", "summary": "m-3: второй палец вне заметки. Код по контракту, но предложение round 2 неполно: без touchmove заметка не узнаёт о втором пальце. Меню открывается на 450 мс; двухпальцевый тап 120 мс даёт COMPLETE при порядке «палец вне заметки снят первым». Данные меняются (обратимо). Действие: TD-DEV-21." },
+    { "id": "F-4", "level": "minor", "status": "open", "summary": "m-4: шаг гейта на реальном rect и с проверкой границ, но покрытие точки меню не воспроизводится; menuCoversPressPoint не в pass. Действие: TD-DEV-20." },
+    { "id": "F-5", "level": "minor", "status": "open", "summary": "touch-gate 7 шагов, нет шага «long-press → пункт меню»; доказательство M-2 вне гейта (n-1)." },
+    { "id": "F-6", "level": "minor", "status": "open", "summary": "UX-001-fix3.md §4 F-3 («меню не открывается, COMPLETE не ставится») и §2 (порядок отпускания «даёт тот же исход») опровергнуты событийным логом реального тача. Отчёт фикса не правился; исправление — вместе с TD-DEV-21." },
+    { "id": "F-7", "level": "minor", "status": "open", "summary": "План :113 описывает guard 400 мс (код — 150 мс), :112 «мультитач игнорируется» шире кода (n-3)." },
+    { "id": "F-8", "level": "minor", "status": "open", "summary": "TD-DEV-19/20 из round 2 не зарегистрированы; предложения жили только в отчёте (n-5)." },
+    { "id": "F-9", "level": "nit", "status": "open", "summary": "Устаревший комментарий «400 мс» в gate-ux-001-expr.js:39-40 (n-4)." },
+    { "id": "F-10", "level": "nit", "status": "accepted", "summary": "suppressMenuClickUntil — модульная переменная без привязки к target: в окне 150 мс глотается любой клик, включая осознанный (n-2). Не дефект, цель для TD-DEV-19." },
+    { "id": "F-11", "level": "observation", "status": "accepted", "summary": "user-select:none на .note отключает выделение текста мышью на ПК — осознанная плата B-1.3 (UX-001-fix2.md F-4)." }
+  ],
+  "residuals": {
+    "TD-DEV-18_blocks_card": false,
+    "vh_662_data_risk": false,
+    "vh_662_note": "Геометрия placeMenu не менялась: при нехватке места меню клампится к top 8 и накрывает точку. Данные не страдают: тач-touchend гасит click (preventDefault), а мышиный click после long-press гасится окном от mouseup (:947), target = общий предок, не пункт меню. Цена — UX (меню накрывает заметку и остаётся открытым); осознанный второй клик по пункту работает."
+  },
+  "artifacts_reviewed": [
+    ".runs/M2/reports/UX-001-rereview.md",
+    ".runs/M2/reports/UX-001-fix3.md",
+    ".runs/M2/artifacts/UX-001/browser-gate.json",
+    ".runs/M2/artifacts/UX-001/touch-gate.json",
+    ".runs/M2/journal.jsonl"
+  ],
+  "artifacts_produced": [
+    ".runs/M2/reports/UX-001-rereview2.md",
+    ".runs/M2/reports/UX-001-rereview2.json"
+  ],
+  "verified_by_commands": [
+    "npm test",
+    "node --test test/gestures.test.js",
+    "node --check www/js/gestures.js",
+    "node --check www/sw.js",
+    "node C:\\Temp\\opencode\\rereview2-extract.mjs && node --check C:\\Temp\\opencode\\rereview2-inline.mjs",
+    "Get-FileHash -Algorithm SHA256 www/index.html www/js/gestures.js www/sw.js test/gestures.test.js test/pwa.test.js",
+    "node C:\\Temp\\opencode\\app-gate.mjs \"http://localhost:8080\" \"C:\\Temp\\opencode\\gate-ux-001-expr.js\" \"C:\\Temp\\opencode\\rereview2-dom.json\" \"www\\index.html\" \"www\\js\\gestures.js\" \"www\\sw.js\"",
+    "node C:\\Temp\\opencode\\touch-gate.mjs \"http://localhost:8080\" \"C:\\Temp\\opencode\\rereview2-touch.json\" \"www\\index.html\"",
+    "node C:\\Temp\\opencode\\rereview2-m1m3.mjs",
+    "node C:\\Temp\\opencode\\rereview2-m2.mjs",
+    "node C:\\Temp\\opencode\\rereview2-m3.mjs",
+    "node C:\\Temp\\opencode\\rereview2-m1-menu.mjs",
+    "git diff --no-index .runs/M2/before/UX-001/index.html www/index.html",
+    "Select-String www/index.html -Pattern 'menuOpenedAt|suppressMenuClickUntil|< 400|deleteNote\\('"
+  ],
+  "written_by": "general"
+}

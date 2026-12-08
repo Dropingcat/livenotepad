@@ -1,0 +1,75 @@
+{
+  "url": "http://localhost:8080",
+  "ts": "2026-11-25T19:21:30.291Z",
+  "freshProfile": true,
+  "appFile": "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\index.html",
+  "appHash": "sha256:146e34f04f0dc10f69c1d7a1f5964f5e601447ab0af4148bcb90b63499e07674",
+  "extraHashes": {
+    "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\js\\action-log.js": "sha256:3c236e218a6680e091b3377f270f0b67595251c005203d4c25737478c854c50f"
+  },
+  "stepCount": 5,
+  "passCount": 5,
+  "expressionFile": "gate-aud-002c-expr.js",
+  "expressionHash": "sha256:c8b59280e4dd20d0d6fa2896fad33d2dc4bd5dc15d5218d36414278adb7f5017",
+  "ok": true,
+  "error": null,
+  "exception": null,
+  "result": {
+    "steps": [
+      {
+        "name": "app-loaded",
+        "pass": true,
+        "detail": {}
+      },
+      {
+        "name": "filter-buttons-rendered",
+        "pass": true,
+        "detail": {
+          "count": 18,
+          "types": [
+            "ALL",
+            "CREATE",
+            "COMPLETE",
+            "REOPEN",
+            "CORRECT",
+            "DELETE",
+            "RESTORE",
+            "UNDO_DELETE",
+            "EDIT",
+            "IMPORT",
+            "EXPORT",
+            "EXPORT_AUDIT",
+            "RESET",
+            "BACKUP",
+            "RESTORE_BACKUP",
+            "UI",
+            "MIDNIGHT",
+            "ERROR"
+          ]
+        }
+      },
+      {
+        "name": "has-new-types-filter",
+        "pass": true,
+        "detail": {
+          "missing": []
+        }
+      },
+      {
+        "name": "filters-apply-without-error",
+        "pass": true,
+        "detail": {}
+      },
+      {
+        "name": "no-handler-errors",
+        "pass": true,
+        "detail": {
+          "count": 0
+        }
+      }
+    ],
+    "errors": [],
+    "pass": true
+  },
+  "consoleErrors": []
+}

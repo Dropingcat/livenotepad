@@ -1,0 +1,195 @@
+{
+  "url": "http://localhost:8081",
+  "ts": "2026-11-25T20:33:38.733Z",
+  "stepCount": 18,
+  "passCount": 18,
+  "steps": [
+    {
+      "name": "app-loaded",
+      "pass": true,
+      "detail": {
+        "url": "http://localhost:8081"
+      }
+    },
+    {
+      "name": "create-note",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "create-second-note",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "dedup-enter",
+      "pass": true,
+      "detail": {
+        "before": 7,
+        "after": 7,
+        "dedupText": "дубль для дедупа 1795638809207"
+      }
+    },
+    {
+      "name": "lmb-toggle",
+      "pass": true,
+      "detail": {
+        "wasCompleted": null,
+        "nowCompleted": 1795638810161
+      }
+    },
+    {
+      "name": "long-press-menu",
+      "pass": true,
+      "detail": {
+        "menuDuring": true,
+        "menuAfter": true,
+        "before": {
+          "completedAt": null,
+          "deletedAt": null
+        },
+        "after": {
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "right-click-menu-only",
+      "pass": true,
+      "detail": {
+        "menuVisible": true,
+        "before": {
+          "completedAt": null,
+          "deletedAt": null
+        },
+        "after": {
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "mouse-drag-nothing",
+      "pass": true,
+      "detail": {
+        "before": {
+          "completedAt": null,
+          "deletedAt": null
+        },
+        "after": {
+          "completedAt": null,
+          "deletedAt": null
+        }
+      }
+    },
+    {
+      "name": "delete-from-menu",
+      "pass": true,
+      "detail": {
+        "deletedAt": 1795638813284,
+        "girlVisible": true
+      }
+    },
+    {
+      "name": "trash-collapsed",
+      "pass": true,
+      "detail": {
+        "exists": true,
+        "collapsed": true
+      }
+    },
+    {
+      "name": "trash-expanded",
+      "pass": true,
+      "detail": {
+        "expanded": true,
+        "bodyVisible": true
+      }
+    },
+    {
+      "name": "restore-from-trash",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "edit-text-enter",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "monitor-tabs",
+      "pass": true,
+      "detail": {
+        "tabs": [
+          {
+            "tab": "overview",
+            "active": true
+          },
+          {
+            "tab": "notes",
+            "active": true
+          },
+          {
+            "tab": "learning",
+            "active": true
+          },
+          {
+            "tab": "logs",
+            "active": true
+          },
+          {
+            "tab": "backups",
+            "active": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "export-full-checksum",
+      "pass": true,
+      "detail": {
+        "hasFormat": true,
+        "hasVersion": true,
+        "hasChecksum": true,
+        "hasExportId": true,
+        "hasData": true,
+        "counts": {
+          "notes": 8,
+          "evidence": 0,
+          "meta": 0,
+          "logs": 27
+        }
+      }
+    },
+    {
+      "name": "import-broken-file",
+      "pass": true,
+      "detail": {
+        "hasErrors": true,
+        "errors": [
+          "нет известных секций (notes, word_evidence, word_meta, training_log)"
+        ]
+      }
+    },
+    {
+      "name": "backups",
+      "pass": true,
+      "detail": {
+        "created": true,
+        "listed": true,
+        "deleted": true
+      }
+    },
+    {
+      "name": "console-clean",
+      "pass": true,
+      "detail": {
+        "count": 0,
+        "errors": []
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "ok": true
+}

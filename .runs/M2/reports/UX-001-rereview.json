@@ -1,0 +1,203 @@
+{
+  "role": "reviewer",
+  "card_id": "M2-UX-001",
+  "round": 2,
+  "verdict": "APPROVE",
+  "closed": [
+    {
+      "id": "B-1",
+      "status": "PASS",
+      "evidence": "touchend {passive:false}+preventDefault (www/index.html:878-899); isCompatMouse first in mousedown:916/mousemove:928/mouseup:937/contextmenu:955 (after preventDefault:954); lastTouchTs 841/862/882/902; user-select:none :60. Real touch: one tap = exactly one COMPLETE (audit [COMPLETE], reopenedAt null); long-press menu visible after release; swipe = COMPLETE without DELETE; touch-gate 7/7, consoleErrors []."
+    },
+    {
+      "id": "M-1",
+      "status": "PASS",
+      "evidence": "touch-gate.mjs uses Input.dispatchTouchEvent + Emulation.setTouchEmulationEnabled (mobile 390x844), 7 steps checking completedAt/reopenedAt/menuDuring/menuAfter/deletedAt; rerun 7/7; plan :108,:115 lists DoD-5 and real-touch steps."
+    },
+    {
+      "id": "m-1",
+      "status": "PASS",
+      "evidence": "test/gestures.test.js:65-81 has -60/-59, 299/300, equal diagonal -100/-100, exactly +8; constants from GESTURE so operator flips fail; node --test 25/25."
+    },
+    {
+      "id": "m-2",
+      "status": "PASS",
+      "evidence": ".note.deleted opacity 1 + #6f6f6a (dark #a9a9a3) at :85-87; recomputed WCAG light 4.83:1, dark 7.36:1; muted light 3.32:1."
+    },
+    {
+      "id": "m-3",
+      "status": "PASS",
+      "evidence": "www/sw.js:4 CACHE_PREFIX+'v2'; :46 key.startsWith(CACHE_PREFIX) && key !== CACHE; test/pwa.test.js:75 version-independent regex; node --check sw exit 0; pwa tests green."
+    },
+    {
+      "id": "m-4",
+      "status": "PASS",
+      "evidence": "restoreNote:632-643 calls hideGirl + pendingDelete=null before render; undoDelete:645-659 returns on !n || deletedAt==null without UNDO_DELETE. Probe: menu delete -> expand trash -> restore -> girl undo gives events UI:openBranchMenu, UI:menuDelete, DELETE, RESTORE; UNDO_DELETE count 0."
+    },
+    {
+      "id": "n-1",
+      "status": "PASS_PARTIAL",
+      "evidence": "Second finger on the same note: touchstart touches.length!==1 clears timer and sets multi (:847-851); touchend with multi skips toggle (:884-892); probe (2 fingers on note, 450ms and 120ms) gave no menu and audit []. Residual: second finger outside the note still opens the menu (450ms) and a fast two-finger tap (120ms) gives COMPLETE - see comment m-3."
+    },
+    {
+      "id": "n-2",
+      "status": "PASS",
+      "evidence": "openBranchMenu:981-989 measures getBoundingClientRect after visible and passes menuW/menuH to placeMenu (gestures.js:50-56); .branch-menu max-height calc(100vh - 16px) + overflow-y auto (:103). Measured 390x844: 316.75px, top 336.25..653 at y=663; 390x600: top 8..324.75, max-height 584px."
+    },
+    {
+      "id": "A-1",
+      "status": "PASS",
+      "evidence": "Real touch at bottom edge (390x844, note y=663.125): menu 336.25..653, does not cover the point, stays visible, completedAt/deletedAt unchanged; stray click hits .note. Covered band at vh=600 (menu 8..324.75, y=300): real touch menu stays, data intact; real mouse elementFromPoint = branch-menu-item clear danger but click target is common ancestor, so no action (deletedAt null, branch unchanged, audit []). Residual UX only -> M-1/M-2."
+    },
+    {
+      "id": "A-2",
+      "status": "PASS",
+      "evidence": "26 DOM steps incl. trash-absent; freshProfile true; expressionHash sha256:f93893f9... plus extraHashes for gestures/sw; consoleErrors []; rerun 26/26."
+    },
+    {
+      "id": "A-3",
+      "status": "PASS",
+      "evidence": "Round-1 reviewer verdict exists in journal (2026-11-24T23:05, REQUEST_CHANGES); this is the round-2 reviewer verdict after fixes."
+    },
+    {
+      "id": "A-4",
+      "status": "PASS",
+      "evidence": "Same as m-2; contrast 4.83:1 / 7.36:1."
+    },
+    {
+      "id": "A-5",
+      "status": "OPEN",
+      "evidence": ".note.deleting still dead CSS at www/index.html:67; referred to AUD-006, does not block UX-001."
+    },
+    {
+      "id": "A-6",
+      "status": "OPEN",
+      "evidence": "README.md/docs/CHANGELOG.md/docs/GETTING_STARTED.md mtime 22:51 are not listed in the 23:55 journal entry; process nit for the orchestrator."
+    }
+  ],
+  "comments": [
+    {
+      "id": "M-1",
+      "severity": "major",
+      "blocking": false,
+      "title": "LMB long-press longer than ~700 ms closes the menu on release",
+      "detail": "Menu opens at 300 ms; releasing LMB emits a click on the note; after 400 ms from menuOpenedAt the document capture guard closes the menu (www/index.html:1056-1063). Real CDP mouse events, 390x844: hold 350 ms -> menu stays; 650 ms -> stays; 900 ms -> closed; 1500 ms -> closed. No data changes. RMB works (visible after 0.6 s and 1.2 s). Not a regression of the fix, but docs/GETTING_STARTED.md:46 and plan :99 promise LMB long-press -> menu.",
+      "evidence": "C:\\Temp\\opencode\\rereview-probe2.mjs (mouseHold350/650/900/1500), rereview-probe2.json",
+      "falsification": "False if on a desktop a LMB long-press of >=900 ms leaves the menu visible after release. Measured with real Input.dispatchMouseEvent - it does not.",
+      "proposal": "Swallow only the click generated by the opening gesture (remember the touchend/mouseup timestamp and ignore a click on the opener note with timeStamp <= it), or require a new pointerdown on an item and close only on pointerdown outside the menu. Add a gate step 'menu visible after 900 ms hold'."
+    },
+    {
+      "id": "M-2",
+      "severity": "major",
+      "blocking": false,
+      "title": "First real-touch tap on a menu item within 400 ms of opening is swallowed",
+      "detail": "Real touch, 390x844: long-press 450 ms -> release -> tap Delete (~380 ms after menuOpenedAt) -> deletedAt null, no feedback. Hold 900 ms -> deleted; hold 450 ms + 400 ms delay -> deleted. Direct consequence of the A-1 400 ms guard; acknowledged partially in UX-001-fix.md F-3 but without the menu-item consequence. Data safe, second tap works.",
+      "evidence": "C:\\Temp\\opencode\\rereview-probe6.mjs (hold450_delay0 deleted=false; hold900_delay0 deleted=true; hold450_delay400 deleted=true), rereview-probe6.json",
+      "falsification": "False if an immediate tap on Delete after a 450 ms long-press deletes the note. Measured - it does not.",
+      "proposal": "Make the guard gesture-scoped (see M-1); add real-touch gate steps 'long-press -> tap Delete -> deletedAt != null' and '-> change branch -> BRANCH_CHANGE/CORRECT'."
+    },
+    {
+      "id": "m-3",
+      "severity": "minor",
+      "blocking": false,
+      "title": "n-1 residual: second finger outside the note still opens the menu / allows a toggle",
+      "detail": "A second touch outside .note does not fire touchstart on the note, so multi is never set. Probe 2 (390x844): second finger in the header, hold 450 ms -> menu opened; fast two-finger tap 120 ms -> COMPLETE (completedAt=1795551790568). With both fingers on the same note behavior is clean.",
+      "evidence": "C:\\Temp\\opencode\\rereview-probe2.mjs (multiOutsideHold450 menuDuring=true; multiOutsideTap120 audit [COMPLETE]), rereview-probe2.json",
+      "falsification": "False if a two-finger gesture with one finger on the note and one outside never opens the menu and never toggles. Measured - it does both.",
+      "proposal": "In touchmove on touches.length !== 1 and in touchend when e.touches.length > 0 set multi=true and clear the timer, without requiring the second finger on the same element."
+    },
+    {
+      "id": "m-4",
+      "severity": "minor",
+      "blocking": false,
+      "title": "DOM gate step long-press-bottom-edge does not reproduce A-1 geometry",
+      "detail": "C:\\Temp\\opencode\\gate-ux-001-expr.js:180-202 dispatches a synthetic new Event('touchstart') directly on the note at y=innerHeight-20=824; at 390x844 no note occupies that point (list content ends ~667 px, then 140 px padding), so a real hit-test never reaches it. menuCoversPressPoint is recorded in detail but not asserted; in my run it is false. A-1 geometry was verified separately (vh=600 covered band; real bottom edge at 390x844).",
+      "evidence": "rereview-dom.json step long-press-bottom-edge detail {menu:true, menuCoversPressPoint:false}; rereview-probe1.json (vh=600 covered), rereview-probe5.json (real bottom edge)",
+      "falsification": "False if the step fails when the press point is known to be covered by the menu (e.g. 390x600 with a note in the covered band). Currently the step is green without that case.",
+      "proposal": "Add a covered-geometry step (vh~600) or assert menuCoversPressPoint === true in a dedicated step, using real Input.dispatchTouchEvent."
+    },
+    {
+      "id": "nit-1",
+      "severity": "nit",
+      "blocking": false,
+      "title": "Evidence drift in reports/plan",
+      "detail": "(a) UX-001-fix2.md §4 p.5 says inline 71 497 chars; extract-inline.py on the same appHash e865b543 gives 71 488 (node --check exit 0). (b) plan :114 says 25 DOM steps, actual list and artifact have 26. (c) UX-001-fix2.md F-7 multitouch claim is broader than the code (see m-3). (d) UX-001-fix2.md §2 'long-press -> menu stays visible' covers touch only, not the mouse branch (M-1) or the item-tap swallow (M-2).",
+      "evidence": "extract-inline.py output; plan :114; rereview-probe2/6",
+      "falsification": "False if the extractor yields 71 497 for the current hash and the plan lists exactly 26 steps.",
+      "proposal": "Recompute inline length at report time; fix the step count in the plan; narrow F-7 wording."
+    }
+  ],
+  "checks": [
+    { "name": "npm test", "expected": "242/242", "actual": "tests 242, pass 242, fail 0", "pass": true },
+    { "name": "node --test test/gestures.test.js", "expected": "25/25", "actual": "tests 25, pass 25, fail 0", "pass": true },
+    { "name": "node --check www/js/gestures.js + www/sw.js", "expected": "exit 0", "actual": "exit 0 / exit 0", "pass": true },
+    { "name": "inline module by markers -> node --check", "expected": "exit 0", "actual": "extracted 71488 chars, exit 0", "pass": true },
+    { "name": "DOM gate app-gate.mjs (fresh profile)", "expected": "26/26, consoleErrors []", "actual": "26/26, ok true, consoleErrors [], expressionHash sha256:f93893f9..., freshProfile true", "pass": true },
+    { "name": "real-touch gate touch-gate.mjs (fresh profile)", "expected": "7/7, consoleErrors []", "actual": "7/7, ok true, consoleErrors []", "pass": true },
+    { "name": "appHash of both artifacts", "expected": "sha256 of current www/index.html", "actual": "e865b5435cac1e331b550cea558eb1ce279721b558e005c21c341915600ef9e3 (both)", "pass": true },
+    { "name": "git diff before/current", "expected": "card scope only", "actual": "38 hunks, 203 insertions / 69 deletions: CSS, import, state, toggleNote, restoreNote, undoDelete, render, renderNote, attachNoteHandlers, openBranchMenu, document click; protected symbols unchanged (only indentation of await DB.putNote(n))", "pass": true },
+    { "name": "deleteNote inside attachNoteHandlers", "expected": "0", "actual": "0 (only menu item call :1003)", "pass": true },
+    { "name": "real touch: one tap", "expected": "exactly one COMPLETE", "actual": "audit [COMPLETE], reopenedAt null", "pass": true },
+    { "name": "real touch: long-press", "expected": "menu visible after release, data unchanged", "actual": "menuAfter true, completedAt unchanged, deletedAt null", "pass": true },
+    { "name": "real touch: swipe -100px", "expected": "COMPLETE, no DELETE", "actual": "completedAt set, deletedAt null, note still present", "pass": true },
+    { "name": "real touch: bottom edge 390x844 (y=663)", "expected": "menu above point, visible, data intact", "actual": "menu 336.25..653, menuAfter true, data intact, stray click hits .note", "pass": true },
+    { "name": "real touch vh=600, menu covers press point", "expected": "menu visible, data intact", "actual": "menu 8..324.75 covers y=300, menuAfter true, data intact", "pass": true },
+    { "name": "real mouse in covered band (vh=600, 900ms)", "expected": "no hidden action", "actual": "elementFromPoint = danger item, but deletedAt null, branch unchanged, audit []; menu closed (M-1)", "pass": true },
+    { "name": "RMB menu after release", "expected": "visible", "actual": "visible at 600ms and 1200ms, data unchanged", "pass": true },
+    { "name": "real touch: tap Delete right after 450ms long-press", "expected": "deletes", "actual": "not deleted (400ms guard)", "pass": false },
+    { "name": "multitouch same note / second finger outside", "expected": "no menu, no toggle", "actual": "same note clean; outside -> menu at 450ms, COMPLETE at 120ms", "pass": false },
+    { "name": "m-4: restore -> girl undo", "expected": "UNDO_DELETE = 0", "actual": "0; events DELETE, RESTORE", "pass": true },
+    { "name": "TD-DEV-18 reality", "expected": "confirmed gap, not blocking", "actual": ".overdue-item only click->toggleNote (:790-791); menu handlers only on .note:not(.deleted) (:825); register line 26 OPEN", "pass": true }
+  ],
+  "tds": [
+    {
+      "id": "TD-DEV-18",
+      "status": "confirmed-open",
+      "severity": "MEDIUM",
+      "note": "Overdue items have no menu (delete/branch/edit only after marking completed). Real; registered in docs/PROBLEMS_REGISTER.md:26; does not block UX-001 (outside its DoD, pre-existing; empty-sheet-with-trash works around it)."
+    },
+    {
+      "id": "TD-DEV-19",
+      "status": "proposed",
+      "severity": "MEDIUM",
+      "note": "Context-menu activation semantics: (a) LMB long-press >=700 ms closes the menu on release (M-1); (b) first item tap within 400 ms of opening is swallowed (M-2); (c) at vh<~662 the menu can cover the opening point. Fix: gesture-scoped guard + arm items on a new pointerdown; add real-touch 'long-press -> item' steps."
+    },
+    {
+      "id": "TD-DEV-20",
+      "status": "proposed",
+      "severity": "LOW",
+      "note": "DOM gate long-press-bottom-edge geometry fidelity: synthetic Event, y=824 outside any note at 390x844, menuCoversPressPoint not asserted (m-4)."
+    }
+  ],
+  "findings": [
+    { "id": "F-1", "level": "blocker", "status": "closed", "text": "B-1 double toggle / menu close on real touch - fixed and verified (real-touch gate 7/7 + independent probes)." },
+    { "id": "F-2", "level": "major", "status": "closed", "text": "M-1 round 1: gate could not see phone behavior - touch-gate.mjs with Input.dispatchTouchEvent, 7/7." },
+    { "id": "F-3", "level": "minor", "status": "closed", "text": "m-1 boundary tests added, non-tautological, 25/25." },
+    { "id": "F-4", "level": "minor", "status": "closed", "text": "m-2 contrast 4.83:1 light / 7.36:1 dark >= muted." },
+    { "id": "F-5", "level": "minor", "status": "closed", "text": "m-3 SW cache v2, prefix-only cleanup, version-independent test." },
+    { "id": "F-6", "level": "major", "status": "open-nonblocking", "text": "New M-1: LMB long-press >=~700 ms closes the menu on release; data safe. Action: TD-DEV-19 / VERIFY-007." },
+    { "id": "F-7", "level": "major", "status": "open-nonblocking", "text": "New M-2: first real-touch menu-item tap within 400 ms of opening is swallowed; data safe, second tap works. Action: TD-DEV-19." },
+    { "id": "F-8", "level": "minor", "status": "open", "text": "n-1 only partial: second finger outside the note opens the menu (450 ms) and allows COMPLETE (120 ms); fix2 F-7 wording is broader than the code." },
+    { "id": "F-9", "level": "minor", "status": "open", "text": "Gate step long-press-bottom-edge is not geometrically faithful and does not assert coverage; A-1 confirmed by separate probes." },
+    { "id": "F-10", "level": "minor", "status": "open", "text": "Evidence drift: plan 25 vs 26 steps; inline 71497 vs 71488; README/CHANGELOG/GETTING_STARTED changes still unlogged (A-6)." },
+    { "id": "F-11", "level": "observation", "status": "accepted", "text": "user-select:none on .note disables desktop text selection of notes; copy via 'Изменить текст' only (documented tradeoff of B-1.3)." }
+  ],
+  "written_by": "general",
+  "verified_by_commands": [
+    "npm test",
+    "node --test test/gestures.test.js",
+    "node --check www/js/gestures.js",
+    "node --check www/sw.js",
+    "python C:\\Temp\\opencode\\extract-inline.py && node --check C:\\Temp\\opencode\\app-check-002a-verify.mjs",
+    "node C:\\Temp\\opencode\\app-gate.mjs \"http://localhost:8080\" \"C:\\Temp\\opencode\\gate-ux-001-expr.js\" \"C:\\Temp\\opencode\\rereview-dom.json\" \"www\\index.html\" \"www\\js\\gestures.js\" \"www\\sw.js\"",
+    "node C:\\Temp\\opencode\\touch-gate.mjs \"http://localhost:8080\" \"C:\\Temp\\opencode\\rereview-touch.json\" \"www\\index.html\"",
+    "node C:\\Temp\\opencode\\rereview-probe.mjs",
+    "node C:\\Temp\\opencode\\rereview-probe2.mjs",
+    "node C:\\Temp\\opencode\\rereview-probe3.mjs",
+    "node C:\\Temp\\opencode\\rereview-probe4.mjs",
+    "node C:\\Temp\\opencode\\rereview-probe5.mjs",
+    "node C:\\Temp\\opencode\\rereview-probe6.mjs",
+    "git diff --no-index .runs/M2/before/UX-001/index.html www/index.html",
+    "Get-FileHash www/index.html,www/js/gestures.js,www/sw.js,test/gestures.test.js,test/pwa.test.js -Algorithm SHA256"
+  ]
+}

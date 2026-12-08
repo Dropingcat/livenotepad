@@ -1,0 +1,298 @@
+{
+  "role": "reviewer",
+  "card_id": "M2-AUD-002a-fix2",
+  "date": "2026-11-24",
+  "verdict": "APPROVE",
+  "summary": "readSnapshot читает 4 store одной переданной readonly-транзакцией, резолвит на tx.oncomplete из request.result, реджектит не-null Error на onerror/onabort, без await; DB.getSnapshot — guard + readonly + один вызов; importAll использует снимок без Promise.all, поток не изменён. Диф before→current: 3 хунка. 7 новых тестов, 17/17 и 210/210, 4 мутации на копии роняют набор на 5/1/3/2. Браузерный гейт 10/10, appHash совпадает с текущим файлом. Блокирующих замечаний нет.",
+  "comments": [
+    {
+      "id": "N-1",
+      "severity": "minor",
+      "blocking": false,
+      "file": "docs/superpowers/plans/2026-11-23-m2-plan.md",
+      "line": 71,
+      "problem": "DoD карты требует fake-тест «4 store, readonly, консистентность, count последним». Тесты покрывают имена store (test/idb.test.js:127), согласованность (:137-155), отказы (:157-178) и независимость (:180-198), но 'readonly' задаётся только в www/index.html:279 и не проверяется ни одним тестом (grep -r 'index.html|readonly' test/ — пусто). Пункт «count последним» к readonly-снимку неприменим: это остаток R10 про applyMergePlan (idb.js:61). Код корректен; расхождение между DoD и покрытием зафиксировано в отчёте (L3-5).",
+      "proposal": "В 002b, где снимок нужен и экспорту, вынести открытие транзакции в www/js/idb.js (openSnapshotTx(db) -> db.transaction([...4 store], 'readonly')) и тестировать fake-db с проверкой 4 store и режима; до тех пор отметить в карте, что readonly подтверждён чтением кода + браузерным гейтом.",
+      "falsification": "Заменить в www/index.html:279 'readonly' на 'readwrite' — node --test test/idb.test.js остаётся зелёным (fail 0), регрессия режима тестами не ловится."
+    },
+    {
+      "id": "N-2",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/js/idb.js",
+      "line": 25,
+      "problem": "Отчёт (AUD-002a-fix2.md:13) заявляет реджект промиса при синхронном исключении tx.objectStore(); поведение верное (пробник: syncThrow=false, isPromise=true, rejected with NotFoundError), но теста нет. Перенос четырёх getAll за пределы executor'а сделал бы readSnapshot бросающим синхронно, и набор остался бы зелёным.",
+      "proposal": "Добавить тест: fake-tx с objectStore, который бросает, -> assert.rejects(promise, err => err === thrown).",
+      "falsification": "Вынести const notesReq = tx.objectStore('notes').getAll(); перед return new Promise(...) — node --test test/idb.test.js зелёный, хотя контракт «всегда промис» нарушен."
+    },
+    {
+      "id": "N-3",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/js/idb.js",
+      "line": 35,
+      "problem": "У запросов нет своего onerror, поэтому при отказе чтения reject идёт через tx.onerror с текстом 'Snapshot transaction failed', если tx.error в момент события null. importAll печатает safeError = err.message || err.name (www/index.html:1381), т.е. в training_log details.message может попасть сообщение без DataError/QuotaExceededError. По спеке transaction.error в момент события ошибки выставлен, риск низкий; в браузере не измерялось (зона оркестратора).",
+      "proposal": "В 002b (общий снимок с экспортом) сохранять первую ошибку запроса через req.onerror без preventDefault() и предпочитать её в сообщении; либо зафиксировать текущее поведение как принятое.",
+      "falsification": "В браузере вызвать отказ одного getAll и прочитать IMPORT result:error -> details.message; отсутствие имени ошибки = диагностика потеряна."
+    },
+    {
+      "id": "N-4",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/index.html",
+      "line": 1417,
+      "problem": "Карта убирает torn baseline на чтении, но план строится по снимку (:1417), затем пользователь подтверждает слияние (:1437), и только потом идёт отдельная readwrite-транзакция (:1446). Окно TOCTOU/lost update между снимком и записью сохраняется (вторая половина риска F-2). Одной транзакцией не закрывается: план считается в JS и ждёт confirm. Вне границ карты.",
+      "proposal": "В 002d перед записью перепроверять счётчики против снимка либо писать backup+версию; в отчёте карты зафиксировать остаточное окно.",
+      "falsification": "Две вкладки: в первой открыть подтверждение импорта, во второй создать заметку, затем подтвердить — план первой собран без этой заметки."
+    },
+    {
+      "id": "N-5",
+      "severity": "observation",
+      "blocking": false,
+      "file": "www/js/idb.js",
+      "line": 29,
+      "problem": "readSnapshot требует свежей незавершённой транзакции: при уже завершённой tx промис навсегда остаётся pending (пробник: completed-tx-arg -> pending); кроме того, функция молча перезаписывает ранее установленные tx.oncomplete/onerror/onabort. Сейчас риск нулевой — единственный вызов (www/index.html:280) создаёт транзакцию непосредственно перед вызовом. Отчёт фиксирует первую половину (L3-2), вторая не упомянута.",
+      "proposal": "Добавить в JSDoc строку: «tx должен быть только что созданной и не иметь своих обработчиков».",
+      "falsification": "Создать fake-tx с уже установленным oncomplete, вызвать readSnapshot, затем tx.oncomplete() — прежний обработчик не выполнится."
+    },
+    {
+      "id": "N-6",
+      "severity": "trivial",
+      "blocking": false,
+      "file": ".runs/M2/reports/AUD-002a-fix2.md",
+      "line": 53,
+      "problem": "Извлечённый inline-модуль — 66 118 символов (UTF-16 code units) и 68 901 байт UTF-8; в отчёте число 68 901 подписано как «символы». Само число воспроизводится точно (размер файла на диске).",
+      "proposal": "Писать «символы / байты», как в AUD-002a-rereview.md:39.",
+      "falsification": "(Get-Item C:/Temp/opencode/a2fix2-rev-inline.mjs).Length = 68901, строка.length = 66118."
+    }
+  ],
+  "checks": [
+    {
+      "id": 1,
+      "command": "node --test test/idb.test.js",
+      "expected": "17/17, # fail 0",
+      "actual": "# tests 17, # pass 17, # fail 0, # cancelled 0, # skipped 0, # todo 0, duration_ms 172.75",
+      "status": "PASS"
+    },
+    {
+      "id": 2,
+      "command": "npm test",
+      "expected": "# fail 0",
+      "actual": "# tests 210, # pass 210, # fail 0, # skipped 0, # todo 0, duration_ms 1221.72",
+      "status": "PASS"
+    },
+    {
+      "id": 3,
+      "command": "node --check www/js/idb.js",
+      "expected": "exit 0",
+      "actual": "exit 0",
+      "status": "PASS"
+    },
+    {
+      "id": 4,
+      "command": "extract inline <script type=\"module\"> -> C:/Temp/opencode/a2fix2-rev-inline.mjs; node --check",
+      "expected": "exit 0",
+      "actual": "66 118 chars / 68 901 bytes UTF-8; exit 0",
+      "status": "PASS"
+    },
+    {
+      "id": 5,
+      "command": "Get-FileHash -Algorithm SHA256 www/index.html vs gate appHash",
+      "expected": "sha256:75207c1c…",
+      "actual": "75207c1c72da48d844200ee1997297eaa8a18fdf83773cf0d3139bb91688d72a = gate appHash",
+      "status": "PASS"
+    },
+    {
+      "id": 6,
+      "command": "git diff --no-index .runs/M2/before/AUD-002a-fix2/index.html www/index.html",
+      "expected": "only import line, DB.getSnapshot, importAll",
+      "actual": "3 hunks: :237 (readSnapshot import), :277-281 (DB.getSnapshot), :1415-1424 (snapshot instead of Promise.all). No other changes; Monitor/renderNote/renderTab/WordLearningService/resetToDefault/clearAll/planImport/mergeAll/exportAll untouched",
+      "status": "PASS"
+    },
+    {
+      "id": 7,
+      "command": "read .runs/M2/artifacts/AUD-002a-fix2/browser-gate.json (not re-run)",
+      "expected": "10/10, consoleErrors [], data unchanged on broken import, partial merge/idempotency pass",
+      "actual": "stepCount 10, passCount 10, ok true, consoleErrors []; broken import notes 6->6, evidence 1->1, meta 1->1, logs 31->32 (expected IMPORT result:error audit row); partial notes 6->7; learning evidence+1, meta recomputed; idempotent second learning run; IMPORT rows mode=merge source=ui result=ok",
+      "status": "PASS"
+    },
+    {
+      "id": 8,
+      "command": "mutation M1 on temp copy: resolve() immediately in executor, tx.oncomplete no-op",
+      "expected": "suite fails",
+      "actual": "# fail 5 (result-at-oncomplete, sync 4 getAll, onabort, onerror, tx.error passthrough)",
+      "status": "PASS"
+    },
+    {
+      "id": 9,
+      "command": "mutation M2 on temp copy: tx.onabort = () => reject(tx.error)",
+      "expected": "suite fails",
+      "actual": "# fail 1 (onabort test: Error, not null)",
+      "status": "PASS"
+    },
+    {
+      "id": 10,
+      "command": "mutation M3 on temp copy: word_meta store never read (meta: [])",
+      "expected": "suite fails",
+      "actual": "# fail 3 (4-store test, sync getAll, independent snapshot)",
+      "status": "PASS"
+    },
+    {
+      "id": 11,
+      "command": "mutation M4 on temp copy: remove tx.onabort handler",
+      "expected": "suite fails",
+      "actual": "# fail 2 (onabort -> Error, tx.error passthrough)",
+      "status": "PASS"
+    },
+    {
+      "id": 12,
+      "command": "probe readSnapshot with tx.objectStore throwing synchronously",
+      "expected": "promise rejects, no synchronous throw",
+      "actual": "syncThrow=false, isPromise=true, rejected with 'NotFoundError: store missing'",
+      "status": "PASS"
+    },
+    {
+      "id": 13,
+      "command": "probe readSnapshot with an already completed transaction",
+      "expected": "documented behaviour",
+      "actual": "completed-tx-arg -> pending after 50 ms (confirms report L3-2)",
+      "status": "PASS"
+    },
+    {
+      "id": 14,
+      "command": "probe readSnapshot abort after requests with tx.error set",
+      "expected": "same Error object propagated",
+      "actual": "abort-after-requests -> rejected with same object (true)",
+      "status": "PASS"
+    },
+    {
+      "id": 15,
+      "command": "grep -r 'index.html|readonly' test/",
+      "expected": "n/a",
+      "actual": "no matches -> 'readonly' and store list not covered by any test (N-1)",
+      "status": "N/A"
+    },
+    {
+      "id": 16,
+      "command": "baseline test count 203 -> 210 (+7)",
+      "expected": "+7",
+      "actual": "203 confirmed in AUDIT-001-auditor.md:14,52 and AUDIT-001-rereview.md:64; 203+7=210",
+      "status": "PASS"
+    },
+    {
+      "id": 17,
+      "command": "verify claims of .runs/M2/reports/AUD-002a-fix2.md",
+      "expected": "no false statements",
+      "actual": "line refs (idb.js:16-38, index.html:237/277-281/1415-1424, idb.test.js:51-65,116-198) match code; observations L3-1..L3-5 verified; only '68 901 символ' is a byte count (N-6)",
+      "status": "PASS"
+    },
+    {
+      "id": 18,
+      "command": "readSnapshot body inspection (idb.js:23-38) for contract items",
+      "expected": "1 tx, 4 sync getAll, resolve on oncomplete from request.result, Error on onerror/onabort, no await",
+      "actual": "all present: getAll 25-28 before handlers; resolve 29-34 from req.result; onerror 35 / onabort 36 -> tx.error || new Error; function is not async and body has no await",
+      "status": "PASS"
+    },
+    {
+      "id": 19,
+      "command": "DB.getSnapshot and importAll inspection",
+      "expected": "db guard, readonly, 4 stores, single call; importAll uses snapshot, no Promise.all, flow unchanged",
+      "actual": "index.html:277-281 guard+readonly+4 stores+one readSnapshot; :1417 snapshot; :1418-1424 explicit fields; Promise.all removed; summary/confirm/mergeAll/render/toast unchanged",
+      "status": "PASS"
+    }
+  ],
+  "tds": [
+    {
+      "id": "TD-cand-1",
+      "registered": false,
+      "text": "N-1: открытие снимка ('readonly' + список store) не тестируемо, пока живёт в inline-модуле; вынести openSnapshotTx(db) в www/js/idb.js при 002b.",
+      "falsification": "замена 'readonly' на 'readwrite' в www/index.html:279 не роняет ни один тест"
+    },
+    {
+      "id": "TD-cand-2",
+      "registered": false,
+      "text": "N-3: при отказе запроса без своего onerror сообщение reject может потерять имя DOMException (DataError/QuotaExceededError) — запас диагностики для телефона.",
+      "falsification": "в браузере вызвать отказ getAll и увидеть generic 'Snapshot transaction failed' в IMPORT details.message"
+    },
+    {
+      "id": "TD-cand-3",
+      "registered": false,
+      "text": "N-4: TOCTOU между снимком (index.html:1417), confirm (:1437) и mergeAll (:1446) — остаточное окно lost update, закрывать в 002d/002c (перепроверка счётчиков или backup+версия).",
+      "falsification": "параллельная запись из второй вкладки между снимком и mergeAll"
+    },
+    {
+      "id": "TD-cand-4",
+      "registered": false,
+      "text": "exportAll (www/index.html:1356-1372) всё ещё читает 4 store четырьмя отдельными транзакциями — torn baseline в экспорте до 002b (L3-1 отчёта; DoD 002b уже содержит DB.getSnapshot()).",
+      "falsification": "diff 002b: exportAll должен перейти на DB.getSnapshot()"
+    },
+    {
+      "id": "TD-cand-5",
+      "registered": false,
+      "text": "Fake-тесты не эмулируют порядок tx.onerror -> tx.onabort и реальный откат IndexedDB (L3-4); интеграционная проверка на fake-indexeddb/браузере — по необходимости.",
+      "falsification": "тест с реальным IDB, где request error отменяет транзакцию"
+    },
+    {
+      "id": "TD-cand-6",
+      "registered": false,
+      "text": "makeFakeDbTx и makeFakeSnapshotTx дублируют обвязку makeFakeReq в test/idb.test.js — объединить по мере роста 002b.",
+      "falsification": "grep makeFakeReq в test/idb.test.js: два независимых билдера"
+    }
+  ],
+  "findings": [
+    {
+      "id": "L3-1",
+      "level": "observation",
+      "card_id": "M2-AUD-002a-fix2",
+      "text": "DoD-пункт «fake-тест: readonly» не покрыт тестом: режим транзакции задаётся в www/index.html:279 и проверяется только чтением кода + браузерным гейтом (N-1). Не дефект кода, но формально DoD закрыт не полностью.",
+      "evidence": "grep -r 'index.html|readonly' test/ -> пусто; test/idb.test.js:118-198",
+      "recommendation": "openSnapshotTx(db) в idb.js и fake-db тест при 002b"
+    },
+    {
+      "id": "L3-2",
+      "level": "observation",
+      "card_id": "M2-AUD-002a-fix2",
+      "text": "Реджект при синхронном throw из tx.objectStore() заявлен в отчёте, но не закреплён тестом: перенос getAll за пределы executor'а не будет пойман (N-2).",
+      "evidence": "www/js/idb.js:25-28; AUD-002a-fix2.md:13; пробник: rejected with NotFoundError",
+      "recommendation": "тест assert.rejects на бросающий objectStore"
+    },
+    {
+      "id": "L3-3",
+      "level": "observation",
+      "card_id": "M2-AUD-002a-fix2",
+      "text": "readSnapshot требует свежей транзакции и молча перезаписывает её обработчики; завершённая tx даёт вечный pending (подтверждено пробником). Сейчас безопасно из-за единственного вызова (N-5).",
+      "evidence": "www/js/idb.js:29-36; www/index.html:279-280; probe completed-tx-arg -> pending",
+      "recommendation": "JSDoc о предусловии"
+    },
+    {
+      "id": "L3-4",
+      "level": "observation",
+      "card_id": "M2-AUD-002a-fix2",
+      "text": "Остаточное окно «снимок -> confirm -> mergeAll» сохраняет lost update между вкладками; карта закрывает только половину F-2 (чтение). Вне границ карты (N-4).",
+      "evidence": "www/index.html:1417,1437,1446",
+      "recommendation": "002d: перепроверка счётчиков/backup+версия"
+    },
+    {
+      "id": "L3-5",
+      "level": "trivial",
+      "card_id": "M2-AUD-002a-fix2",
+      "text": "В отчёте размер inline-модуля 68 901 подписан как «символы»; это байты UTF-8, символов 66 118 (N-6).",
+      "evidence": "(Get-Item a2fix2-rev-inline.mjs).Length = 68901; string length 66118",
+      "recommendation": "указывать символы/байты"
+    }
+  ],
+  "no_findings_levels_1_2_3": true,
+  "written_by": "general",
+  "verified_by_commands": [
+    "node --test test/idb.test.js -> # tests 17 # pass 17 # fail 0",
+    "npm test -> # tests 210 # pass 210 # fail 0",
+    "node --check www/js/idb.js -> exit 0",
+    "node C:/Temp/opencode/extract-inline-rev.mjs www/index.html C:/Temp/opencode/a2fix2-rev-inline.mjs -> 66118 chars; node --check -> exit 0; file size 68901 bytes",
+    "Get-FileHash -Algorithm SHA256 www/index.html -> 75207c1c72da48d844200ee1997297eaa8a18fdf83773cf0d3139bb91688d72a",
+    "git diff --no-index .runs/M2/before/AUD-002a-fix2/index.html www/index.html -> 3 hunks only",
+    "node C:/Temp/opencode/mutate-a2fix2.mjs -> baseline fail 0; M1 fail 5; M2 fail 1; M3 fail 3; M4 fail 2",
+    "node C:/Temp/opencode/probe-readsnapshot.mjs -> syncThrow=false rejected NotFoundError; completed-tx-arg pending; abort propagates same object",
+    "grep -r 'index.html|readonly' test/ -> no matches",
+    "Select-String -Path .runs/M2/reports/AUDIT-001-*.md -Pattern 203 -> baseline 203 confirmed"
+  ]
+}

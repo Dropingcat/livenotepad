@@ -36,6 +36,7 @@ const ASSETS = [
         './js/mood-bias.js',
                 './js/ml-config.js',
                         './js/ml-calibration.js',
+  './js/control.js',
   './js/bandit-policy.js',
   './js/synthetic-events.js',
   './js/training-audit.js',

@@ -1,0 +1,210 @@
+{
+  "url": "http://localhost:8080",
+  "ts": "2026-11-23T21:32:12.428Z",
+  "appFile": "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\index.html",
+  "appHash": "sha256:75207c1c72da48d844200ee1997297eaa8a18fdf83773cf0d3139bb91688d72a",
+  "stepCount": 10,
+  "passCount": 10,
+  "expressionFile": "gate-aud-002a-expr.js",
+  "ok": true,
+  "error": null,
+  "exception": null,
+  "result": {
+    "steps": [
+      {
+        "name": "app-loaded",
+        "pass": true,
+        "detail": {
+          "readyState": "complete"
+        }
+      },
+      {
+        "name": "db-stores",
+        "pass": true,
+        "detail": {
+          "stores": [
+            "notes",
+            "training_log",
+            "word_evidence",
+            "word_meta"
+          ]
+        }
+      },
+      {
+        "name": "monitor-open",
+        "pass": true,
+        "detail": null
+      },
+      {
+        "name": "broken-import-rejected",
+        "pass": true,
+        "detail": {
+          "toast": "Импорт отклонён: секция notes: ожидается массив",
+          "before": {
+            "notes": 6,
+            "evidence": 1,
+            "meta": 1,
+            "logs": 31
+          },
+          "afterBroken": {
+            "notes": 6,
+            "evidence": 1,
+            "meta": 1,
+            "logs": 32
+          },
+          "brokenErrorLogged": true
+        }
+      },
+      {
+        "name": "partial-notes-added",
+        "pass": true,
+        "detail": {
+          "toast": "Импорт завершён",
+          "before": {
+            "notes": 6,
+            "evidence": 1,
+            "meta": 1,
+            "logs": 31
+          },
+          "afterNotes": {
+            "notes": 7,
+            "evidence": 1,
+            "meta": 1,
+            "logs": 33
+          },
+          "found": true
+        }
+      },
+      {
+        "name": "partial-notes-kept-learning",
+        "pass": true,
+        "detail": {
+          "before": {
+            "notes": 6,
+            "evidence": 1,
+            "meta": 1,
+            "logs": 31
+          },
+          "afterNotes": {
+            "notes": 7,
+            "evidence": 1,
+            "meta": 1,
+            "logs": 33
+          }
+        }
+      },
+      {
+        "name": "learning-added",
+        "pass": true,
+        "detail": {
+          "toast": "Импорт завершён",
+          "ev1": {
+            "stem": "gate1795469532299",
+            "branch": "bytbranch",
+            "evidence": 2,
+            "distinctNotes": 1,
+            "lastSeenAt": 1000
+          }
+        }
+      },
+      {
+        "name": "learning-meta-recomputed",
+        "pass": true,
+        "detail": {
+          "meta1": {
+            "stem": "gate1795469532299",
+            "state": "CANDIDATE",
+            "distinctNotes": 1,
+            "userCurated": false
+          }
+        }
+      },
+      {
+        "name": "learning-idempotent",
+        "pass": true,
+        "detail": {
+          "afterLearning1": {
+            "notes": 7,
+            "evidence": 2,
+            "meta": 2,
+            "logs": 34
+          },
+          "afterLearning2": {
+            "notes": 7,
+            "evidence": 2,
+            "meta": 2,
+            "logs": 35
+          },
+          "ev2": {
+            "stem": "gate1795469532299",
+            "branch": "bytbranch",
+            "evidence": 2,
+            "distinctNotes": 1,
+            "lastSeenAt": 1000
+          }
+        }
+      },
+      {
+        "name": "import-logged",
+        "pass": true,
+        "detail": {
+          "count": 6,
+          "samples": [
+            {
+              "mode": "merge",
+              "source": "ui",
+              "result": "ok",
+              "counts": {
+                "notesAdded": 0,
+                "evidenceAdded": 0
+              }
+            },
+            {
+              "mode": "merge",
+              "source": "ui",
+              "result": "ok",
+              "counts": {
+                "notesAdded": 1,
+                "evidenceAdded": 0
+              }
+            },
+            {
+              "mode": "merge",
+              "source": "ui",
+              "result": "ok",
+              "counts": {
+                "notesAdded": 0,
+                "evidenceAdded": 1
+              }
+            },
+            {
+              "mode": "merge",
+              "source": "ui",
+              "result": "ok",
+              "counts": {
+                "notesAdded": 0,
+                "evidenceAdded": 0
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "errors": [],
+    "consoleErrors": [],
+    "before": {
+      "notes": 6,
+      "evidence": 1,
+      "meta": 1,
+      "logs": 31
+    },
+    "after": {
+      "notes": 7,
+      "evidence": 2,
+      "meta": 2,
+      "logs": 35
+    },
+    "pass": true
+  },
+  "consoleErrors": []
+}

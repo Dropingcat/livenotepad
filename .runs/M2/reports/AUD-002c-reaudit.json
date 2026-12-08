@@ -1,0 +1,39 @@
+{
+  "cardId": "M2-AUD-002c",
+  "role": "auditor-reaudit",
+  "ts": "2026-11-25T19:45:00.000Z",
+  "verdict": "APPROVE",
+  "checks": {
+    "npm_test": { "pass": true, "detail": "289/289" },
+    "node_check": { "pass": true, "detail": "www/js/action-log.js exit 0" },
+    "inline_markers": { "pass": true, "detail": "scope respected, no overflow" },
+    "appHash_match": { "pass": true, "detail": "146e34f04f0dc10f69c1d7a1f5964f5e601447ab0af4148bcb90b63499e07674" },
+    "scope_bounds": { "pass": true, "detail": "4 files, all within plan" },
+    "td_no_duplicates": { "pass": true, "detail": "all 249 test names unique" },
+    "gate_present": { "pass": true, "detail": "5/5, consoleErrors []" },
+    "reviewer_verdict": { "pass": true, "detail": "APPROVE confirmed in journal #47, but artifact files missing" },
+    "journal_complete": { "pass": true, "detail": "entries #45, #46, #47 present" }
+  },
+  "findings": [
+    {
+      "id": "A-1",
+      "level": "L2",
+      "description": "Reviewer artifact files (.json, .md) missing from disk; journal confirms APPROVE but files not preserved"
+    },
+    {
+      "id": "A-2",
+      "level": "L3",
+      "description": "Worker report says 16/16 action-log tests, actual count is 17"
+    },
+    {
+      "id": "A-3",
+      "level": "L3",
+      "description": "Dead import makeActionEvent in index.html:273 — never used"
+    }
+  ],
+  "findingsLevels": [2, 3, 3],
+  "artifacts": [
+    ".runs/M2/reports/AUD-002c-reaudit.md",
+    ".runs/M2/reports/AUD-002c-reaudit.json"
+  ]
+}

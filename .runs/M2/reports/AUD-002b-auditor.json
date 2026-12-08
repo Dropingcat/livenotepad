@@ -1,0 +1,25 @@
+{
+  "card_id": "M2-AUD-002b",
+  "role": "auditor",
+  "timestamp": "2026-11-25T19:11:03.345Z",
+  "result": "APPROVE",
+  "checks": {
+    "npm_test": { "status": "PASS", "detail": "272/272, # fail 0" },
+    "node_check": { "status": "PASS", "detail": "export-format.js, import.js, sw.js — exit 0" },
+    "appHash": { "status": "PASS", "detail": "a86ac507… совпадает" },
+    "extraHash_export_format": { "status": "PASS", "detail": "f28ef3b3… совпадает" },
+    "sha256_empty_string": { "status": "PASS", "detail": "e3b0c442… подтверждён" },
+    "sha256_abc": { "status": "PASS", "detail": "ba7816bf… подтверждён" },
+    "sections_to_content_rename": { "status": "PASS", "detail": "import.js 0 sections; test/index.html используют content" },
+    "duplicates": { "status": "PASS", "detail": "30 тестов, уникальны; helper дубли intentional" },
+    "browser_gate": { "status": "PASS", "detail": "10/10, consoleErrors: [], appHash совпадает" },
+    "process_reviewer": { "status": "PASS", "detail": "APPROVE (.runs/M2/reports/AUD-002b-reviewer.md)" },
+    "process_analyst_researcher": { "status": "WARNING", "detail": "Ещё не проводились; требуются для §4.13" }
+  },
+  "findings": [
+    { "level": 3, "id": "FINDING-L3-1", "description": "Отчёт кодера: 6 buildExport тестов, фактически 5. Косметика." }
+  ],
+  "tech_debt": [],
+  "verdict": "APPROVE",
+  "verdict_full": "VERDICT AUD-002b (auditor): APPROVE."
+}

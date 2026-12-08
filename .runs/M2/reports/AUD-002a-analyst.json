@@ -1,0 +1,329 @@
+{
+  "role": "analyst",
+  "card_id": "M2-AUD-002a",
+  "verdicts": {
+    "worker": "DONE",
+    "reviewer": "APPROVE",
+    "auditor": "APPROVE"
+  },
+  "verdict_notes": {
+    "reviewer_round1": "REQUEST_CHANGES (C-1 tie-break, C-2 no atomicity tests)",
+    "reviewer_round2": "APPROVE (C-1..C-5 closed, N-1 minor)",
+    "auditor": "APPROVE (process mode; TD-DEV-4..8; gate actually 10/10)",
+    "critical_findings": 0,
+    "confirmed_by_analyst": [
+      "npm test: # tests 171, # pass 171, # fail 0",
+      "browser-gate-fixed.json: 10 steps, all pass:true, result.pass:true, ok:true, consoleErrors:[]",
+      "appHash sha256:758824124e0507a8e30f61f37dc7c902c9e121b3034cb285b0891a3d2d8e390b equals current www/index.html",
+      "journal.jsonl sorted by logged_at; correction entry 01:10 records 10/10",
+      "app-gate.mjs lines 89-98 write stepCount/passCount"
+    ]
+  },
+  "findings": [
+    {
+      "id": "A-01",
+      "class": "techdebt",
+      "severity": "major",
+      "td": "TD-DEV-5",
+      "where": "www/js/import.js planImport; www/js/idb.js applyMergePlan; www/index.html DB.mergeAll",
+      "essence": "Full rewrite of all rows instead of a delta: O(n) per import plus a narrow lost-update window (a committed pending correction can be rolled back by put of a stale row).",
+      "status": "OPEN; affects import only, does not block export"
+    },
+    {
+      "id": "A-02",
+      "class": "techdebt",
+      "severity": "minor",
+      "td": "TD-DEV-4",
+      "where": "www/js/import.js:207-221; www/index.html:1080-1084",
+      "essence": "Numeric text/branch/from/to in training_log and missing ts/type are not blocked: .toLowerCase throws, the Logs tab shows an error; ts renders Invalid Date.",
+      "status": "OPEN; 002c"
+    },
+    {
+      "id": "A-03",
+      "class": "techdebt",
+      "severity": "minor",
+      "td": "TD-DEV-6",
+      "where": "www/js/import.js legacyEvidence; www/index.html:1235",
+      "essence": "stats.legacyEvidence counts all incoming evidence keys, not the legacy intersection; IMPORT counts equal whole plan.stats without learningStateChanges/legacy/userCuratedAdded; stateChanges has no reason.",
+      "status": "OPEN; 002c"
+    },
+    {
+      "id": "A-04",
+      "class": "risk",
+      "severity": "minor",
+      "td": "TD-DEV-7",
+      "where": "test/idb.test.js",
+      "essence": "Fake transaction proves tx.abort() was called, not a real IndexedDB rollback; the key guarantee rests on fake tests plus researcher empirics.",
+      "status": "OPEN; auditor recommends raising severity to MEDIUM; analyst agrees, card not blocked"
+    },
+    {
+      "id": "A-05",
+      "class": "mismatch",
+      "severity": "minor",
+      "td": "TD-DEV-8",
+      "where": "gate artifacts, journal.jsonl, reviewer/rereview reports",
+      "essence": "Gate described as 9/9 while artifacts contain 10 steps; journal was not chronological.",
+      "status": "Partially fixed by orchestrator: gate script writes stepCount/passCount, journal sorted, correction entry records 10/10. Residual: historical 9/9 remains in old reports/journal notes; manual step counting rule still a process item."
+    },
+    {
+      "id": "A-06",
+      "class": "mismatch",
+      "severity": "minor",
+      "td": "adjacent to TD-DEV-8, not in its wording",
+      "where": ".runs/M2/reports/AUD-002a-fix.md:9",
+      "essence": "Cites import.js:265-272; the actual sort/reduce block is 265-271, line 272 is const ratio.",
+      "status": "N-1 confirmed; documentary, code and tests unaffected"
+    },
+    {
+      "id": "A-07",
+      "class": "mismatch",
+      "severity": "minor",
+      "td": null,
+      "where": "AUD-002a-worker.md:55; reviewer round-1 references",
+      "essence": "resetToDefault cited as 1214+ (snapshot: function starts 1211, 1214 is the clearAll call; current file: 1258). Reviewer referenced index.html:336 for recomputeMeta, which is 305-316 after the fix.",
+      "status": "Documentary; recommendation to cite revision/appHash instead of bare line numbers"
+    },
+    {
+      "id": "A-08",
+      "class": "mismatch",
+      "severity": "minor",
+      "td": null,
+      "where": "AUD-002a-worker.md:32-38; AUD-002a-reviewer.md:65",
+      "essence": "Worker block table 29/2/6/8/7/5/4 sums to 61 while 59 is claimed; reviewer states 'sum 59 is correct', which is arithmetically wrong. Actual: 59 total, blocks 30/2/6/6/6/5/4.",
+      "status": "Documentary; total 59 verified by counting test(); per-block breakdown not verified"
+    },
+    {
+      "id": "A-09",
+      "class": "gap",
+      "severity": "major",
+      "td": null,
+      "where": "www/index.html:1151-1162",
+      "essence": "exportAll reads four stores with four separate awaits and no shared readonly transaction, so a write committing between reads yields a torn snapshot with self-consistent counts/checksum.",
+      "status": "Must be added to 002b DoD: DB.getSnapshot() in one readonly transaction"
+    },
+    {
+      "id": "A-10",
+      "class": "gap",
+      "severity": "major",
+      "td": null,
+      "where": "design 6/14.4; www/index.html:1137-1138 downloadJSON",
+      "essence": "Checksum contract underspecified: 'JSON.stringify with sorted keys' does not define sort depth, array order, number formatting (-0, 1e21), undefined/NaN, Unicode normalization, what is hashed (data vs whole file), or how the importer re-canonicalizes a pretty-printed file.",
+      "status": "Blocks a verifiable 002b DoD; questions Q2-Q4"
+    },
+    {
+      "id": "A-11",
+      "class": "gap",
+      "severity": "major",
+      "td": null,
+      "where": "www/js/import.js:7 (CURRENT_SCHEMA_VERSION = 3); design 6/10",
+      "essence": "Three version axes collide: formatVersion 4, file schemaVersion 4, per-note schemaVersion 3, DB v1->v2 in 002d. Today a format-4 file triggers 'schemaVersion: 4 instead of 3'; the 'accept 3 and 4' rule has no warning semantics.",
+      "status": "Blocks 002b: decide bump to 4, accept 3 and 4, separate formatVersion validation"
+    },
+    {
+      "id": "A-12",
+      "class": "gap",
+      "severity": "minor",
+      "td": null,
+      "where": "design 6 (example)",
+      "essence": "sections and counts are identical in the manifest example; unclear whether sections is a presence map/list or a duplicate. Name also collides with validateImport's sections (arrays).",
+      "status": "Blocks manifest design; question Q5"
+    },
+    {
+      "id": "A-13",
+      "class": "risk",
+      "severity": "minor",
+      "td": null,
+      "where": "www/index.html:1075,1095",
+      "essence": "Log filters are hardcoded ['ALL','CREATE','COMPLETE','REOPEN','CORRECT']; EXPORT (and existing IMPORT) are invisible as filters and fall into the 'reopen' tag fallback.",
+      "status": "Expected until 002c; write the event in 002b, UI visibility in 002c"
+    },
+    {
+      "id": "A-14",
+      "class": "gap",
+      "severity": "minor",
+      "td": null,
+      "where": "plan 002b / design 11 vs dispatch",
+      "essence": "Test filename differs: test/export.test.js (plan/design) vs test/export-format.test.js (dispatch); www/js/export-format.js does not exist yet.",
+      "status": "Dispatch hygiene: fix one name before start"
+    },
+    {
+      "id": "A-15",
+      "class": "risk",
+      "severity": "minor",
+      "td": null,
+      "where": "design 6 vs 7.2/14.4",
+      "essence": "Fallback 'no crypto.subtle -> no checksum' makes insecure-context exports unverifiable and produces a permanent import warning. Availability in file:// vs http://localhost:8080 vs WebView (M6) is unmeasured.",
+      "status": "[UNVERIFIED]; questions Q1, Q4"
+    },
+    {
+      "id": "A-16",
+      "class": "mismatch",
+      "severity": "minor",
+      "td": null,
+      "where": "www/index.html:1195-1204,1235; design 5.1/7.1",
+      "essence": "IMPORT event carries only ts/type/mode/source/result/counts (+details on error); design expects eventId, fileHash, backupId. eventId/backupId belong to 002c/002d, but fileHash is covered by no TD.",
+      "status": "Cheap to close in 002b (hashing will exist); otherwise orchestrator should register a TD"
+    },
+    {
+      "id": "A-17",
+      "class": "observation",
+      "severity": "minor",
+      "td": null,
+      "where": "www/js/import.js:260-261 vs www/index.html:305-317",
+      "essence": "computeMetaFromEvidence returns CANDIDATE/0 for a stem without evidence, while runtime recomputeMeta returns early and changes nothing. Per design 7.6 an orphan becomes CANDIDATE, so import behavior is intentional but not locked by a test.",
+      "status": "Observation; document with a test/comment in 002c"
+    },
+    {
+      "id": "A-18",
+      "class": "observation",
+      "severity": "minor",
+      "td": null,
+      "where": "www/js/idb.js:9-12",
+      "essence": "promTx uses req.error || tx.error instead of tx.error || req.error from the card; both yield a non-null Error and req.error is more specific.",
+      "status": "Not a defect; note when promTx is reused in 002b"
+    },
+    {
+      "id": "A-19",
+      "class": "process",
+      "severity": "minor",
+      "td": null,
+      "where": "docs/PROBLEMS_REGISTER.md",
+      "essence": "TD-DEV-4..7 were registered by the orchestrator, not by the reviewing role that found them (deviation from 05 4); content and closure conditions are correct.",
+      "status": "Process note; verdict unaffected"
+    },
+    {
+      "id": "A-20",
+      "class": "techdebt",
+      "severity": "minor",
+      "td": "TD-DEV-1",
+      "where": "AUD-001",
+      "essence": "AUD-001 evidence base: inconsistent line numbers and module extraction range.",
+      "status": "OPEN, outside 002a, not re-audited in substance"
+    },
+    {
+      "id": "A-21",
+      "class": "techdebt",
+      "severity": "minor",
+      "td": "TD-DEV-2",
+      "where": "AUD-001",
+      "essence": "No automatic gate for the inline module in www/index.html and no tab-switch test.",
+      "status": "OPEN; relevant to 002b (export code lives inline), not a blocker"
+    },
+    {
+      "id": "A-22",
+      "class": "techdebt",
+      "severity": "minor",
+      "td": "TD-DEV-3",
+      "where": "AUD-001",
+      "essence": "Possible stale renderTab overwrite on fast tab clicks.",
+      "status": "OPEN, [UNVERIFIED], outside 002a"
+    }
+  ],
+  "priorities": {
+    "critical": [],
+    "major": ["A-01", "A-09", "A-10", "A-11"],
+    "minor": ["A-02", "A-03", "A-04", "A-05", "A-06", "A-07", "A-08", "A-12", "A-13", "A-14", "A-15", "A-16", "A-17", "A-18", "A-19", "A-20", "A-21", "A-22"],
+    "blocks_002b": ["A-10", "A-11", "A-12", "A-09", "A-14"],
+    "defer": ["A-01", "A-02", "A-03", "A-04", "A-05", "A-06", "A-07", "A-08", "A-13", "A-15", "A-16", "A-17", "A-18", "A-19", "A-20", "A-21", "A-22"],
+    "requires_user_decision": []
+  },
+  "priority_notes": {
+    "blocks_002b": "A-10, A-11, A-12 are specification decisions required before dispatch; A-09 must be added to the 002b DoD (snapshot consistency); A-14 is dispatch hygiene (test filename). No 002a TD blocks 002b: TD-DEV-5 is import-side, TD-DEV-4 is 002c, TD-DEV-7 is test infrastructure, TD-DEV-8 is process.",
+    "not_blocks": {
+      "TD-DEV-4": "002c",
+      "TD-DEV-5": "import write path, not export",
+      "TD-DEV-7": "test infrastructure",
+      "TD-DEV-8": "process/documentation"
+    },
+    "user_decision_rationale": "checksum policy (absent warning / mismatch error), tuning ignore+warn, partial import upsert, max merge are already decided by the user/orchestrator. Product tension worth watching: mismatch=error blocks the legitimate hand-edit recovery scenario (see Q4)."
+  },
+  "recommendations": [
+    {"id": "R1", "summary": "Pure module www/js/export-format.js", "detail": "buildExport(snapshot, opts), canonicalJson, checksumOf, FORMAT, FORMAT_VERSION=4; no DOM/IndexedDB; inject now(), exportId, digest for deterministic tests."},
+    {"id": "R2", "summary": "One readonly snapshot transaction", "detail": "Add DB.getSnapshot() reading all four stores in one readonly tx to remove the torn-snapshot risk (A-09); test with a fake transaction as in test/idb.test.js."},
+    {"id": "R3", "summary": "Manifest strictly per design 6", "detail": "format, formatVersion 4, schemaVersion 4, appVersion, exportedAt, exportId, mode full|partial, sections, counts, checksum, tuning, data; partial files contain only present sections, absent keys are omitted rather than empty arrays."},
+    {"id": "R4", "summary": "Counts invariant", "detail": "counts[key] === data[key].length asserted at build and checked on import; catches truncated files without cryptography."},
+    {"id": "R5", "summary": "Hash only data", "detail": "checksum = 'sha256:' + lowercase hex over canonical JSON of data; never hash the pretty-printed file text (downloadJSON uses JSON.stringify(data, null, 2) without key sorting)."},
+    {"id": "R6", "summary": "Explicit canonicalJson algorithm", "detail": "Recursive key sort by code unit, array order preserved, JSON types only, undefined dropped, NaN/Infinity rejected at build, -0 normalized; property test: key permutation does not change the hash."},
+    {"id": "R7", "summary": "Graceful checksum fallback", "detail": "If globalThis.crypto?.subtle is unavailable, omit checksum and emit an import warning; do not claim a checksum in the manifest. Verify the fallback in the gate, not by documentation."},
+    {"id": "R8", "summary": "Mismatch before any write", "detail": "Mismatch is an error returned from validateImport so importAll returns before touching the DB; absence is a warning (design 7.2/14.4)."},
+    {"id": "R9", "summary": "Version policy", "detail": "Bump CURRENT_SCHEMA_VERSION to 4, accept 3 and 4 (4 silent, 3 legacy warning), validate formatVersion separately, never rewrite note.schemaVersion=3 on export/import."},
+    {"id": "R10", "summary": "Legacy adapter", "detail": "Keep accepting top-level legacy sections, legacy count field, logs->training_log; add a warning when a file has both data and non-empty top-level sections (currently top level is silently ignored)."},
+    {"id": "R11", "summary": "Partial exports via buildExport", "detail": "exportNotes->notes; exportLearning->word_evidence+word_meta; exportLogs->training_log (not logs), preserve log ids (round-trip already supported by applyMergePlan)."},
+    {"id": "R12", "summary": "EXPORT event", "detail": "After a successful download log {type:'EXPORT', mode, source:'ui', result:'ok', exportId, counts, checksum}; on failure result:'error' with details. UI filters and tag CSS are 002c."},
+    {"id": "R13", "summary": "Close fileHash gap", "detail": "Hashing exists in 002b: also write fileHash into the IMPORT event (design 7.1 expects it and no TD covers it)."},
+    {"id": "R14", "summary": "Test matrix for test/export-format.test.js", "detail": "Manifest shape; full/partial key sets; counts===lengths; canonicalJson permutation/nesting/arrays/unicode; known-answer checksum cross-checked once with node:crypto; determinism with injected clock/uuid; round-trip buildExport->validateImport; mismatch error vs absent warning; exportLogs key; legacy logs and top-level format; data+top-level warning."},
+    {"id": "R15", "summary": "Static fixtures, no new deps", "detail": "test/fixtures: legacy full, legacy logs, format-4 full, format-4 partial, tampered checksum, missing checksum. package.json has no devDependencies and test is node --test."},
+    {"id": "R16", "summary": "Gate checks export end-to-end", "detail": "Verify buildExport in page context (fields, counts===lengths, checksum), then a real download (CDP Browser.setDownloadBehavior or blob interception), parse the file and recompute checksum; artifact must include stepCount/passCount/appHash (app-gate.mjs:89-98)."}
+  ],
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "crypto.subtle.digest in the browser vs node:crypto in tests: where is it available and how to verify?",
+      "why": "Determines whether exports carry a checksum and whether export tests can run in node --test without dependencies; file:// and WebView (M6) are unmeasured while the gate uses http://localhost:8080.",
+      "how_to_verify": "In the gate and from file:// evaluate typeof crypto.subtle and await crypto.subtle.digest('SHA-256', new TextEncoder().encode('x')); in Node use node:crypto createHash; compare hex digests; also confirm crypto.randomUUID availability (fallback exists at index.html:430-433)."
+    },
+    {
+      "id": "Q2",
+      "question": "What exactly is the canonical JSON algorithm?",
+      "why": "A-10 is the only reason identical data can produce different checksums: key sort depth/order, arrays, numbers (-0, 1e21), undefined/NaN, Unicode normalization of Cyrillic stems (no normalize() call exists in the project).",
+      "how_to_verify": "Property test: permuting keys at any level does not change the hash; two independent runs (browser and Node) on the same data; compare against a known SHA-256 vector."
+    },
+    {
+      "id": "Q3",
+      "question": "Hash data only, data plus manifest, or the whole file bytes?",
+      "why": "Defines what counts as corruption. Hashing data only (design 6) does not detect edits to counts, mode, tuning or exportedAt; a mode flip full->partial changes import semantics silently.",
+      "how_to_verify": "Scenarios: mutate one manifest field; mutate one data character; decide which fields must be covered; measure the cost of hashing data+counts."
+    },
+    {
+      "id": "Q4",
+      "question": "Behavior on missing and mismatched checksum, and is there a recovery path?",
+      "why": "Design 7.2/14.4: absent warning, mismatch error. An error blocks the legitimate hand-edit recovery scenario; need to know what the user sees and whether a safe bypass exists without weakening corruption protection.",
+      "how_to_verify": "Scenarios: (a) no checksum, (b) one character changed in data, (c) only exportedAt changed, (d) partial file without checksum; assert the DB is unchanged in all cases (importAll returns before writes on errors)."
+    },
+    {
+      "id": "Q5",
+      "question": "Exact fields for exportAll/exportNotes/exportLearning/exportLogs, and what is sections?",
+      "why": "A-12: in design 6 sections and counts are identical, so sections is either a presence map/list (example wrong) or a redundant field; partial exports currently also carry count while format 4 expects counts.",
+      "how_to_verify": "Prototype buildExport for all four buttons; a field x full/partial table; check validateImport does not confuse validation.sections (arrays) with manifest sections."
+    },
+    {
+      "id": "Q6",
+      "question": "logs vs training_log: write training_log only or dual-key for old app versions?",
+      "why": "exportLogs currently writes logs while import reads training_log with an alias; new files without logs cannot be read by pre-002a code, while dual keys bloat the file and can diverge.",
+      "how_to_verify": "Run a new export through the old importAll (snapshot .runs/M2/before/AUD-002a/index.html) and through the current one; compare; decide whether backward compatibility matters."
+    },
+    {
+      "id": "Q7",
+      "question": "Is mode:'partial' enough to forbid replace-all?",
+      "why": "Design 7.4 allows replace 'only for a full file or by explicit choice', which is vague; applying a partial file as replace would erase learning and logs (N-11).",
+      "how_to_verify": "Scenario: partial file with notes only, attempted replace; expected block or double confirm; cover in 002b/002d tests."
+    },
+    {
+      "id": "Q8",
+      "question": "How to verify download in the headless gate without new dependencies?",
+      "why": "002b DoD requires browser download verification; the gate is plain Node CDP (app-gate.mjs) with no puppeteer/playwright.",
+      "how_to_verify": "Compare two options: (a) Browser.setDownloadBehavior {behavior:'allow', downloadPath} plus file wait and parse; (b) pre-inject URL.createObjectURL / HTMLAnchorElement.prototype.click interception, capture the Blob and read its text. Check reliability on Chrome 158 and record stepCount/passCount/appHash."
+    },
+    {
+      "id": "Q9",
+      "question": "Version mapping: formatVersion, file schemaVersion, note schemaVersion, DB v2.",
+      "why": "A-11: bumping CURRENT_SCHEMA_VERSION to 4 warns on all old files, and note.schemaVersion stays 3; that is fine only if the rule is documented and tested.",
+      "how_to_verify": "Import matrix: schemaVersion in {2,3,4,absent} x formatVersion in {absent,4,5}; assert expected errors/warnings per cell."
+    }
+  ],
+  "material_gaps": [
+    "No sample export JSON files exist in the repo; legacy-adapter and round-trip fixtures must be constructed from exportAll (static test/fixtures).",
+    "No measurement of crypto.subtle availability in file://, WebView/M6, or headless Chrome 158.",
+    "No download-verification mechanics for the headless gate (not needed in 002a).",
+    "Design does not fix sections/counts semantics, checksum canonicalization, or the 3/4 version warning rules (A-10..A-12).",
+    "No integration test of a real IndexedDB rollback beyond the fake transaction (TD-DEV-7).",
+    "Reports cite bare line numbers without revision/appHash, so references shift between pre-fix and post-fix index.html (A-07).",
+    "[UNVERIFIED] crypto.subtle outside localhost; real IndexedDB rollback (relies on AUD-001 empirics); QuotaExceededError behavior; Unicode NFD impact on stems/checksum; headless download in Chrome 158; TD-DEV-3 renderTab race."
+  ],
+  "corrections_by_orchestrator": [
+    "gate script now writes stepCount/passCount from result.steps",
+    "journal.jsonl sorted by logged_at without content changes",
+    "correction journal entry records 10/10 (steps.length=10), superseding 9/9 in historical reports"
+  ],
+  "written_by": "general"
+}

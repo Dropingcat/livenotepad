@@ -1,0 +1,259 @@
+{
+  "role": "reviewer",
+  "card_id": "M6-PWA-001",
+  "verdict": "APPROVE",
+  "comments": [
+    {
+      "id": "N-1",
+      "severity": "minor",
+      "blocking": false,
+      "file": "docs/PWA.md",
+      "line": 27,
+      "problem": "«LAN-вариант http://192.168.1.100:8080 тоже работает, но установка PWA и service worker надёжнее на HTTPS» вводит в заблуждение: http://192.168.x.x — не secure context, SW там не регистрируется и install-промпт не появляется ни при каком MIME манифеста; работает только веб-страница.",
+      "proposal": "Переформулировать: LAN — только веб-страница для отладки; PWA-установка, SW и офлайн-старт требуют HTTPS (Pages) или localhost. Документ вне файлов карты — решение за оркестратором.",
+      "falsification": "Открыть http://192.168.1.100:8080 в Chrome Android с remote debugging → Application → Service Workers пуст, 'serviceWorker' in navigator === false. Если SW регистрируется — замечание снять."
+    },
+    {
+      "id": "N-2",
+      "severity": "minor",
+      "blocking": false,
+      "file": "scripts/serve.js",
+      "line": 9,
+      "problem": "Карта типов не содержит .webmanifest, fallback (:32) отдаёт application/octet-stream — подтверждено HEAD-запросом к работающему серверу. Pages-сценарий не затронут, но локальный install-тест на localhost (secure context без деплоя) получает манифест с не-JSON MIME: warning в DevTools и риск отказа манифеста.",
+      "proposal": "Добавить '.webmanifest': 'application/manifest+json; charset=utf-8'. Файл вне списка карты, не менялся.",
+      "falsification": "curl -I http://localhost:8080/manifest.webmanifest → application/manifest+json. Если Chrome строит install-промпт и с octet-stream (Application → Manifest без ошибок) — замечание понижается до косметики."
+    },
+    {
+      "id": "N-3",
+      "severity": "minor",
+      "blocking": false,
+      "file": "www/manifest.webmanifest",
+      "line": 12,
+      "problem": "theme_color #5a5a55 (фон иконок) расходится с <meta name=\"theme-color\"> в www/index.html:6-7 (#fafaf7 light / #1a1a1c dark). В standalone на Android строка состояния и сплэш получат тёмно-серый тон при светлом фоне листа.",
+      "proposal": "Оставить осознанно (бренд-цвет) либо выровнять с #fafaf7. Картой не задано, вкусовое.",
+      "falsification": "Установить на Android, посмотреть цвет статус-бара/сплэша; если не воспринимается как дефект — замечание снять."
+    },
+    {
+      "id": "N-4",
+      "severity": "minor",
+      "blocking": false,
+      "file": "test/pwa.test.js",
+      "line": 73,
+      "problem": "Инварианты SW (тесты 4 и 6) проверяются регулярками по исходнику: тест пройдёт и при «мёртвом» теле обработчика. Порядок «регистрация после Audit» (:124-126) проверяется через indexOf('const Audit') — ложно-положительно сработает, если строка встретится в комментарии выше.",
+      "proposal": "Оставить как есть (карта требует статических инвариантов; runtime покрыт гейтом) либо позже добавить исполняемый smoke SW с node-шимом caches/self.",
+      "falsification": "Заменить тело fetch-обработчика на event.respondWith(fetch(event.request)), оставив строки-маркеры в комментарии → тесты 4 и 6 останутся зелёными."
+    }
+  ],
+  "checks": [
+    {
+      "id": 1,
+      "command": "npm test",
+      "expected": "# fail 0, 217 тестов",
+      "actual": "# tests 217, # pass 217, # fail 0, # cancelled 0, # skipped 0, # todo 0, duration_ms 653.68",
+      "status": "PASS"
+    },
+    {
+      "id": 2,
+      "command": "node --test test/pwa.test.js",
+      "expected": "7/7, fail 0",
+      "actual": "# tests 7, # pass 7, # fail 0",
+      "status": "PASS"
+    },
+    {
+      "id": 3,
+      "command": "node --check www/sw.js",
+      "expected": "exit 0",
+      "actual": "exit 0",
+      "status": "PASS"
+    },
+    {
+      "id": 4,
+      "command": "manifest required fields (www/manifest.webmanifest:2-12)",
+      "expected": "id/start_url/scope \"./\", name/short_name/description/lang, display standalone, orientation portrait, background_color, theme_color",
+      "actual": "все поля на месте, значения соответствуют спеке",
+      "status": "PASS"
+    },
+    {
+      "id": 5,
+      "command": "manifest icons (:14-16)",
+      "expected": "192 any, 512 any, 512 maskable, относительные src, image/png",
+      "actual": "./icons/icon-192.png any, ./icons/icon-512.png any, ./icons/maskable-512.png maskable; type image/png",
+      "status": "PASS"
+    },
+    {
+      "id": 6,
+      "command": "PNG IHDR + сигнатура (python/readUInt32BE)",
+      "expected": "192x192, 512x512, 512x512, apple 180x180",
+      "actual": "icon-192 192x192, icon-512 512x512, maskable-512 512x512, apple-touch-icon 180x180; PNG-сигнатура валидна",
+      "status": "PASS"
+    },
+    {
+      "id": 7,
+      "command": "maskable safe zone (bbox не-фоновых пикселей)",
+      "expected": "графика внутри 40% радиуса (204.8 px от центра)",
+      "actual": "bbox 133..379, максимальный радиус от центра 173.9 < 204.8",
+      "status": "PASS"
+    },
+    {
+      "id": 8,
+      "command": "ASSETS в www/sw.js:5-28",
+      "expected": "только относительные; ./ , index.html, manifest, 15 js, 4 иконки; без / и внешних URL",
+      "actual": "22 записи, все 22 существуют на диске; 15 ./js/*.js покрывают www/js целиком; абсолютных и внешних путей нет",
+      "status": "PASS"
+    },
+    {
+      "id": 9,
+      "command": "SW install/activate/fetch (www/sw.js:30-81)",
+      "expected": "addAll+skipWaiting; удаление старых кэшей + clients.claim; GET, same-origin, network-first, navigate→./index.html, assets→caches.match(request), clone",
+      "actual": "всё реализовано как заявлено; navigation кэшируется под ключом ./index.html, response.clone() перед put",
+      "status": "PASS"
+    },
+    {
+      "id": 10,
+      "command": "index.html head + регистрация SW",
+      "expected": "3 link; register('./sw.js',{updateViaCache:'none'}) после Audit; ошибка в Audit.error; load/readyState",
+      "actual": "index.html:9-11; регистрация :1676-1681, Audit определён :310; catch → Audit.error('pwa', ...); ветки readyState==='complete' и load {once:true}",
+      "status": "PASS"
+    },
+    {
+      "id": 11,
+      "command": "git --no-pager diff --no-index --unified=0 .runs/M2/before/PWA-001/index.html www/index.html",
+      "expected": "только head + регистрация SW",
+      "actual": "2 хунка: @@ -8,0 +9,3 @@ и @@ -1669,0 +1673,9 @@; +12/-0 строк; функциональные блоки не тронуты",
+      "status": "PASS"
+    },
+    {
+      "id": 12,
+      "command": "git rev-parse HEAD:www/index.html vs git hash-object .runs/M2/before/PWA-001/index.html",
+      "expected": "снапшот = HEAD",
+      "actual": "оба 8ab5b668b90b3f26eb6b7a6997c2b05e6e9a2585, 84211 байт",
+      "status": "PASS"
+    },
+    {
+      "id": 13,
+      "command": "Get-FileHash www/index.html -Algorithm SHA256",
+      "expected": "f767cf23… как в browser-gate.json",
+      "actual": "f767cf23b681251e4d47e586fdb7e1373d2e37aeb9b2cc3639819dc08e8eecfa — совпадает",
+      "status": "PASS"
+    },
+    {
+      "id": 14,
+      "command": "чтение .runs/M2/artifacts/PWA-001/browser-gate.json (гейт не перезапускался)",
+      "expected": "6/6, SW ready+controller, offline reload, notes 5, consoleErrors []",
+      "actual": "stepCount 6, passCount 6, ok true, scope http://localhost:8080/, controller true, offline reload hasMonitor true, notes 5, consoleErrors []",
+      "status": "PASS"
+    },
+    {
+      "id": 15,
+      "command": "mtime файлов vs ts гейта",
+      "expected": "гейт новее правок",
+      "actual": "index.html 00:39:54, sw.js/manifest 00:39:51, pwa.test.js 00:40:04; гейт 2026-11-23T21:41:32Z (~00:41:32 локально)",
+      "status": "PASS"
+    },
+    {
+      "id": 16,
+      "command": "Invoke-WebRequest -Method Head http://localhost:8080/manifest.webmanifest (scripts/serve.js)",
+      "expected": "сравнение с заявленным L3-1",
+      "actual": "application/octet-stream — .webmanifest отсутствует в карте типов, fallback octet-stream",
+      "status": "PASS (замечание N-2)"
+    },
+    {
+      "id": 17,
+      "command": "MIME manifest.webmanifest и sw.js на GitHub Pages после деплоя",
+      "expected": "application/manifest+json и text/javascript",
+      "actual": "не проверялось: этой версии нет на Pages",
+      "status": "ВНЕ ОБЪЁМА (проверка оркестратора)"
+    },
+    {
+      "id": 18,
+      "command": "установка на реальном Android",
+      "expected": "иконка на домашнем экране, standalone, офлайн-перезапуск",
+      "actual": "телефонный тест не выполнялся",
+      "status": "ВНЕ ОБЪЁМА (телефонный тест)"
+    }
+  ],
+  "tds": [
+    {
+      "id": "TD-PWA-1",
+      "priority": "low",
+      "area": "scripts/serve.js:9-17,32",
+      "description": "Добавить MIME '.webmanifest' = 'application/manifest+json; charset=utf-8', чтобы локальный install-тест на localhost проходил с корректным манифестом.",
+      "registered": false
+    },
+    {
+      "id": "TD-PWA-2",
+      "priority": "medium",
+      "area": "docs/PWA.md:27",
+      "description": "Переформулировать LAN-абзац: на http://192.168.x.x нет secure context, SW/установка недоступны; LAN — только веб-страница для отладки.",
+      "registered": false
+    },
+    {
+      "id": "TD-PWA-3",
+      "priority": "low",
+      "area": "test/pwa.test.js:73-126",
+      "description": "Заменить/дополнить регулярки по sw.js исполняемым smoke SW (node-шим caches/self), чтобы ловить «мёртвые» обработчики; сейчас runtime проверяет только браузерный гейт.",
+      "registered": false
+    },
+    {
+      "id": "TD-PWA-4",
+      "priority": "low",
+      "area": "www/sw.js:66-72",
+      "description": "Один кэш без ограничения числа записей и без allow-list для cache.put: при редкой смене CACHE накапливаются устаревшие URL прошлых версий. Практического вреда нет (старый кэш удаляется по смене версии).",
+      "registered": false
+    },
+    {
+      "id": "TD-PWA-5",
+      "priority": "low",
+      "area": "README.md:16, docs/CHANGELOG.md:34, docs/PREVIEW.md",
+      "description": "Незакоммиченные правки вне карты (Pages через gh-pages, закрытие AUD-002a-fix2): закоммитить или отнести к другой карте; PWA-утверждения в них корректны («в работе»).",
+      "registered": false
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-1",
+      "level": "L3",
+      "severity": "low",
+      "summary": "Установка PWA и SW на LAN HTTP невозможны (insecure context) независимо от MIME; docs/PWA.md:27 обещает обратное.",
+      "evidence": "Спецификация secure contexts + поведение Chrome: serviceWorker не регистрируется на http://192.168.x.x. Основной сценарий Pages (HTTPS) не затронут.",
+      "action": "Документальная правка (TD-PWA-2), блокером не является."
+    },
+    {
+      "id": "F-2",
+      "level": "L3",
+      "severity": "medium",
+      "summary": "MIME manifest.webmanifest и sw.js после деплоя этой версии на GitHub Pages не проверен; при не-JSON MIME установка упадёт при работающем SW.",
+      "evidence": "Гейт шёл на localhost:8080, где тип задаёт scripts/serve.js; на Pages тип задаёт хостинг.",
+      "action": "Проверка оркестратора: curl -I на manifest.webmanifest и sw.js, затем Application → Manifest без ошибок и наличие install-промпта."
+    },
+    {
+      "id": "F-3",
+      "level": "L3",
+      "severity": "low",
+      "summary": "Локальный install-промпт нельзя подтвердить текущим scripts/serve.js (octet-stream), а localhost — единственная secure-среда без деплоя.",
+      "evidence": "HEAD http://localhost:8080/manifest.webmanifest → Content-Type: application/octet-stream.",
+      "action": "После однострочной правки MIME (TD-PWA-1) локальная проверка установки станет возможной."
+    },
+    {
+      "id": "F-4",
+      "level": "L3",
+      "severity": "low",
+      "summary": "Гейт проверял scope / на localhost, целевой деплой — подкаталог /livenotepad/; офлайн-старт именно в подкаталоге не проверялся.",
+      "evidence": "browser-gate.json: scope http://localhost:8080/. Относительные пути и sw.js в корне www/ делают scope корректным по построению, но фактическая проверка — после деплоя.",
+      "action": "Повторить offline-reload на Pages после пуша (или смонтировать www под префиксом локально)."
+    }
+  ],
+  "written_by": "general",
+  "verified_by_commands": [
+    "npm test",
+    "node --test test/pwa.test.js",
+    "node --check www/sw.js",
+    "git --no-pager diff --no-index --unified=0 .runs/M2/before/PWA-001/index.html www/index.html",
+    "git rev-parse HEAD:www/index.html",
+    "git hash-object .runs/M2/before/PWA-001/index.html",
+    "Get-FileHash www/index.html -Algorithm SHA256",
+    "python: IHDR-размеры иконок + bbox maskable safe zone",
+    "Invoke-WebRequest -Method Head http://localhost:8080/manifest.webmanifest (probe-сервер поднят и остановлен ревьюером)",
+    "чтение .runs/M2/artifacts/PWA-001/browser-gate.json (гейт не перезапускался)"
+  ]
+}

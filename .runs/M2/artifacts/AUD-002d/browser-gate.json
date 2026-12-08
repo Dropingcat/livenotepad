@@ -1,0 +1,53 @@
+{
+  "url": "http://localhost:8080",
+  "ts": "2026-11-25T20:15:08.664Z",
+  "freshProfile": true,
+  "appFile": "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\index.html",
+  "appHash": "sha256:9fc8f29a7272b3d63cad83325ad8f097f5d20aec0d4006be2bb10e2250f9b27d",
+  "extraHashes": {
+    "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\js\\backup.js": "sha256:b7d1bc2ebaa7c1bc8017ecfefa91a65361158cd24bce34467b9a6e06f253018b"
+  },
+  "stepCount": 4,
+  "passCount": 4,
+  "expressionFile": "gate-aud-002d-expr.js",
+  "expressionHash": "sha256:d20aff6be94d37d5e5b1249415b68670c2e1a2a218c6eb7021288427431ec777",
+  "ok": true,
+  "error": null,
+  "exception": null,
+  "result": {
+    "steps": [
+      {
+        "name": "app-loaded",
+        "pass": true,
+        "detail": {}
+      },
+      {
+        "name": "backup-buttons-exist",
+        "pass": true,
+        "detail": {
+          "create": true,
+          "replace": true,
+          "reset": true
+        }
+      },
+      {
+        "name": "backup-creates-entry",
+        "pass": true,
+        "detail": {
+          "before": 0,
+          "after": 1
+        }
+      },
+      {
+        "name": "no-handler-errors",
+        "pass": true,
+        "detail": {
+          "count": 0
+        }
+      }
+    ],
+    "errors": [],
+    "pass": true
+  },
+  "consoleErrors": []
+}

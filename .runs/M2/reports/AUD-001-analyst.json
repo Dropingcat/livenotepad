@@ -1,0 +1,353 @@
+{
+  "role": "analyst",
+  "card_id": "M2-AUD-001",
+  "verdicts": {
+    "reviewer": "APPROVE",
+    "auditor": "APPROVE",
+    "consistent": true,
+    "false_pass": false,
+    "note": "Оба APPROVE согласованы с фактами. Правка AUD-001 корректна; находки — доказательные, процессные и относящиеся к AUD-002. Единственный разрыв — методика нумерации строк (fc display vs физические), TD-DEV-1."
+  },
+  "severity_rule": "critical/major/minor = влияние на следующий блок и пользователя; в скобках — severity реестра (MEDIUM→major, LOW→minor).",
+  "findings": [
+    {
+      "id": "N-01",
+      "finding": "importAll стирает базу до валидации: await DB.clearAll() (стр. 1191) без структурной проверки; {notes:\"x\"} → цикл по символам → putNote → DataError → catch, база остаётся пустой",
+      "classification": "баг",
+      "severity": "critical",
+      "td": "— (цель AUD-002)",
+      "source": "план M2 §AUD-002; index.html 1170–1209",
+      "verified": "reading; runtime [UNVERIFIED]"
+    },
+    {
+      "id": "N-02",
+      "finding": "Диапазон извлечения модуля указан 225–1363; фактически модуль кончается на 1364 (})();), файл — 1367 строк. node --check по 225–1363 падает, по 225–1364 проходит",
+      "classification": "техдолг",
+      "severity": "major",
+      "td": "TD-DEV-1 (MEDIUM)",
+      "source": "worker §2; auditor §0; проверено лично: 225–1363 exit 1, 225–1364 exit 0",
+      "verified": "yes"
+    },
+    {
+      "id": "N-03",
+      "finding": "Display-номера fc /n (971–976/1357/1366–1368) выданы за физические; fc переносит длинные строки и показывает строку 1368 в файле из 1367 строк",
+      "classification": "техдолг",
+      "severity": "major",
+      "td": "TD-DEV-1 (MEDIUM)",
+      "source": "auditor §0, §2; воспроизведено fc /n",
+      "verified": "yes"
+    },
+    {
+      "id": "N-04",
+      "finding": "Устаревшие физические номера в отчёте кодера: return 1255 (факт 1261), обработчики 1263–1270 (факт 1269–1273); +7/−6 вместо +8/−6",
+      "classification": "несоответствие",
+      "severity": "minor",
+      "td": "TD-DEV-1 (MEDIUM)",
+      "source": "reviewer §2; auditor §0; проверено по файлу",
+      "verified": "yes"
+    },
+    {
+      "id": "N-05",
+      "finding": "fc возвращает exit 1 при наличии различий; в таблицах проверок читается как FAIL, как автогейт непригоден",
+      "classification": "риск",
+      "severity": "minor",
+      "td": "TD-DEV-1 (смежное)",
+      "source": "проверено: fc /n exit 1 при ожидаемом диффе",
+      "verified": "yes"
+    },
+    {
+      "id": "N-06",
+      "finding": "Нет автогейта для inline-модуля и вкладок: npm test = node --test только test/*.test.js; в test/ 0 упоминаний Monitor/setTab; извлечение и node --check вручную",
+      "classification": "пробел",
+      "severity": "major",
+      "td": "TD-DEV-2 (MEDIUM)",
+      "source": "auditor §0; package.json; test/",
+      "verified": "yes"
+    },
+    {
+      "id": "N-07",
+      "finding": "Браузерный гейт без артефакта: 0 png/jpg в .runs; результат принят со слов оркестратора",
+      "classification": "пробел",
+      "severity": "major",
+      "td": "TD-DEV-2 (MEDIUM)",
+      "source": "auditor §0; Get-ChildItem",
+      "verified": "yes"
+    },
+    {
+      "id": "N-08",
+      "finding": "Потенциальная гонка renderTab: currentTab читается при вызове, body.innerHTML пишется после await без токена/отмены",
+      "classification": "риск",
+      "severity": "minor",
+      "td": "TD-DEV-3 (LOW)",
+      "source": "auditor §0; index.html 903–918; [UNVERIFIED]",
+      "verified": "static hypothesis"
+    },
+    {
+      "id": "N-09",
+      "finding": "Атомарность: ошибки запросов abort-ят транзакцию, но синхронное исключение при put (DataError) транзакцию не отменяет; без явного tx.abort() возможен частичный коммит replaceAll",
+      "classification": "риск",
+      "severity": "major",
+      "td": "— (в DoD AUD-002; зарегистрировать, если останется)",
+      "source": "promTx 238–247 + спецификация IndexedDB; [UNVERIFIED] в проекте",
+      "verified": "reasoned from spec"
+    },
+    {
+      "id": "N-10",
+      "finding": "Замена импорта не должна ломать resetToDefault: сброс вызывает DB.clearAll() (1214) и сеет 5 заметок; частичный replaceAll даст дубли сидов",
+      "classification": "риск",
+      "severity": "major",
+      "td": "—",
+      "source": "план §AUD-002; index.html 1211–1229",
+      "verified": "yes"
+    },
+    {
+      "id": "N-11",
+      "finding": "Собственный exportNotes (только notes) импортируется через importAll и стирает word_evidence/word_meta/training_log — экспорт приложения является путём к потере обучающих данных",
+      "classification": "риск",
+      "severity": "major",
+      "td": "— (предложить политику/TD)",
+      "source": "index.html 1191 vs 1231–1237",
+      "verified": "reading"
+    },
+    {
+      "id": "N-12",
+      "finding": "validateImport по плану не проверяет типы createdAt/dueAt/completedAt/deletedAt; NaN в сортировке и Invalid Date в мониторе после «валидного» импорта",
+      "classification": "пробел",
+      "severity": "major",
+      "td": "— (в DoD/TD AUD-002)",
+      "source": "план правила 1–7; index.html 582–591, 1003",
+      "verified": "reading"
+    },
+    {
+      "id": "N-13",
+      "finding": "Дубли notes[].id БД не ловит: put молча перезаписывает; уникальность достижима только в validateImport",
+      "classification": "риск",
+      "severity": "minor",
+      "td": "—",
+      "source": "план п.4; DB.putNote 270; keyPath id 255",
+      "verified": "reading"
+    },
+    {
+      "id": "N-14",
+      "finding": "promTx(tx, count) резолвится 0 при осознанной очистке ({notes:[]}); проверка if (!result) примет валидную очистку за ошибку",
+      "classification": "риск",
+      "severity": "minor",
+      "td": "—",
+      "source": "promTx 238–247; план п.11",
+      "verified": "reading"
+    },
+    {
+      "id": "N-15",
+      "finding": "promTx: tx.onerror = () => reject(tx.error); при всплытии ошибки запроса tx.error может быть null → toast «Ошибка: undefined»",
+      "classification": "баг",
+      "severity": "minor",
+      "td": "— (при AUD-002)",
+      "source": "promTx 244; importAll 1205; [UNVERIFIED] runtime",
+      "verified": "reasoned from spec"
+    },
+    {
+      "id": "N-16",
+      "finding": "Шесть значений branchSource живут литералами в index.html (SEED, NONE, LEARNED_CONFIRMED, LEARNED_PROVISIONAL, TIME_FALLBACK, USER_CORRECTED); в constants.js списка нет — вынос в import.js создаст дрейф",
+      "classification": "пробел",
+      "severity": "minor",
+      "td": "—",
+      "source": "grep branchSource; constants.js 1–45",
+      "verified": "yes"
+    },
+    {
+      "id": "N-17",
+      "finding": "Формат асимметричен: exportAll всегда пишет version alpha-v0.3 и schemaVersion 3; tuning экспортируется, но импортом игнорируется; exportLogs пишет logs, а валидатор ждёт training_log",
+      "classification": "несоответствие",
+      "severity": "minor",
+      "td": "—",
+      "source": "exportAll 1153–1168; exportLogs 1253–1259",
+      "verified": "reading"
+    },
+    {
+      "id": "N-18",
+      "finding": "Вне скоупа: исторические копии в корне и .runs/M2/snapshot содержат старый Monitor.currentTab; сервер отдаёт только www/",
+      "classification": "несоответствие",
+      "severity": "minor",
+      "td": "— (не регистрировать)",
+      "source": "auditor §0; serve.js 6",
+      "verified": "yes"
+    },
+    {
+      "id": "N-19",
+      "finding": ".runs/M2/snapshot равен before/AUD-001 (CEE6FC…), не финальный снапшот M2; PROGRESS.md строка 34 — [ ]",
+      "classification": "пробел",
+      "severity": "minor",
+      "td": "—",
+      "source": "auditor §0; Get-FileHash; PROGRESS.md",
+      "verified": "yes"
+    },
+    {
+      "id": "N-20",
+      "finding": "Отсутствуют worker_AUD-001.json и reviewer_AUD-001.json (06 §4 п.7; 10 §1 п.3)",
+      "classification": "несоответствие",
+      "severity": "minor",
+      "td": "—",
+      "source": "auditor §0; Test-Path = False",
+      "verified": "yes"
+    },
+    {
+      "id": "N-21",
+      "finding": "Канонический путь артефакта аналитика по 08 §6.3/10 §9 — HARNESS_ROOT/analyst_<ID>.json; отчёт записан в .runs (рантайм-копия); ANALYST_REPORTS.md не обновлён",
+      "classification": "несоответствие",
+      "severity": "minor",
+      "td": "—",
+      "source": "08 §6.1/6.3; 06 §4 п.10/12",
+      "verified": "yes"
+    },
+    {
+      "id": "N-22",
+      "finding": "Спек-нюансы валидации: пустой notes[].text планом не запрещён (addNote его отсекает); branch:'' — легитимное значение изучения «без ветки», нельзя считать неизвестным и требовать непустым у evidence",
+      "classification": "пробел",
+      "severity": "minor",
+      "td": "—",
+      "source": "план правила 4–7; index.html 340, 437–439, 745–747, 259",
+      "verified": "reading"
+    }
+  ],
+  "priorities": {
+    "critical": ["N-01"],
+    "major": ["N-02", "N-03", "N-06", "N-07", "N-09", "N-10", "N-11", "N-12"],
+    "minor": ["N-04", "N-05", "N-08", "N-13", "N-14", "N-15", "N-16", "N-17", "N-18", "N-19", "N-20", "N-21", "N-22"],
+    "blocks_aud_002": ["N-01", "N-09", "N-10", "N-11", "N-12", "N-13", "N-06", "N-02"],
+    "blocks_m2_close": ["N-07", "N-06", "N-02", "N-03", "N-04", "N-19", "N-20", "N-21"],
+    "defer": ["N-08", "N-18", "N-05", "N-14", "N-15", "N-16", "N-17", "N-22"],
+    "requires_user_decision": [
+      {
+        "id": "D1",
+        "decision": "Семантика частичного импорта (только notes)",
+        "options": ["destructive: очистить все 4 store (текущее поведение)", "merge: чистить только присутствующие разделы", "destructive + отдельное предупреждение об удалении обучения/логов"],
+        "why": "Меняет пользовательские данные и контракт DB.replaceAll; из кода намерение не выводится (N-11)"
+      },
+      {
+        "id": "D2",
+        "decision": "tuning в импорте",
+        "options": ["игнорировать (текущее)", "валидировать как объект и игнорировать", "применять"],
+        "why": "Влияет на поведение классификатора; план молчит (N-17)"
+      },
+      {
+        "id": "D3",
+        "decision": "Артефакты процесса для остатка M2",
+        "options": ["требовать worker/reviewer_<ID>.json по 06 §4 п.7", "официально зафиксировать отклонение «.md + journal»"],
+        "why": "Отклонение от контракта, не дефект кода (N-20/N-21)"
+      },
+      {
+        "id": "D4",
+        "decision": "Когда обновлять .runs/M2/snapshot",
+        "options": ["сейчас (зафиксировать состояние после AUD-001)", "при деплое M2"],
+        "why": "Снапшот — точка отката; сейчас равен до-правочному файлу (N-19)"
+      }
+    ]
+  },
+  "recommendations": [
+    {
+      "id": "R1",
+      "text": "Baseline AUD-002 корректен: .runs/M2/before/AUD-002/index.html побайтно равен текущему www/index.html (hash 4690367F57B09B427B7244CEDBC452FF8FA35054726B6078940D151F717859A0). Использовать его для отката; snapshot/ (CEE6FC…) для этого не годится."
+    },
+    {
+      "id": "R2",
+      "text": "Дополнить DoD негативными тестами: (1) синхронный сбой в середине replaceAll (id: undefined) → старые данные целы, tx.abort(); (2) evidence с branch:null → abort, данные целы; (3) {notes:[]} → resolve 0, все store пусты; (4) дубль id → errors; (5) createdAt:'abc' → errors; (6) resetToDefault после импорта даёт ровно 5 сидов без остатков."
+    },
+    {
+      "id": "R3",
+      "text": "Запреты кодеру: не удалять/менять DB.clearAll (его использует resetToDefault 1214); не делать await внутри цикла заполнения replaceAll (await = отдельные транзакции); не трогать Monitor/renderTab/setTab и гонку N-08; importAll не касается БД до validateImport; validateImport — чистая функция без DOM/IndexedDB."
+    },
+    {
+      "id": "R4",
+      "text": "Извлечение модуля для node --check делать по маркерам <script type=\"module\">…</script>, не по номерам строк (иначе off-by-one TD-DEV-1 повторится). Оформить как scripts/check-inline.mjs + npm script — это частично закрывает TD-DEV-2."
+    },
+    {
+      "id": "R5",
+      "text": "Ревьюеру AUD-002 проверить: скоуп диффа; importAll больше не вызывает clearAll; порядок parse→validate→confirm→replaceAll→loadNotes/render; clearAll на месте; ≥10 кейсов test/import.test.js (null, строка, {}, {notes:\"x\"}, без id, дубль id, id не строка, evidence без branch, полный, только notes, schemaVersion:2 warning, пустые массивы); validateImport без DOM/IndexedDB; в отчёте только физические номера строк."
+    },
+    {
+      "id": "R6",
+      "text": "Аудитору AUD-002: воспроизвести негативный сценарий в браузере и сохранить артефакт (DOM-счётчик заметок до/после + hash www/index.html + консоль) — это готовит закрытие TD-DEV-2 для VERIFY-007; проверить tx.abort() при синхронном исключении; проверить отказ импорта при битом createdAt; не использовать fc display-номера."
+    },
+    {
+      "id": "R7",
+      "text": "Риски атомарного импорта: auto-commit при await; sync vs async ошибки (async → abort, sync → нет); дубликаты ключей (put перезаписывает); composite key ['stem','branch'] и branch:'' валиден; autoIncrement логов меняет id; отсутствующие разделы при destructive replaceAll; объём/квота; count последним корректен, но 0 — валидный результат."
+    },
+    {
+      "id": "R8",
+      "text": "Процесс: деплоеру зарегистрировать analyst_M2-AUD-001.json по канону 08 §6.3/10 §9, добавить строку в ANALYST_REPORTS.md, приложить отсутствующие worker/reviewer_AUD-001.json или зафиксировать отклонение (D3), обновить снапшот (D4)."
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q1",
+      "type": "как / почему",
+      "question": "Действительно ли одна readwrite-транзакция по четырём store с clear()+put() откатывается целиком при ошибке запроса в текущей реализации promTx? Что произойдёт с promTx(tx, tx.objectStore('notes').count()), если put упадёт раньше?",
+      "why": "На этом держится DoD AUD-002 «ошибка в середине не оставляет частично применённый импорт»",
+      "how": "read promTx 238–247; спецификация IndexedDB (request error vs sync exception, abort unless preventDefault); эмпирика в браузере — fake-indexeddb не установлен (package.json без зависимостей)",
+      "answer_criterion": "Таблица «тип сбоя → транзакция → что видит promTx → что осталось в БД» + нужен ли явный tx.abort()"
+    },
+    {
+      "id": "Q2",
+      "type": "откуда / что лучше",
+      "question": "Какие ещё вызовы DB.clearAll есть в www/index.html; не сломает ли замена importAll сброс resetToDefault?",
+      "why": "resetToDefault строит сброс на clearAll + addNote; ошибка даёт дубли сидов поверх старых данных (N-10)",
+      "how": "grep clearAll → определение 280, importAll 1191, resetToDefault 1214; прочитать 1211–1229; проверить сценарий сброса после импорта",
+      "answer_criterion": "Перечень потребителей clearAll + правило, при котором сброс остаётся «пусто + 5 сидов»"
+    },
+    {
+      "id": "Q3",
+      "type": "откуда / что лучше",
+      "question": "Какие поля реально пишут exportAll/exportNotes/exportLearning/exportLogs; достаточно ли их для строгой валидации; что делать с частичным экспортом (только notes)?",
+      "why": "validateImport должен принимать то, что производит приложение, и не терять данные при частичном файле (N-11, N-12, N-17)",
+      "how": "read 1153–1258; сверить поля с правилами плана (exportLogs пишет logs, план ждёт training_log); проверить значения version/schemaVersion после round-trip",
+      "answer_criterion": "Таблица «источник → поля → что валидатор принимает/отклоняет» + решение по частичному импорту (D1) и tuning (D2)"
+    },
+    {
+      "id": "Q4",
+      "type": "откуда / что лучше",
+      "question": "branchSource: какие шесть значений реально используются в коде/спеке; нужно ли предупреждать о неизвестном значении при импорте?",
+      "why": "Правило warning без источника правды не реализуемо; дублирование списка даст дрейф (N-16), неверная трактовка '' сломает изучение «без ветки» (N-22)",
+      "how": "grep branchSource по index.html (338 SEED, 340 NONE, 349 LEARNED_CONFIRMED, 352 LEARNED_PROVISIONAL, 359 TIME_FALLBACK, 387 USER_CORRECTED = 6); constants.js — списка нет; classifier.js на другие источники",
+      "answer_criterion": "Канонический список 6 значений, место хранения (constants.js), правило для branch:''"
+    },
+    {
+      "id": "Q5",
+      "type": "как / что лучше",
+      "question": "Браузерный гейт: как сохранить артефакт (скриншот/DOM-значение) в .runs, чтобы закрыть TD-DEV-2 для AUD-007?",
+      "why": "Без артефакта нельзя закрыть M2-VERIFY-007 и TD-DEV-2 (N-07)",
+      "how": "package.json — зависимостей нет, Playwright/Puppeteer не установлены; .runs — 0 изображений; оценить ручной путь (screenshot + DOM-снимок + hash) и devDependency-путь",
+      "answer_criterion": "Схема артефакта (.runs/M2/artifacts/<CARD>/…, поля card/scenario/url/domValue/consoleErrors/appHash/ts) + способ воспроизведения + решение об автоматизации"
+    },
+    {
+      "id": "Q6",
+      "type": "почему / как",
+      "question": "Какие поля заметки несущие для рендера/сортировки/дедупа и какие типы требовать при импорте?",
+      "why": "План проверяет только id и text; битые createdAt/dueAt/completedAt/deletedAt дают NaN в сортировке и Invalid Date в мониторе (N-12)",
+      "how": "render 570–631, renderNote 633–650, renderNotes 985–1015, live-sheet.js, due-state.js, dedup.js — какие поля читаются",
+      "answer_criterion": "Минимальная схема notes (типы, nullable) + error vs warning + дополнение правил и тестов"
+    },
+    {
+      "id": "Q7",
+      "type": "как / что лучше",
+      "question": "Дубликаты и ключи: что делает put при дубле id, валиден ли branch:'' в composite key ['stem','branch'], надо ли сохранять исходные id логов при импорте?",
+      "why": "Это границы возможностей validateImport и цена round-trip; put перезаписывает молча (N-13), add для логов со снятым id перенумеровывает записи (1196)",
+      "how": "read 253–261 (keyPath/индексы), 269–288 (put/add), 1192–1198; спецификация IndexedDB по key validity",
+      "answer_criterion": "Правила «что валидирует validateImport / что гарантирует БД» + решение по сохранению id логов"
+    }
+  ],
+  "material_gaps": [
+    "worker_AUD-001.json и reviewer_AUD-001.json отсутствуют (08 §4, 06 §4 п.7) — строил по .md-отчётам и journal.jsonl",
+    "Формальной спеки импорта нет: docs/superpowers/specs/2026-11-23-factory-hybrid-design.md содержит только перечень карт M2; «несоответствие спеке» для AUD-002 измерялось по плану M2",
+    "Runtime-поведение импорта (N-01, N-15) в браузере не воспроизводилось — вывод из чтения кода [UNVERIFIED]",
+    "Семантика IndexedDB по синхронным исключениям (N-09) выведена из спецификации, в проекте не тестировалась [UNVERIFIED]",
+    "TD-DEV-3 (N-08) — статическая гипотеза, не воспроизводилась",
+    "reject(tx.error) → null (N-15) — теоретическое чтение спецификации, без репро",
+    "Счёт блоков fc зависит от контекста (4 хунка при n=0, 3 при n=3); «точное число по fc» некорректно",
+    "Git-история недоступна (проект не под git по плану M2); история восстановлена по снапшотам и журналу"
+  ],
+  "process_notes": [
+    "Канонический путь артефакта по 08 §6.3/10 §9 — E:\\opencode_harness_portable\\analyst_M2-AUD-001.json; записан только .runs/M2/reports/AUD-001-analyst.json (рантайм-копия), строку в ANALYST_REPORTS.md добавляет деплоер",
+    "Часть TD-DEV-2 (маркерное извлечение inline-модуля + npm script) может быть закрыта в AUD-002 — указать в карте явно"
+  ],
+  "written_by": "general"
+}

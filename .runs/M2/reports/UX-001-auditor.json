@@ -1,0 +1,31 @@
+{
+  "role": "auditor",
+  "card_id": "M2-UX-001",
+  "verdict": "REQUEST_CHANGES",
+  "justification": "Ядро карты выполнено и подтверждено: свайп влево вызывает toggleNote, удаление только из меню, button !== 0 в mousedown/mouseup и e.buttons & 1 в mousemove, корзина hidden по умолчанию, в attachNoteHandlers нет deleteNote; npm test 233/233, gestures 16/16, node --check 0, inline 69195 символов + node --check 0, appHash 5b57617b… и gestures-хэш 546595… совпадают, снапшот ДО f767cf23… совпадает с PWA-финалом, reopenedAt не ломает live-sheet/import. Принять карту нельзя по трём причинам. (1) Потенциальный скрытый действие/удаление: top = Math.min(y+10, vh-300) ставит меню под точку отпускания, а suppressClick работает только если click пришёл на заметку; при long-press у нижней кромки или смещении пальца вниз синтетический click может попасть на пункт меню, включая «Удалить». Гипотеза статически обоснована геометрией меню (~315 px, 8 пунктов) и event-flow, [UNVERIFIED] в браузере (по указанию гейт не перезапускал). Нужен шаг long-press-bottom-edge и защита первого клика. (2) DoD-6 буквально не выполнен: в гейте нет trash-absent, console-clean заменён, а заявленные в отчёте кодера проверки повторного свайпа/reopenedAt, Листика/DELETE/UNDO_DELETE, отсутствия transform и поворота chev в gate-ux-001-expr.js отсутствуют; 11 шагов в отчёте против 15 в артефакте; профиль негерметичен. (3) Аудит выполнен без вердикта ревьюера: нет UX-001-reviewer.md/json и записи reviewer в журнале, что нарушает 06 §2/§3.3/§4.13; карта не может быть закрыта без APPROVE ревьюера и аудитора. Дополнительно minor: контраст .note.deleted при opacity .6 — 1.92:1 light / 3.07:1 dark (ниже muted 3.32/6.15), передано в AUD-006; мёртвый .note.deleting — в AUD-006; офлайн-переход SW — в M2-VERIFY-007. TD не заводил: блокирующие пункты должны быть закрыты в этой карте, остальные переданы в существующие карты, дублей с TD-DEV-1…17 нет.",
+  "process_analysis": "Карта M2-UX-001 присутствует в плане (docs/superpowers/plans/2026-11-23-m2-plan.md:87-114). Кодер отчитался в 22:45 (UX-001-worker.md, actual_subagent_type=general, written_by=general), снапшот ДО .runs/M2/before/UX-001/index.html совпадает с PWA-финалом f767cf23…, гейт выполнен в 22:50 (browser-gate.json, 15/15, consoleErrors [], appHash 5b57617b…). Журнал содержит coder DONE и orchestrator GATE; запись reviewer отсутствует, вердикта/артефакта ревьюера нет. Это нарушает обязательную последовательность 06 §2 и §4.13 (worker → reviewer → auditor; блок закрыт только при APPROVE обоих). Отчёт кодера не сверен с фактическим гейтом: он перечисляет 11 шагов карты как «шаги гейта, которые должны пройти», а артефакт содержит 15 шагов с другим составом (нет trash-absent, console-clean заменён на no-handler-errors); при этом отчёт приписывает гейту проверки reopenedAt, Листика, DELETE, transform и chev, которых в gate-ux-001-expr.js нет. README.md, docs/CHANGELOG.md и docs/GETTING_STARTED.md изменены в 22:51 — после гейта и отчёта кодера; в artifacts кодера и журнале они не перечислены (appHash не затронут, только .md). Гейт негерметичен: чистит только gate-ux-* в конце, стартовой очистки/сида нет, поэтому trash-absent, вероятно, и выпал. Роли: кодер general, гейт main, аудитор general; written_by=general подтверждён. Итог процесса: неполный — нет ревьюера и не сведены доказательства гейта с картой/отчётом.",
+  "audit_mode": "process",
+  "written_by": "general",
+  "verified_by_commands": [
+    "npm test -> # tests 233, # pass 233, # fail 0, # skipped 0",
+    "node --test test/gestures.test.js -> # tests 16, # pass 16, # fail 0",
+    "node --check www/js/gestures.js -> exit 0",
+    "python C:\\Temp\\opencode\\extract-inline.py -> extracted 69195 chars; node --check C:\\Temp\\opencode\\app-check-002a-verify.mjs -> exit 0",
+    "Get-FileHash www\\index.html -Algorithm SHA256 -> 5b57617ba5cd9a78e187426edb8cb48bb33efb87b25ed6c28f9ca5f593b533c3 (matches browser-gate appHash)",
+    "Get-FileHash .runs\\M2\\before\\UX-001\\index.html -Algorithm SHA256 -> f767cf23b681251e4d47e586fdb7e1373d2e37aeb9b2cc3639819dc08e8eecfa (matches PWA-001 final)",
+    "Get-FileHash www\\js\\gestures.js -Algorithm SHA256 -> 5465951764c1b2f3db1e3fbec49f81497c3b69083d9853ad24c5ee0693b5ecaf (matches worker report)",
+    "git diff --no-index .runs\\M2\\before\\UX-001\\index.html www\\index.html -> 146 insertions, 59 deletions; only expected hunks (CSS, import, state, toggleNote, render, renderNote, attachNoteHandlers, delete menu item)",
+    "Select-String www\\index.html deleteNote -> definition :618, only call :960 (menu); 0 calls inside attachNoteHandlers :812-925",
+    "Read www/index.html:875-916 -> mousedown button !== 0 :877; mouseup button !== 0 :897; mousemove e.buttons & 1 :888",
+    "Read www/index.html:567,748-754 -> state.trashExpanded=false; trash-body emitted with hidden when collapsed; block only if deleted.length > 0",
+    "Read www/index.html:818-923 -> suppressClick set on gesture/contextmenu, reset on touchstart/mousedown; click stopPropagation only on note target",
+    "Read www/index.html:946 -> menu top = Math.min(y + 10, vh - 300); menu height ~315 px -> release point can be inside menu at bottom edge",
+    "Read www/js/live-sheet.js:3-12 and www/js/import.js:10,138-143 -> reopenedAt ignored by filters; import accepts null|number (undefined allowed) -> no regression",
+    "Read gate-ux-001-expr.js -> 15 steps; no trash-absent; no reopenedAt, DELETE/UNDO_DELETE, girl, transform, chev, RMB count, bottom-edge, empty-sheet checks",
+    "List .runs/M2/reports and journal.jsonl -> no UX-001-reviewer.md/json, no reviewer journal entry; coder DONE 22:45, gate 22:50",
+    "Get-Item mtimes -> README.md 22:51:55, docs/CHANGELOG.md 22:51:25, docs/GETTING_STARTED.md 22:51:16 (after gate 22:50:21 and worker report 22:46:22)",
+    "Select-String .note.deleting -> only CSS line 63; no runtime usage",
+    "WCAG contrast calculation -> muted light 3.32:1, .note.deleted text at opacity .6 1.92:1; dark 6.15:1 -> 3.07:1",
+    "git status --porcelain -> modified: PROGRESS.md, README.md, docs/ARCHITECTURE.md, docs/CHANGELOG.md, docs/GETTING_STARTED.md, plan, www/index.html, www/sw.js; untracked: test/gestures.test.js, www/js/gestures.js"
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "url": "http://localhost:8080",
+  "ts": "2026-11-25T19:11:03.345Z",
+  "freshProfile": true,
+  "appFile": "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\index.html",
+  "appHash": "sha256:a86ac507ae0ab84ba6c5ef612e7edf071db52b1e49241c78abea0568d51f60db",
+  "extraHashes": {
+    "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\js\\export-format.js": "sha256:f28ef3b39cdac5db02e53c4bcfc47820777ae06c6f5c598e9c70b4de3224911e"
+  },
+  "stepCount": 10,
+  "passCount": 10,
+  "expressionFile": "gate-aud-002b-expr.js",
+  "expressionHash": "sha256:499f48c1e25addda17ed0137dfd5e4354ccad9642677c8744a32cdfd923b5528",
+  "ok": true,
+  "error": null,
+  "exception": null,
+  "result": {
+    "steps": [
+      {
+        "name": "app-loaded",
+        "pass": true,
+        "detail": {
+          "readyState": "complete"
+        }
+      },
+      {
+        "name": "monitor-open",
+        "pass": true,
+        "detail": {
+          "hasExportBtn": true
+        }
+      },
+      {
+        "name": "full-export-downloaded",
+        "pass": true,
+        "detail": {
+          "format": "livenotepad-export",
+          "version": 4,
+          "mode": "full"
+        }
+      },
+      {
+        "name": "full-export-has-all-sections",
+        "pass": true,
+        "detail": {
+          "sections": {
+            "notes": true,
+            "word_evidence": true,
+            "word_meta": true,
+            "training_log": true
+          },
+          "counts": {
+            "notes": 5,
+            "evidence": 0,
+            "meta": 0,
+            "logs": 9
+          }
+        }
+      },
+      {
+        "name": "full-export-checksum",
+        "pass": true,
+        "detail": {
+          "checksum": "sha256:b9a3616020cb614c6fbabad7ff27fdaed20f27ed556bc2e2370bb8c1f615ae39",
+          "length": 71
+        }
+      },
+      {
+        "name": "notes-export-downloaded",
+        "pass": true,
+        "detail": {
+          "mode": "notes",
+          "sections": {
+            "notes": true
+          }
+        }
+      },
+      {
+        "name": "notes-export-counts-match",
+        "pass": true,
+        "detail": {
+          "counts": {
+            "notes": 5,
+            "evidence": 0,
+            "meta": 0,
+            "logs": 0
+          }
+        }
+      },
+      {
+        "name": "full-export-counts-invariant",
+        "pass": true,
+        "detail": {
+          "counts": {
+            "notes": 5,
+            "evidence": 0,
+            "meta": 0,
+            "logs": 9
+          }
+        }
+      },
+      {
+        "name": "export-event-logged",
+        "pass": true,
+        "detail": {
+          "count": 2
+        }
+      },
+      {
+        "name": "no-export-errors",
+        "pass": true,
+        "detail": {
+          "count": 0
+        }
+      }
+    ],
+    "errors": [],
+    "pass": true
+  },
+  "consoleErrors": []
+}

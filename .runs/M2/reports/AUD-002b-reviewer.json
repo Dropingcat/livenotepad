@@ -1,0 +1,49 @@
+{
+  "verdict": "APPROVE",
+  "card": "M2-AUD-002b",
+  "date": "2026-11-25",
+  "checks": {
+    "buildExport_manifest": true,
+    "buildExport_mode_sections_counts": true,
+    "buildExport_checksum_prefix_71": true,
+    "buildExport_checksum_only_data": true,
+    "canonicalJson_sorted_keys": true,
+    "canonicalJson_arrays_unsorted": true,
+    "canonicalJson_undefined_dropped": true,
+    "canonicalJson_nan_infinity_reject": true,
+    "canonicalJson_neg_zero": true,
+    "sha256_empty_vector": true,
+    "sha256_abc_vector": true,
+    "sha256_pure_js": true,
+    "validateExport_missing_fields_error": true,
+    "validateExport_formatVersion_3_4_accepted": true,
+    "validateExport_formatVersion_5_rejected": true,
+    "validateExport_checksum_mismatch_warning": true,
+    "validateExport_counts_mismatch_error": true,
+    "validateExport_sections_boolean_check": true,
+    "computeFileHash_consistency": true,
+    "computeFileHash_prefix_71": true,
+    "import_sections_to_content_rename": true,
+    "npm_test_272_pass": true,
+    "node_check_all_files": true,
+    "browser_gate_10_10": true,
+    "scope_clean": true
+  },
+  "checks_passed": 25,
+  "checks_total": 25,
+  "findings": [
+    {
+      "severity": "L3",
+      "file": "www/js/export-format.js",
+      "line": 400,
+      "description": "computeFileHash: Uint8Array дублируется (new Uint8Array(fileBytes) при уже Uint8Array). Не влияет на корректность."
+    },
+    {
+      "severity": "L3",
+      "file": "test/export-format.test.js",
+      "line": 203,
+      "description": "Тест buildExport: checksum соответствует data вызывает checksum(data) повторно. Валидно, не дублируется в продакшне."
+    }
+  ],
+  "report_file": ".runs/M2/reports/AUD-002b-reviewer.md"
+}

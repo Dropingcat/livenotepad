@@ -1,0 +1,266 @@
+{
+  "role": "reviewer",
+  "card_id": "M2-AUDIT-001",
+  "round": 2,
+  "verdict": "APPROVE",
+  "closed": [
+    {
+      "id": "R-1",
+      "status": "PASS",
+      "evidence": "www/js/audit.js:143-147 readAuditLogs пробрасывает сбой getAllLogs; www/index.html:379-398 buildExport → throw; 1260-1272 catch → Audit.error + EXPORT_AUDIT result:error + toast('Ошибка выгрузки аудита'), успешный тост только в try; test/audit.test.js:220-231; проба: reject propagated"
+    },
+    {
+      "id": "R-2",
+      "status": "PASS",
+      "evidence": "www/js/audit.js:178-180,192 errors = ERROR || result:error, failed = result:error; test/audit.test.js:181-195 (IMPORT result:error → {1,1,1}); проба {3,2,2}; артефакт {20,4,4}"
+    },
+    {
+      "id": "R-6",
+      "status": "PASS",
+      "evidence": "www/index.html:1330 setTimeout(revoke,1000) с try/catch; единственная пара create/revoke 1320/1330; общий downloadJSON у exportAll/exportNotes/exportLearning/exportLogs не изменён"
+    },
+    {
+      "id": "R-7",
+      "status": "PASS",
+      "evidence": "www/index.html:310-321 queueEvent проверяет fallback.push, warn один раз; 343-357 все три точки через queueEvent; www/js/audit.js:203,229-241,279-281 lost(); index.html:396 lost в мета; test:325-340"
+    },
+    {
+      "id": "R-10",
+      "status": "PASS",
+      "evidence": "www/js/audit.js:246-274 snapshot/peek/shift/restore, 288-311 peek→addLog→shift + restore(failed); www/index.html:373-377; test:304-323,342-360,362-377,379-391; проба: во время addLog событие в очереди, left ['b']"
+    },
+    {
+      "id": "R-11",
+      "status": "PASS",
+      "evidence": "www/js/audit.js:155-168 дедуп по непустому eventId, БД-копия выигрывает, порядок по ts; 181-194 pending/lost в мета; www/index.html:389-397 pendingEvents/snapshot; 1262-1267 details.pending/lost + тост; test:197-218; проба ids ['dup','p']"
+    }
+  ],
+  "comments": [
+    {
+      "id": "RR-1",
+      "level": 3,
+      "kind": "evidence_accuracy",
+      "text": "AUDIT-001-fix.md:57 указывает inline 65 757 байт; фактически 65 894 символа / 68 685 байт, собственный temp фиксера audit001-fix-inline.mjs — 68 690 байт (совпадает + завершающий \\n). До фикса было 67 419 байт. Ложное числовое утверждение, код не затронут; исправить число."
+    },
+    {
+      "id": "RR-2",
+      "level": 3,
+      "kind": "residual",
+      "text": "www/js/audit.js:302-309: в сбойной ветке flush событие сначала shift(), затем restore() в конце цикла. Падение вкладки в этом окне теряет сбойные события; при отказе записи shift() возможны дубли после restore. Успешная ветка R-10 корректна."
+    },
+    {
+      "id": "RR-3",
+      "level": 3,
+      "kind": "residual",
+      "text": "www/js/audit.js:233-238,266-273: при write=false в lost добавляется 1+dropped, хотя вытесненные события остаются в старом localStorage; счётчик завышает потери в редком сочетании 'очередь 200 + отказ записи'."
+    },
+    {
+      "id": "RR-4",
+      "level": 3,
+      "kind": "semantics",
+      "text": "pending (www/js/audit.js:181, index.html:1267) считается до дедупа, events — после; тост '(+M в очереди)' может завышать число новых событий. Файл корректен, дедуп работает."
+    },
+    {
+      "id": "RR-5",
+      "level": 3,
+      "kind": "evidence_gap",
+      "text": "Гейт проверяет только happy-path экспорта; путь 'getAllLogs throw → toast error + EXPORT_AUDIT error' подтверждён кодом и тестом readAuditLogs, но не браузером. При сбое чтения pending нельзя выгрузить вообще (осознанно)."
+    },
+    {
+      "id": "RR-6",
+      "level": 3,
+      "kind": "evidence_gap",
+      "text": "Гейт читает event.counts, а APP_START пишет details.counts (index.html:1620-1626), поэтому detail.last без counts. Кумулятивные числа (APP_START 3, EXPORT_AUDIT 2, events 20, errors/failed 4) объясняются повторным профилем: первый гейт 13/2/1/2 + ровно 7 новых событий; дефекта логирования нет."
+    },
+    {
+      "id": "RR-7",
+      "level": 3,
+      "kind": "carry_over",
+      "text": "R-3, R-4, R-5, R-8, R-9, R-12 не входили в контракт фикса и остаются открытыми; R-9 — дубль if(!el) return на www/index.html:880,882."
+    }
+  ],
+  "checks": [
+    {
+      "name": "npm test",
+      "expected": "fail 0",
+      "fact": "tests 203, pass 203, fail 0, duration_ms 650.6764",
+      "status": "PASS"
+    },
+    {
+      "name": "node --test test/audit.test.js",
+      "expected": "32 теста, fail 0",
+      "fact": "tests 32, pass 32, fail 0",
+      "status": "PASS"
+    },
+    {
+      "name": "node --check www/js/audit.js",
+      "expected": "exit 0",
+      "fact": "exit 0",
+      "status": "PASS"
+    },
+    {
+      "name": "inline-модуль: извлечение и node --check",
+      "expected": "exit 0",
+      "fact": "65 894 символа / 68 685 байт; node --check exit 0; temp фиксера 68 690 байт, идентичен (+\\n)",
+      "status": "PASS"
+    },
+    {
+      "name": "SHA-256 www/index.html = appHash артефакта",
+      "expected": "совпадение",
+      "fact": "fd4df2d9bfcc1fcd3c4a6662764b90b09a8034fca9dbdbe84036b78f46cdd008 = sha256:fd4df2d9…",
+      "status": "PASS"
+    },
+    {
+      "name": "mtime исходников < ts гейта",
+      "expected": "код не менялся после гейта",
+      "fact": "index.html 00:16:09, audit.js 00:15:46, test 00:15:56 < browser-gate-fixed.json 00:17:32",
+      "status": "PASS"
+    },
+    {
+      "name": "browser-gate-fixed.json",
+      "expected": "10/10, consoleErrors [], числа согласуются",
+      "fact": "stepCount 10, passCount 10, ok true, consoleErrors [], events 20, counts {20,4,4}; +7 к первому гейту объяснимо повторным профилем",
+      "status": "PASS"
+    },
+    {
+      "name": "diff before/AUDIT-001 → текущий",
+      "expected": "только аудит-места",
+      "fact": "35 хунков, −31/+284: CSS, импорт, блок Audit, лог/error-строки, кнопки/обработчики, textarea, отложенный revoke, init",
+      "status": "PASS"
+    },
+    {
+      "name": "скоуп Monitor/renderNote/renderTab/WordLearningService/resetToDefault/clearAll/planImport/mergeAll",
+      "expected": "без переписывания",
+      "fact": "в diff только контекст; добавлены лишь Audit.log/error (renderTab и resetToDefault — по строке в catch); WordLearningService/renderNote/attachNoteHandlers/clearAll/planImport/mergeAll без хунков",
+      "status": "PASS"
+    },
+    {
+      "name": "DB.addLog только внутри Audit",
+      "expected": "2 точки",
+      "fact": "www/index.html:348, 374",
+      "status": "PASS"
+    },
+    {
+      "name": "проба audit.js (R-1/R-2/R-7/R-10/R-11)",
+      "expected": "поведение соответствует требованиям",
+      "fact": "reject пробрасывается; counts {3,2,2}; lost при сбое/кольце; flush пишет до удаления, left ['b']; dedup ['dup','p']",
+      "status": "PASS"
+    },
+    {
+      "name": "тесты не тавтологичны",
+      "expected": "проверяют состояние и границы",
+      "fact": "flush: событие в очереди на момент addLog; readAuditLogs: assert.rejects; dedup: точный список eventId; lost: точные значения",
+      "status": "PASS"
+    },
+    {
+      "name": "утверждения отчёта фикса",
+      "expected": "без ложных",
+      "fact": "тесты 203/32, appHash, номера строк совпадают; размер inline 65 757 байт ложный (факт 68 685/68 690) — RR-1",
+      "status": "FAIL"
+    },
+    {
+      "name": "повторный SHA-256 после проверок",
+      "expected": "файл не изменён",
+      "fact": "fd4df2d9…d008 (тот же)",
+      "status": "PASS"
+    }
+  ],
+  "tds": [
+    "Исправить AUDIT-001-fix.md:57: inline 68 685 байт (65 894 символа), не 65 757 (RR-1).",
+    "Интеграционный тест Audit.log → fallback → flush → training_log и сбой getAllLogs → ошибка экспорта (RR-5).",
+    "lost: не завышать при неудачной записи с переполнением кольца; при необходимости сохранять счётчик между сессиями (RR-3).",
+    "pending: считать после дедупа либо явно называть размером очереди; опционально lost в тосте (RR-4).",
+    "002c: показывать details.pending/lost/counts/method в renderLogs, фильтры/теги новых типов (carry TD 1-2 первого ревью).",
+    "002b/002d: телефонная проверка скачивания (iOS/Android) и сохранение аудита перед очисткой логов (carry TD 3-4).",
+    "Гейт: читать details.counts у APP_START, изолировать профиль/логи между прогонами (RR-6)."
+  ],
+  "findings": [
+    {
+      "id": "L3-1",
+      "level": 3,
+      "ref": "RR-1",
+      "summary": "Отчёт фикса занижает размер inline-модуля (65 757 против 68 685 байт) — ложное числовое утверждение, код не затронут."
+    },
+    {
+      "id": "L3-2",
+      "level": 3,
+      "ref": "RR-2",
+      "summary": "Сбойная ветка flush удаляет событие до restore — узкое окно потери; возможны дубли при отказе localStorage."
+    },
+    {
+      "id": "L3-3",
+      "level": 3,
+      "ref": "RR-3",
+      "summary": "lost завышается на вытеснённые, но оставшиеся в localStorage события при неудачной записи."
+    },
+    {
+      "id": "L3-4",
+      "level": 3,
+      "ref": "RR-4",
+      "summary": "pending считается до дедупликации — тост может завышать число новых событий."
+    },
+    {
+      "id": "L3-5",
+      "level": 3,
+      "ref": "RR-5",
+      "summary": "Путь R-1 не покрыт гейтом/интеграционным тестом; при сбое чтения pending нельзя выгрузить."
+    },
+    {
+      "id": "L3-6",
+      "level": 3,
+      "ref": "RR-6",
+      "summary": "Гейт не доказывает details.counts у APP_START; счётчики кумулятивны из-за повторного профиля, арифметика сходится."
+    },
+    {
+      "id": "L3-7",
+      "level": 3,
+      "ref": "R-3",
+      "summary": "Дубль CORRECT+BRANCH_CHANGE; BRANCH_CHANGE вне фильтров и с пустым noteId."
+    },
+    {
+      "id": "L3-8",
+      "level": 3,
+      "ref": "R-4",
+      "summary": "Коррекция логируется до DB.putNote."
+    },
+    {
+      "id": "L3-9",
+      "level": 3,
+      "ref": "R-5",
+      "summary": "APP_RESUME на каждом pageshow (в т.ч. persisted:false)."
+    },
+    {
+      "id": "L3-10",
+      "level": 3,
+      "ref": "R-8",
+      "summary": "putNote в toggle/delete/restore/undo даёт ERROR/promise без noteId/action."
+    },
+    {
+      "id": "L3-11",
+      "level": 3,
+      "ref": "R-9",
+      "summary": "Дубль if (!el) return в startEdit (www/index.html:880,882)."
+    },
+    {
+      "id": "L3-12",
+      "level": 3,
+      "ref": "R-12",
+      "summary": "Смещение номеров строк в отчёте кодера (секции Monitor/importAll)."
+    }
+  ],
+  "written_by": "general",
+  "verified_by_commands": [
+    "npm test",
+    "node --test test/audit.test.js",
+    "node --check www/js/audit.js",
+    "node --check C:\\Temp\\opencode\\audit001-rr-inline.mjs",
+    "node C:\\Temp\\opencode\\audit001_rr_probe.mjs",
+    "Get-FileHash -Algorithm SHA256 www/index.html",
+    "Get-FileHash -Algorithm SHA256 www/js/audit.js",
+    "python C:\\Temp\\opencode\\audit001_rr_diff.py",
+    "python C:\\Temp\\opencode\\audit001_rr_inline_cmp.py",
+    "Select-String -Path www/index.html -Pattern 'DB\\.addLog'",
+    "Select-String -Path www/index.html,www/js/*.js -Pattern 'createObjectURL|revokeObjectURL'",
+    "Get-Item www/index.html,www/js/audit.js,test/audit.test.js,.runs/M2/artifacts/AUDIT-001/browser-gate-fixed.json"
+  ]
+}

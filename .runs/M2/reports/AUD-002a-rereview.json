@@ -1,0 +1,202 @@
+{
+  "role": "reviewer",
+  "card_id": "M2-AUD-002a",
+  "round": 2,
+  "verdict": "APPROVE",
+  "closed": [
+    {
+      "id": "C-1",
+      "status": "PASS",
+      "evidence": "www/js/import.js:265-271 sorts positive by branch and takes the last maximum with `>`; matches www/index.html:263,305-316 (getAll() + `>`). Falsification with [byt 5/1, rabota 5/3] and reverse order: import PROVISIONAL/3, runtime simulation PROVISIONAL/3, TIE_OK=true. Tests test/import.test.js:577,584 pass; npm test 171/171."
+    },
+    {
+      "id": "C-2",
+      "status": "PASS",
+      "evidence": "www/js/idb.js:5-14 promTx, 24-42 applyMergePlan, abort at 39 in guarded try/catch, rethrow original at 40. www/index.html:236 imports, 281-286 DB.mergeAll uses them. test/idb.test.js covers promTx resolve 0 (63), req.error with tx.error=null (72), tx.onerror (82), tx.onabort (90), DataError -> aborted (100), DataCloneError (117), abort() failure preserves original (128), success no abort (138), add without id (152), empty plan (160). Mutation: removed tx.abort() -> # tests 10 # pass 8 # fail 2 (not ok 5, not ok 6); restored hash 95E78389C5396B4FFADEEB918FBA62B19DC8E4F6BE9BE04D8239A28AD45AA489 -> # pass 10 # fail 0."
+    },
+    {
+      "id": "C-3",
+      "status": "PASS",
+      "evidence": "www/js/import.js:257 uses meta.userCurated === true; warning at 199-201 for non-boolean. Tests test/import.test.js:161 (warning), 167 (boolean no warning), 421 ('false' -> false). Direct run: 'false' gives warning, errors:[], planned userCurated=false; true gives no warning."
+    },
+    {
+      "id": "C-4",
+      "status": "PASS",
+      "evidence": "www/js/import.js:215-220 warns (not errors) on invalid ts/type. Tests test/import.test.js:147 (bad ts/type -> warnings, errors:[]) and 154 (valid -> no warning). Direct run errors:[] for {id:1,ts:'x',type:5}; residual numeric text/branch/from/to is TD for 002c, non-blocking."
+    },
+    {
+      "id": "C-5",
+      "status": "PASS",
+      "evidence": "test/import.test.js:126-130 asserts result.warnings.every(w => !w.includes('branch')). Direct run with branch:'' gives errors:[] and only partial-file warnings, no warning containing 'branch'."
+    }
+  ],
+  "comments": [
+    {
+      "id": "N-1",
+      "severity": "minor",
+      "blocking": false,
+      "file": ".runs/M2/reports/AUD-002a-fix.md",
+      "line": 9,
+      "problem": "Fix report cites www/js/import.js:265-272 for the sort/reduce block; the actual block is 265-271, line 272 is `const ratio = ...`.",
+      "proposal": "Correct the range to 265-271.",
+      "falsification": "Open www/js/import.js:272: it contains const ratio, not the reduce; behavior and tests are unaffected."
+    }
+  ],
+  "checks": [
+    {
+      "id": 1,
+      "command": "npm test",
+      "expected": "# fail 0",
+      "actual": "# tests 171, # pass 171, # fail 0, duration_ms 614.0103",
+      "status": "PASS"
+    },
+    {
+      "id": 2,
+      "command": "node --check www/js/idb.js",
+      "expected": "exit 0",
+      "actual": "exit 0",
+      "status": "PASS"
+    },
+    {
+      "id": 3,
+      "command": "node --check www/js/import.js",
+      "expected": "exit 0",
+      "actual": "exit 0",
+      "status": "PASS"
+    },
+    {
+      "id": 4,
+      "command": "extract <script type=\"module\"> to C:\\Temp\\opencode\\rereview-002a.mjs; node --check",
+      "expected": "exit 0",
+      "actual": "54,679 chars / 56,732 bytes; exit 0 (matches fix report)",
+      "status": "PASS"
+    },
+    {
+      "id": 5,
+      "command": "Get-FileHash -Algorithm SHA256 www/index.html vs artifact appHash",
+      "expected": "equal",
+      "actual": "758824124e0507a8e30f61f37dc7c902c9e121b3034cb285b0891a3d2d8e390b equals sha256:758824...8e390b",
+      "status": "PASS"
+    },
+    {
+      "id": 6,
+      "command": "inspect .runs/M2/artifacts/AUD-002a/browser-gate-fixed.json (not rerun)",
+      "expected": "9/9 PASS, clean console, steps consistent with code",
+      "actual": "9 steps pass:true, consoleErrors:[], ok:true; toasts match index.html:1188,1250,1253; IMPORT counts fields match 1235",
+      "status": "PASS"
+    },
+    {
+      "id": 7,
+      "command": "node C:\\Temp\\opencode\\rereview-002a-tie.mjs",
+      "expected": "both input orders give PROVISIONAL/3 and match runtime",
+      "actual": "both orders: import PROVISIONAL/3, runtime PROVISIONAL/3, TIE_OK=true",
+      "status": "PASS"
+    },
+    {
+      "id": 8,
+      "command": "mutation: remove tx.abort() from idb.js; node --test test/idb.test.js; restore",
+      "expected": "FAIL on mutation, PASS after restore",
+      "actual": "mutation: # pass 8 # fail 2 (not ok 5, not ok 6); restore hash 95E7... -> # pass 10 # fail 0",
+      "status": "PASS"
+    },
+    {
+      "id": 9,
+      "command": "validateImport/planImport with userCurated:'false'",
+      "expected": "warning and false",
+      "actual": "warning present, errors:[], planned false",
+      "status": "PASS"
+    },
+    {
+      "id": 10,
+      "command": "validateImport with ts:'x', type:5",
+      "expected": "warnings, not errors",
+      "actual": "errors:[], warnings for ts and type; valid values produce no such warnings",
+      "status": "PASS"
+    },
+    {
+      "id": 11,
+      "command": "validateImport with branch:''",
+      "expected": "no warning containing branch",
+      "actual": "only partial-file warnings; no branch warning",
+      "status": "PASS"
+    },
+    {
+      "id": 12,
+      "command": "code review of importAll post-processing (index.html:1195-1253)",
+      "expected": "mergeAll failure -> IMPORT result:error, data unchanged; post-commit load/render failure -> separate toast, no result:error",
+      "actual": "1236-1242 catch -> toast + logImportError + return; logImportError 1195-1204; atomic via applyMergePlan abort (idb.js:38-40) and tests 100/117. 1244-1252 catch after commit -> console.error + separate toast, no logImportError; success toast 1253. Error path adds one training_log IMPORT error entry by design; notes/evidence/meta unchanged",
+      "status": "PASS"
+    },
+    {
+      "id": 13,
+      "command": "git diff --no-index .runs/M2/before/AUD-002a/index.html www/index.html",
+      "expected": "only allowed places and new files",
+      "actual": "4 hunks: imports, removal of local promTx + DB.mergeAll, importAll body; new files www/js/idb.js, test/idb.test.js",
+      "status": "PASS"
+    },
+    {
+      "id": 14,
+      "command": "grep clearAll in www/index.html",
+      "expected": "none in importAll; only resetToDefault",
+      "actual": "definition 272, call 1261 (resetToDefault); importAll 1168-1256 has none",
+      "status": "PASS"
+    },
+    {
+      "id": 15,
+      "command": "inspect await in mergeAll/applyMergePlan",
+      "expected": "none",
+      "actual": "none; mergeAll 281-286 synchronous body except promTx return",
+      "status": "PASS"
+    },
+    {
+      "id": 16,
+      "command": "diff audit of Monitor, renderNote, renderTab, CSS, resetToDefault, clearAll, WordLearningService",
+      "expected": "untouched",
+      "actual": "no diff hunks in those regions; only importAll body changed",
+      "status": "PASS"
+    },
+    {
+      "id": 17,
+      "command": "count test() declarations",
+      "expected": "171 total; +10 idb, +8 import vs previous 153",
+      "actual": "test/import.test.js 67, test/idb.test.js 10; 153 + 18 = 171",
+      "status": "PASS"
+    },
+    {
+      "id": 18,
+      "command": "audit fix report claims",
+      "expected": "no false statements",
+      "actual": "line references and mutation claims reproduced; only range 265-272 vs actual 265-271 (N-1)",
+      "status": "PASS"
+    },
+    {
+      "id": 19,
+      "command": "Get-FileHash after mutation restore",
+      "expected": "same as before mutation",
+      "actual": "idb.js 95E78389...5AA489, import.js 839BCD2C...561E13",
+      "status": "PASS"
+    }
+  ],
+  "tds": [
+    "C-4 residual: numeric training_log text/branch/from/to can still break logs search in renderLogs; add typeof guards/normalization in 002c.",
+    "ts/type warnings only when fields are present; missing ts/type are not warned and render as Invalid Date/empty tag; normalize in 002c.",
+    "Fake transaction in test/idb.test.js asserts abort invocation, not real IndexedDB rollback; optional fake-indexeddb/browser integration test later.",
+    "mergeAll/planImport rewrite all rows instead of a delta: O(n) and a narrow lost-update window (pre-existing).",
+    "stats.legacyEvidence semantics; IMPORT counts do not separate learningStateChanges/legacy/userCuratedAdded; stateChanges lacks reason (002c).",
+    "computeMetaFromEvidence returns CANDIDATE/0 for a stem with no evidence while runtime recomputeMeta returns early and leaves meta unchanged; intentional for import per DoD, observation only."
+  ],
+  "findings": [],
+  "written_by": "general",
+  "verified_by_commands": [
+    "npm test",
+    "node --check www/js/idb.js",
+    "node --check www/js/import.js",
+    "node --check C:\\Temp\\opencode\\rereview-002a.mjs",
+    "node C:\\Temp\\opencode\\rereview-002a-tie.mjs",
+    "node --test test/idb.test.js (mutation and restored run)",
+    "Get-FileHash -Algorithm SHA256 www/index.html",
+    "Get-FileHash -Algorithm SHA256 www/js/idb.js, www/js/import.js",
+    "git diff --no-index --stat .runs/M2/before/AUD-002a/index.html www/index.html",
+    "Select-String clearAll/renderTab/await in www/index.html"
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "role": "reviewer",
+  "card_id": "M2-UX-001",
+  "verdict": "REQUEST_CHANGES",
+  "summary": "Скоуп, ПК-мышь, корзина, тесты и хэши в порядке (233/233, 16/16, гейт 15/15, appHash совпадает). Блокер один: на реальном тач-вводе compatibility mouse events после touchend дают двойной toggle при тапе и закрывают/переключают long-press меню; синтетический гейт этого не видит.",
+  "comments": [
+    {
+      "id": "B-1",
+      "severity": "blocker",
+      "title": "Реальный тач: тап делает двойной toggle, long-press закрывает меню и завершает заметку",
+      "file": "www/index.html",
+      "lines": "853-861, 875-877, 895-904, 918-923, 1013-1016",
+      "problem": "После touchend браузер (Chrome/Android; воспроизведено CDP touch-эмуляцией) шлёт mousedown → mouseup → click. mousedown (строка 876) первым делом сбрасывает suppressClick=false и заново ставит таймер; mouseup (903) при mouseDown=true, mouseMoved=false, mouseLong=false и длительности <300 мс вызывает toggleNote. Итог тапа: COMPLETE + REOPEN, completedAt остаётся null, reopenedAt заполняется — визуально тап не отмечает заметку. Long-press: меню открывается на 300 мс, но compat mousedown сбрасывает suppressClick, compat mouseup завершает заметку, compat click доходит до document (1013-1016) и закрывает меню. Наблюдено: menuAtHold=true, menuAfterRelease=false, completedAt заполнен.",
+      "suggestion": "Не давать compatibility mouse events управлять заметкой. Вариант A: e.preventDefault() в touchend (listener не passive) — отменяет compat mouse events и click. Вариант B: guard в mousedown/mouseup по e.sourceCapabilities.firesTouchEvents + lastTouchTs для Safari и не сбрасывать suppressClick из compat mousedown. Вариант C: Pointer Events с одной веткой pointerType. Дополнительно user-select:none на .note, чтобы long-press не уходил в нативное выделение. Затем шаг гейта с реальным Input.dispatchTouchEvent: тап = ровно один COMPLETE; long-press = меню видимо после отпускания и completedAt не изменён.",
+      "evidence": "CDP, 390x844 mobile, Emulation.setTouchEmulationEnabled + Input.dispatchTouchEvent. tap: pointerdown(touch) → touchstart → pointerup(touch) → touchend → mousedown(0) → mouseup(0) → click; результат: completedAt=null, reopenedAt=1795550433608. Второй тап: completedAt=null снова. long-press 650 мс: на 300 мс меню открыто, после touchend menuAfterRelease=false, completedAt=1795550433924. Свайп -100 px: completedAt=1795550435805 (один toggle).",
+      "falsification": "Один реальный тап на Android Chrome (или в CDP touch-эмуляции) даёт completedAt != null, а long-press оставляет меню видимым и completedAt == null — тогда замечание ложно. Проверка: node C:\\Temp\\opencode\\ux001-tap-probe.mjs и node C:\\Temp\\opencode\\ux001-longpress-probe.mjs; в двух прогонах получено обратное."
+    },
+    {
+      "id": "M-1",
+      "severity": "major",
+      "title": "Гейт 15/15 не проверяет реальный touch: синтетические Event не дают compat mouse events",
+      "file": "C:\\Temp\\opencode\\gate-ux-001-expr.js",
+      "lines": "38-44, 124-137",
+      "problem": "touch() создаёт new Event('touchstart'/'touchmove'/'touchend') с подменённым touches. Такие события не порождают ни compatibility mouse events, ни click. Шаг long-press-menu проверяет completedAt после touchend, но не проверяет видимость меню после отпускания; тап-сценарий (tap → toggle) вообще отсутствует. Поэтому DoD-6 формально PASS, но телефонное поведение не подтверждено, и B-1 проходит гейт.",
+      "suggestion": "Добавить в gate-ux-001 и в M2-VERIFY-007 шаг с Input.dispatchTouchEvent при Emulation.setTouchEmulationEnabled: 1) тап — ровно один COMPLETE, completedAt != null; 2) long-press — меню видимо после отпускания, completedAt не изменён; 3) свайп — один COMPLETE. Хэш и stepCount/passCount пересчитать.",
+      "falsification": "Если в expression-файле уже есть реальные touch-события или CDP-инъекция и проверка видимости меню после отпускания — замечание ложно. В файле только new Event(...)."
+    },
+    {
+      "id": "m-1",
+      "severity": "minor",
+      "title": "Нет тестов на точные границы 8/60/300 и на диагональ |dx| == |dy|",
+      "file": "test/gestures.test.js",
+      "lines": "13-35, 49-63",
+      "problem": "По коду: dx=-60 → toggle, -59 → none; durationMs=299 → toggle, 300 → none; |dx| == |dy| (например -100/-100) → none из-за строгого ax > ay; dx=8 при тапе → toggle. Поведение разумное, но ни одна граница не закреплена тестом; регрессию строгого < / <= тесты не поймают. Тесты не тавтологичны: 16 различных ожиданий.",
+      "suggestion": "Добавить 4 кейса: -60/-59, 299/300, -100/-100, +8/0.",
+      "falsification": "Если в файле есть assert на 60, 300, 8 или равную диагональ — замечание ложно; grep по этим значениям таких кейсов не находит."
+    },
+    {
+      "id": "m-2",
+      "severity": "minor",
+      "title": "Контраст текста .note.deleted ниже --muted",
+      "file": "www/index.html",
+      "lines": "81-82",
+      "problem": ".note.deleted { opacity: .6 } поверх .note-text { color: var(--muted) } даёт эффективный #b7b7b3 на #fafaf7 = 1.92:1, тогда как сам --muted на фоне = 3.32:1. Карта требует контраст >= muted, то есть текст корзины не должен быть светлее muted.",
+      "suggestion": "Убрать opacity с текста удалённой заметки (оставить на полосе/строке) или задать отдельный цвет >= muted; окончательно закрывает AUD-006.",
+      "falsification": "Посчитать контраст .note.deleted .note-text с учётом opacity: если >= 3.32:1 — замечание ложно. Получено 1.92:1."
+    },
+    {
+      "id": "m-3",
+      "severity": "minor",
+      "title": "Версия кэша SW осталась v1, хотя ASSETS вырос",
+      "file": "www/sw.js",
+      "lines": "4, 21",
+      "problem": "Старый SW (v1, без gestures.js) после первого онлайн-открытия новой сборки кладёт новый index.html в кэш v1 (network-first и cache.put на любой same-origin GET) и обычно тут же кэширует gestures.js при загрузке модуля. Но окно «новый index.html уже в кэше, gestures.js ещё нет» существует; офлайн-reload в этот момент даст 404 модуля. activate при той же версии ничего не чистит.",
+      "suggestion": "Поднять CACHE до v2 (атомарный addAll в свежий кэш + удаление v1 в activate) отдельной правкой SW/PWA; в карте UX-001 не блокирует.",
+      "falsification": "С активным старым SW загрузить онлайн и уйти в офлайн до кэширования gestures.js, затем reload: если приложение всё равно грузится — замечание ложно (окно узкое, поэтому minor)."
+    },
+    {
+      "id": "m-4",
+      "severity": "minor",
+      "title": "«Вернуть» из корзины + «вернуть» Листика дают второй UNDO_DELETE",
+      "file": "www/index.html",
+      "lines": "627-634, 636-647",
+      "problem": "restoreNote не прячет Листика и не очищает state.pendingDelete. Если в течение 3.7 с нажать «вернуть» в Листике, undoDelete снова пишет UNDO_DELETE и повторно сохраняет уже восстановленную заметку. Данные не портятся, но аудит получает ложное событие. Поведение унаследовано от прежней плоской корзины.",
+      "suggestion": "В restoreNote вызывать hideGirl() и state.pendingDelete = null (или в undoDelete проверять deletedAt != null).",
+      "falsification": "Удалить → раскрыть корзину → «вернуть» → нажать «вернуть» в Листике: если второго UNDO_DELETE нет или Листик уже скрыт — замечание ложно."
+    },
+    {
+      "id": "n-1",
+      "severity": "minor",
+      "title": "Мультитач: второй палец не сбрасывает таймер, touchmove читает touches[0] без проверки",
+      "file": "www/index.html",
+      "lines": "827-841",
+      "problem": "touchstart при e.touches.length > 1 выходит, не очистив уже поставленный таймер; touchmove берёт touches[0] без проверки количества. Сценарий «второй палец во время свайпа/удержания» может открыть меню в середине жеста или дать скачок dx и toggle. user-scalable=no снижает риск в Chrome, но iOS viewport игнорирует.",
+      "suggestion": "На мультитач очищать таймер и ставить флаг multi до touchend; в touchmove игнорировать при touches.length !== 1.",
+      "falsification": "Двухпальцевый жест на заметке никогда не открывает меню и не переключает заметку — тогда замечание ложно (на устройстве не проверялось, поэтому minor)."
+    },
+    {
+      "id": "n-2",
+      "severity": "nit",
+      "title": "Кламп меню предполагает 300 px, фактическая высота ~317 px; у нижней кромки последний пункт уходит за экран",
+      "file": "www/index.html",
+      "lines": "946",
+      "problem": "top = min(y + 10, vh - 300); измеренная высота меню на 390x844 — 317 px, значит при клампе bottom ~861 > 844: пункт «Удалить» частично за кадром, а меню накрывает точку отпускания, из-за чего compat-click может попасть в пункт меню и сменить ветку (второй симптом B-1). После отмены compat events клик исчезнет, но геометрия останется.",
+      "suggestion": "Клампить по фактической высоте menu.getBoundingClientRect().height после display:block + max-height/overflow-y:auto для мелких экранов.",
+      "falsification": "После long-press у нижней кромки menu.getBoundingClientRect().bottom <= innerHeight — тогда замечание ложно (измерение 317 px и арифметика дают 861)."
+    }
+  ],
+  "checks": [
+    { "id": 1, "name": "npm test", "expected": "233/233", "actual": "# tests 233, # pass 233, # fail 0", "pass": true },
+    { "id": 2, "name": "node --test test/gestures.test.js", "expected": "16/16", "actual": "# tests 16, # pass 16, # fail 0", "pass": true },
+    { "id": 3, "name": "node --check www/js/gestures.js", "expected": "exit 0", "actual": "exit 0", "pass": true },
+    { "id": 4, "name": "inline-модуль по маркерам + node --check", "expected": "exit 0", "actual": "69 204 символа, exit 0", "pass": true },
+    { "id": 5, "name": "SHA-256 www/index.html = appHash гейта", "expected": "5b57617b…", "actual": "5B57617BA5CD9A78E187426EDB8CB48BB33EFB87B25ED6C28F9CA5F593B533C3", "pass": true },
+    { "id": 6, "name": "SHA-256 снапшота before/UX-001", "expected": "F767CF23…", "actual": "F767CF23B681251E4D47E586FDB7E1373D2E37AEB9B2CC3639819DC08E8EECFA", "pass": true },
+    { "id": 7, "name": "diff before → current только скоуп карты", "expected": "жесты/корзина/меню/CSS + L3-1/2/7", "actual": "146 вставок / 59 удалений; DB, Monitor, Corrections, WordLearningService, addNote, importAll, exportAll, resetToDefault, filterDeletedToday не тронуты", "pass": true },
+    { "id": 8, "name": "deleteNote в attachNoteHandlers", "expected": "0", "actual": "0; единственный вызов :960 (меню)", "pass": true },
+    { "id": 9, "name": "suppressClick на реальном touch", "expected": "меню остаётся открытым", "actual": "FAIL: compat mousedown сбрасывает флаг, click закрывает меню", "pass": false },
+    { "id": 10, "name": "CDP real touch: тап", "expected": "один toggle", "actual": "двойной toggle: completedAt null, reopenedAt заполнен", "pass": false },
+    { "id": 11, "name": "CDP real touch: long-press", "expected": "меню видимо, completedAt не изменён", "actual": "меню закрыто, completedAt заполнен", "pass": false },
+    { "id": 12, "name": "CDP real touch: свайп -100 px", "expected": "один COMPLETE", "actual": "completedAt заполнен, deletedAt null", "pass": true },
+    { "id": 13, "name": "SW ASSETS и test/pwa.test.js", "expected": "все www/js/*.js покрыты", "actual": "www/sw.js:21 добавлен; test/pwa.test.js:87-97 перечисляет readdirSync(www/js)", "pass": true },
+    { "id": 14, "name": "reopenedAt и filterLiveSheet/сортировка/импорт", "expected": "не ломает", "actual": "live-sheet.js:3-6 и сортировка поле не читают; import.js:10,138-141 принимает null|число", "pass": true },
+    { "id": 15, "name": "тесты на границы 8/60/300/диагональ", "expected": "закреплены", "actual": "не закреплены (m-1); поведение проверено отдельным прогоном", "pass": false },
+    { "id": 16, "name": "контраст текста корзины >= muted", "expected": ">= 3.32:1", "actual": ".note.deleted — 1.92:1", "pass": false },
+    { "id": 17, "name": "гейт 15/15, consoleErrors, appHash", "expected": "15/15, []", "actual": "stepCount 15, passCount 15, consoleErrors [], appHash совпадает", "pass": true }
+  ],
+  "tds": [
+    { "id": "TD-UX001-1", "what": ".note.deleting — мёртвый CSS: класс нигде не добавляется", "where": "www/index.html:63", "registered": false },
+    { "id": "TD-UX001-2", "what": "reopenedAt пишется, но не отображается и не читается фильтрами", "where": "www/index.html:612", "registered": false },
+    { "id": "TD-UX001-3", "what": "state.trashExpanded не сбрасывается после «вернуть»: новое удаление сразу раскрывает корзину", "where": "www/index.html:567, 750-752", "registered": false },
+    { "id": "TD-UX001-4", "what": "state.pendingDelete не очищается после undoDelete/restoreNote", "where": "www/index.html:636-647", "registered": false },
+    { "id": "TD-UX001-5", "what": "кэш SW v1 не поднят при выросшем ASSETS", "where": "www/sw.js:4, 21", "registered": false },
+    { "id": "TD-UX001-6", "what": "дублирующий if (!el) return; в startEdit — пре-существующее", "where": "www/index.html:975, 977", "registered": false }
+  ],
+  "findings": [
+    { "id": "F-1", "level": "blocker", "summary": "Реальный тач ломает тап и long-press из-за compatibility mouse events после touchend (B-1).", "action": "Фикс в карте + re-review; карту не закрывать." },
+    { "id": "F-2", "level": "major", "summary": "Гейт gate-ux-001-expr.js синтетический и не может подтвердить телефонное поведение (M-1).", "action": "Добавить CDP Input.dispatchTouchEvent в гейт и M2-VERIFY-007; пересчитать DoD-6 после фикса." },
+    { "id": "F-3", "level": "minor", "summary": "Нет тестов на границы 8/60/300 и равную диагональ (m-1).", "action": "4 кейса в test/gestures.test.js." },
+    { "id": "F-4", "level": "minor", "summary": "Контраст .note.deleted 1.92:1 < muted 3.32:1 (m-2).", "action": "AUD-006." },
+    { "id": "F-5", "level": "minor", "summary": "Кэш SW не версионирован под новый ASSETS (m-3).", "action": "Отдельная правка SW/M6 или TD." },
+    { "id": "F-6", "level": "minor", "summary": "README/GETTING_STARTED обещают телефонный тап и long-press, которые сейчас не работают (B-1).", "action": "После фикса перечитать формулировки; сейчас чужие файлы не править." },
+    { "id": "L3-1", "level": "confirmed", "summary": "ASSETS SW обязан включать gestures.js (иначе test/pwa.test.js:87-97 падает).", "action": "Принято." },
+    { "id": "L3-2", "level": "confirmed", "summary": "render() без раннего return нужен, чтобы корзина была видна при пустом листе.", "action": "Принято; пустой лист визуально прежний." },
+    { "id": "L3-7", "level": "confirmed", "summary": "reopenedAt по DoD-1; фильтры/сортировку/импорт не ломает.", "action": "Принято." },
+    { "id": "L3-5", "level": "corrected", "summary": "Меню закрывается на любом long-press, не только у нижней кромки; у кромки добавляется риск попадания compat-click в пункт меню.", "action": "См. B-1 и n-2." }
+  ],
+  "written_by": "general",
+  "verified_by_commands": [
+    "npm test",
+    "node --test test/gestures.test.js",
+    "node --check www/js/gestures.js",
+    "node C:\\Temp\\opencode\\ux001-extract.mjs; node --check C:\\Temp\\opencode\\ux001-inline-node.mjs",
+    "Get-FileHash -Algorithm SHA256 www/index.html",
+    "Get-FileHash -Algorithm SHA256 .runs/M2/before/UX-001/index.html",
+    "git diff --no-index --stat -- .runs/M2/before/UX-001/index.html www/index.html",
+    "Select-String -Path www/index.html -Pattern deleteNote\\(|toggleNote\\(|reopenedAt|trashExpanded",
+    "node C:\\Temp\\opencode\\ux001-tap-probe.mjs",
+    "node C:\\Temp\\opencode\\ux001-longpress-probe.mjs",
+    "node -e <resolveTouchAction/resolveMouseAction boundary probe>",
+    "node -e <contrast .note.deleted>"
+  ]
+}

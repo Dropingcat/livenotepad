@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#fafaf7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Живой блокнот">
+<title>Живой блокнот · alpha v0.3</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌿</text></svg>">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+:root {
+  --bg: #fafaf7; --ink: #1a1a1a; --muted: #8a8a85; --line: #e8e8e3; --accent: #5a5a55;
+  --branch-rabota: #90CAF9; --branch-byt: #B0BEC5; --branch-ljudi: #FFCC80;
+  --branch-zdorovie: #A5D6A7; --branch-ucheba: #CE93D8; --branch-none: #E0E0E0;
+  --overdue: #c94a3a; --due: #c97b3a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1a1c; --ink: #e8e8e3; --muted: #8a8a85; --line: #2a2a2c; --accent: #b0b0ab;
+    --branch-rabota: #42A5F5; --branch-byt: #607D8B; --branch-ljudi: #FFB74D;
+    --branch-zdorovie: #66BB6A; --branch-ucheba: #AB47BC; --branch-none: #555;
+  }
+}
+html, body {
+  height: 100%; background: var(--bg); color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px; line-height: 1.4; overflow: hidden;
+}
+#app {
+  height: 100%; display: flex; flex-direction: column;
+  max-width: 560px; margin: 0 auto; position: relative;
+}
+header { padding: 20px 20px 6px; flex-shrink: 0; position: relative; }
+.date-title { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
+.date-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.header-tools {
+  position: absolute; top: 20px; right: 16px;
+  display: flex; gap: 6px;
+}
+.tool-btn {
+  font-size: 10px; color: var(--muted); background: none;
+  border: 1px solid var(--line); padding: 4px 8px; border-radius: 12px;
+  cursor: pointer; font-family: inherit;
+}
+.tool-btn.active { color: var(--ink); border-color: var(--accent); }
+
+.input-wrap { padding: 12px 20px 8px; flex-shrink: 0; }
+#draft {
+  width: 100%; border: none; background: transparent;
+  font-size: 17px; color: var(--ink); font-family: inherit;
+  outline: none; resize: none; padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+#draft::placeholder { color: var(--muted); font-style: italic; }
+.input-hint {
+  font-size: 11px; color: var(--muted); margin-top: 6px;
+  min-height: 14px; font-family: "SF Mono", Menlo, monospace;
+  display: flex; gap: 6px; flex-wrap: wrap;
+}
+.hint-chip {
+  padding: 1px 6px; border: 1px solid var(--line); border-radius: 8px; font-size: 10px;
+}
+.hint-chip.due { color: var(--due); border-color: var(--due); }
+
+.list-wrap {
+  flex: 1; overflow-y: auto; padding: 4px 0 140px;
+  -webkit-overflow-scrolling: touch;
+}
+.empty { padding: 60px 20px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.6; }
+.empty .greeting { font-size: 17px; color: var(--ink); margin-bottom: 6px; }
+
+.overdue-block {
+  margin: 8px 20px; padding: 10px 12px;
+  background: rgba(201, 74, 58, 0.06);
+  border-left: 2px solid var(--overdue); border-radius: 6px;
+}
+.overdue-head {
+  font-size: 11px; color: var(--overdue); font-weight: 600;
+  letter-spacing: 0.5px; text-transform: uppercase;
+  cursor: pointer; user-select: none;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.overdue-head .chev { transition: transform 0.2s; }
+.overdue-block.expanded .chev { transform: rotate(90deg); }
+.overdue-item {
+  font-size: 13px; color: var(--ink); padding: 3px 0;
+  display: flex; justify-content: space-between; gap: 8px;
+  cursor: pointer;
+}
+.overdue-item .due-label { color: var(--overdue); font-size: 11px; font-family: monospace; flex-shrink: 0; }
+.overdue-more {
+  font-size: 11px; color: var(--muted); margin-top: 4px;
+  cursor: pointer; text-decoration: underline;
+}
+
+.section-head {
+  padding: 14px 20px 4px; font-size: 11px;
+  color: var(--muted); letter-spacing: 0.5px;
+}
+
+.note {
+  display: flex; align-items: flex-start;
+  padding: 11px 20px; position: relative;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+  touch-action: pan-y; cursor: pointer;
+}
+.note.closed { opacity: 0.55; }
+.note.closed .note-text { text-decoration: line-through; color: var(--muted); }
+.note.swiping { transition: none; }
+.note.deleting { opacity: 0; transform: translateX(-100%); }
+.note-branch {
+  width: 4px; min-height: 22px; margin-right: 12px; margin-top: 2px;
+  flex-shrink: 0; background-size: 4px 22px;
+}
+.note-body { flex: 1; min-width: 0; }
+.note-text { font-size: 16px; line-height: 1.4; word-wrap: break-word; }
+.note-due { font-size: 11px; color: var(--muted); margin-top: 3px; font-family: monospace; }
+.note-due.overdue { color: var(--overdue); font-weight: 600; }
+.note-diag {
+  font-size: 10px; color: var(--muted); margin-top: 4px;
+  font-family: "SF Mono", Menlo, monospace; display: none;
+}
+body.diag-on .note-diag { display: block; }
+.note-diag .tag {
+  display: inline-block; padding: 1px 5px;
+  border: 1px solid var(--line); border-radius: 3px; margin-right: 4px;
+}
+
+.swipe-bg {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 100%;
+  background: #e8d4d0; display: flex; align-items: center;
+  justify-content: flex-end; padding-right: 24px;
+  color: var(--overdue); font-size: 13px;
+  opacity: 0; pointer-events: none;
+}
+.note.swiping .swipe-bg { opacity: 1; }
+
+.girl {
+  position: fixed; bottom: 20px; right: 20px; width: 240px;
+  background: var(--bg); border: 1px solid var(--line);
+  border-radius: 16px; padding: 12px 14px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+  display: flex; gap: 10px; align-items: flex-start;
+  opacity: 0; transform: translateY(20px) scale(0.9);
+  transition: opacity 0.3s, transform 0.3s;
+  pointer-events: none; z-index: 100;
+}
+.girl.visible { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+.girl-avatar {
+  width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%;
+  background: linear-gradient(135deg, #FFCC80, #FFB74D);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; position: relative;
+}
+.girl-avatar::after {
+  content: ''; position: absolute; inset: -3px;
+  border-radius: 50%; border: 1.5px dashed #FFCC80;
+  animation: spin 8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.girl-text { flex: 1; font-size: 13px; line-height: 1.4; color: var(--ink); }
+.girl-text .name { font-weight: 600; color: var(--due); }
+.girl-countdown {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 3px; background: var(--line);
+  border-radius: 0 0 16px 16px; overflow: hidden;
+}
+.girl-countdown-bar {
+  height: 100%; background: var(--due);
+  width: 100%; transition: width 3s linear;
+}
+.girl.visible .girl-countdown-bar { width: 0%; }
+.girl-undo {
+  display: block; margin-top: 6px; font-size: 11px;
+  color: var(--muted); background: none; border: none;
+  cursor: pointer; font-family: inherit; padding: 2px 0;
+  text-decoration: underline;
+}
+
+.branch-menu {
+  position: fixed; z-index: 150;
+  background: var(--bg); border: 1px solid var(--line);
+  border-radius: 12px; padding: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+  min-width: 200px;
+}
+.branch-menu.hidden { display: none; }
+.branch-menu-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; border-radius: 8px;
+  cursor: pointer; font-size: 14px;
+}
+.branch-menu-item:hover { background: rgba(128,128,128,0.1); }
+.branch-menu-item.current { font-weight: 600; }
+.branch-menu-swatch {
+  width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0;
+}
+.branch-menu-item.clear { color: var(--muted); border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; }
+
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+  z-index: 200; display: flex; align-items: flex-end; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+.modal-backdrop.visible { opacity: 1; pointer-events: auto; }
+.modal {
+  background: var(--bg); border-radius: 16px 16px 0 0;
+  width: 100%; max-width: 560px; max-height: 85vh;
+  padding: 20px; overflow-y: auto;
+  transform: translateY(100%); transition: transform 0.3s;
+}
+.modal-backdrop.visible .modal { transform: translateY(0); }
+.modal h2 { font-size: 18px; margin-bottom: 16px; }
+.modal-close {
+  float: right; background: none; border: none;
+  font-size: 24px; cursor: pointer; color: var(--muted);
+  padding: 0 4px; line-height: 1;
+}
+.modal-section { margin-bottom: 20px; }
+.modal-section h3 { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+.modal-btn {
+  display: block; width: 100%; padding: 12px;
+  background: var(--panel, var(--bg)); border: 1px solid var(--line);
+  border-radius: 8px; color: var(--ink); font-family: inherit;
+  font-size: 14px; cursor: pointer; margin-bottom: 8px; text-align: left;
+}
+.modal-btn:hover { border-color: var(--accent); }
+.modal-btn.danger { color: var(--overdue); border-color: var(--overdue); }
+
+.learned-group { margin-bottom: 16px; }
+.learned-group-title {
+  font-size: 11px; color: var(--muted); text-transform: uppercase;
+  letter-spacing: 0.5px; padding: 4px 0; border-bottom: 1px solid var(--line);
+  margin-bottom: 6px;
+}
+.learned-item {
+  display: flex; justify-content: space-between;
+  padding: 6px 0; font-size: 13px;
+}
+.learned-item .stem { font-family: monospace; }
+.learned-item .count { color: var(--muted); font-size: 11px; }
+
+footer {
+  padding: 8px 20px 14px; font-size: 10px;
+  color: var(--muted); text-align: center; flex-shrink: 0;
+  border-top: 1px solid var(--line);
+}
+.install-banner {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+  background: var(--ink); color: var(--bg);
+  padding: 10px 16px; border-radius: 24px;
+  font-size: 13px; display: none; align-items: center; gap: 10px;
+  z-index: 180; box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+}
+.install-banner.show { display: flex; }
+.install-banner button {
+  background: var(--due); color: #fff; border: none;
+  padding: 6px 12px; border-radius: 14px; font-size: 12px;
+  cursor: pointer; font-family: inherit; font-weight: 600;
+}
+
+.toast {
+  position: fixed; top: 20px; left: 50%;
+  transform: translateX(-50%) translateY(-60px);
+  background: var(--ink); color: var(--bg);
+  padding: 8px 16px; border-radius: 20px;
+  font-size: 13px; opacity: 0;
+  transition: opacity 0.3s, transform 0.3s;
+  z-index: 300; pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.corr-pending {
+  position: fixed; bottom: 80px; left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink); color: var(--bg);
+  padding: 6px 14px; border-radius: 16px;
+  font-size: 11px; font-family: monospace;
+  opacity: 0; transition: opacity 0.3s;
+  z-index: 90; pointer-events: none;
+}
+.corr-pending.show { opacity: 1; }
+
+.list-wrap::-webkit-scrollbar { width: 4px; }
+.list-wrap::-webkit-scrollbar-thumb { background: var(--line); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="date-title" id="dateTitle">Сегодня</div>
+    <div class="date-sub" id="dateSub"></div>
+    <div class="header-tools">
+      <button class="tool-btn" id="settingsBtn">⚙</button>
+    </div>
+  </header>
+  <div class="input-wrap">
+    <textarea id="draft" rows="1" placeholder="Жду задачи. Лист открыт, места много. (завтра в 10, до 20, в пятницу)"></textarea>
+    <div class="input-hint" id="inputHint"></div>
+  </div>
+  <div class="list-wrap" id="list"></div>
+  <footer>Живой блокнот · alpha v0.3 · лист закроется в полночь</footer>
+</div>
+
+<div class="girl" id="girl">
+  <div class="girl-avatar">🌿</div>
+  <div class="girl-text">
+    <span class="name">Листик</span> говорит:<br>
+    <span id="girlPhrase">Оно сейчас пропадёт…</span>
+    <button class="girl-undo" id="girlUndo">вернуть</button>
+  </div>
+  <div class="girl-countdown"><div class="girl-countdown-bar" id="girlBar"></div></div>
+</div>
+
+<div class="branch-menu hidden" id="branchMenu"></div>
+
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <button class="modal-close" data-close>×</button>
+    <h2>Настройки</h2>
+    <div class="modal-section">
+      <h3>Что блокнот умеет</h3>
+      <button class="modal-btn" id="toggleDiag">Диагностика: <span id="diagState">выкл</span></button>
+      <button class="modal-btn" id="showLearned">Что блокнот выучил</button>
+    </div>
+    <div class="modal-section">
+      <h3>Данные</h3>
+      <button class="modal-btn" id="exportBtn">Экспорт в JSON</button>
+      <button class="modal-btn" id="importBtn">Импорт из JSON</button>
+      <input type="file" id="importFile" accept=".json" style="display:none">
+      <button class="modal-btn danger" id="clearBtn">Очистить все данные</button>
+    </div>
+    <div class="modal-section">
+      <h3>Версия</h3>
+      <div style="font-size:12px; color:var(--muted);" id="versionInfo">
+        alpha v0.3 · PWA
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="learnedModal">
+  <div class="modal">
+    <button class="modal-close" data-close>×</button>
+    <h2>Что блокнот выучил</h2>
+    <div id="learnedContent"></div>
+  </div>
+</div>
+
+<div class="install-banner" id="installBanner">
+  <span>Установить как приложение?</span>
+  <button id="installBtn">Установить</button>
+</div>
+
+<div class="corr-pending" id="corrPending"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// PWA SETUP
+// ============================================================
+const MANIFEST = {
+  name: "Живой блокнот",
+  short_name: "Блокнот",
+  description: "Живой лист с автоматической классификацией задач",
+  start_url: ".",
+  display: "standalone",
+  background_color: "#fafaf7",
+  theme_color: "#fafaf7",
+  orientation: "portrait",
+  icons: [
+    { src: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="32" fill="#fafaf7"/><text x="96" y="130" font-size="120" text-anchor="middle">🌿</text></svg>'), sizes: "192x192", type: "image/svg+xml" },
+    { src: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="80" fill="#fafaf7"/><text x="256" y="360" font-size="320" text-anchor="middle">🌿</text></svg>'), sizes: "512x512", type: "image/svg+xml" }
+  ]
+};
+const manifestBlob = new Blob([JSON.stringify(MANIFEST)], { type: 'application/json' });
+const manifestUrl = URL.createObjectURL(manifestBlob);
+const link = document.createElement('link');
+link.rel = 'manifest'; link.href = manifestUrl;
+document.head.appendChild(link);
+
+const SW_CODE = `
+const CACHE = 'livenotepad-v0.3';
+self.addEventListener('install', e => { self.skipWaiting(); });
+self.addEventListener('activate', e => {
+  e.waitUntil(clients.claim().then(() => caches.keys().then(keys => Promise.all(
+    keys.filter(k => k !== CACHE).map(k => caches.delete(k))
+  ))));
+});
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+  e.respondWith(
+    caches.open(CACHE).then(cache =>
+      cache.match(e.request).then(cached => {
+        const fetchPromise = fetch(e.request).then(response => {
+          if (response && response.status === 200) cache.put(e.request, response.clone());
+          return response;
+        }).catch(() => cached);
+        return cached || fetchPromise;
+      })
+    )
+  );
+});
+`;
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  try {
+    const swBlob = new Blob([SW_CODE], { type: 'application/javascript' });
+    const swUrl = URL.createObjectURL(swBlob);
+    navigator.serviceWorker.register(swUrl).catch(() => {});
+  } catch(e) {}
+}
+
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('installBanner').classList.add('show');
+});
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById('installBanner').classList.remove('show');
+});
+
+// ============================================================
+// INDEXEDDB WRAPPER
+// ============================================================
+const DB = (() => {
+  const DB_NAME = 'livenotepad';
+  const DB_VERSION = 3;
+  let db = null;
+
+  function open() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = e => {
+        const d = e.target.result;
+        if (!d.objectStoreNames.contains('notes')) {
+          const ns = d.createObjectStore('notes', { keyPath: 'id', autoIncrement: true });
+          ns.createIndex('createdAt', 'createdAt');
+          ns.createIndex('completedAt', 'completedAt');
+          ns.createIndex('deletedAt', 'deletedAt');
+          ns.createIndex('dueAt', 'dueAt');
+        }
+        if (!d.objectStoreNames.contains('word_evidence')) {
+          d.createObjectStore('word_evidence', { keyPath: ['stem', 'branch'] });
+        }
+        if (!d.objectStoreNames.contains('word_meta')) {
+          d.createObjectStore('word_meta', { keyPath: 'stem' });
+        }
+        if (!d.objectStoreNames.contains('training_log')) {
+          const ts = d.createObjectStore('training_log', { keyPath: 'id', autoIncrement: true });
+          ts.createIndex('ts', 'ts');
+        }
+        if (!d.objectStoreNames.contains('meta')) {
+          d.createObjectStore('meta', { keyPath: 'key' });
+        }
+      };
+      req.onsuccess = e => { db = e.target.result; resolve(db); };
+      req.onerror = e => reject(e.target.error);
+    });
+  }
+
+  function tx(stores, mode = 'readonly') {
+    return db.transaction(stores, mode);
+  }
+
+  function prom(req) {
+    return new Promise((resolve, reject) => {
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  return {
+    async init() { await open(); },
+    async getAllNotes() {
+      return prom(tx('notes').objectStore('notes').getAll());
+    },
+    async putNote(note) {
+      return prom(tx('notes', 'readwrite').objectStore('notes').put(note));
+    },
+    async deleteNote(id) {
+      return prom(tx('notes', 'readwrite').objectStore('notes').delete(id));
+    },
+    async clearNotes() {
+      return prom(tx('notes', 'readwrite').objectStore('notes').clear());
+    },
+    async getAllEvidence() {
+      return prom(tx('word_evidence').objectStore('word_evidence').getAll());
+    },
+    async putEvidence(e) {
+      return prom(tx('word_evidence', 'readwrite').objectStore('word_evidence').put(e));
+    },
+    async deleteEvidence(stem, branch) {
+      return prom(tx('word_evidence', 'readwrite').objectStore('word_evidence').delete([stem, branch]));
+    },
+    async clearEvidence() {
+      return prom(tx('word_evidence', 'readwrite').objectStore('word_evidence').clear());
+    },
+    async getAllMeta() {
+      return prom(tx('word_meta').objectStore('word_meta').getAll());
+    },
+    async putMeta(m) {
+      return prom(tx('word_meta', 'readwrite').objectStore('word_meta').put(m));
+    },
+    async deleteMeta(stem) {
+      return prom(tx('word_meta', 'readwrite').objectStore('word_meta').delete(stem));
+    },
+    async clearMeta() {
+      return prom(tx('word_meta', 'readwrite').objectStore('word_meta').clear());
+    },
+    async addLog(entry) {
+      return prom(tx('training_log', 'readwrite').objectStore('training_log').add(entry));
+    },
+    async getAllLog() {
+      return prom(tx('training_log').objectStore('training_log').getAll());
+    },
+    async clearLog() {
+      return prom(tx('training_log', 'readwrite').objectStore('training_log').clear());
+    },
+    async getMeta(key) {
+      const r = await prom(tx('meta').objectStore('meta').get(key));
+      return r ? r.value : null;
+    },
+    async setMeta(key, value) {
+      return prom(tx('meta', 'readwrite').objectStore('meta').put({ key, value }));
+    },
+    async clearAll() {
+      const t = tx(['notes', 'word_evidence', 'word_meta', 'training_log', 'meta'], 'readwrite');
+      for (const name of ['notes', 'word_evidence', 'word_meta', 'training_log', 'meta']) {
+        t.objectStore(name).clear();
+      }
+      return new Promise((resolve, reject) => {
+        t.oncomplete = resolve;
+        t.onerror = () => reject(t.error);
+      });
+    },
+    async exportAll() {
+      return {
+        version: 'alpha-v0.3',
+        exportedAt: Date.now(),
+        notes: await this.getAllNotes(),
+        evidence: await this.getAllEvidence(),
+        meta: await this.getAllMeta(),
+        trainingLog: await this.getAllLog()
+      };
+    },
+    async importAll(data) {
+      await this.clearAll();
+      const t = tx(['notes', 'word_evidence', 'word_meta', 'training_log'], 'readwrite');
+      for (const n of (data.notes || [])) t.objectStore('notes').put(n);
+      for (const e of (data.evidence || [])) t.objectStore('word_evidence').put(e);
+      for (const m of (data.meta || [])) t.objectStore('word_meta').put(m);
+      for (const l of (data.trainingLog || [])) {
+        const { id, ...rest } = l;
+        t.objectStore('training_log').add(rest);
+      }
+      return new Promise((resolve, reject) => {
+        t.oncomplete = resolve;
+        t.onerror = () => reject(t.error);
+      });
+    }
+  };
+})();
+
+// ============================================================
+// TUNING
+// ============================================================
+const TUNING = {
+  SEED_HIGH_CONFIDENCE: 0.6,
+  SEED_BIGRAM_CONFIDENCE: 0.95,
+  SEED_EXACT_CONFIDENCE: 1.0,
+  FUZZY_MIN_LENGTH: 5,
+  FUZZY_MAX_DISTANCE_SHORT: 1,
+  FUZZY_MAX_DISTANCE_LONG: 2,
+  FUZZY_MIN_CONFIDENCE: 0.7,
+  LEARNED_MIN_CONFIDENCE: 0.5,
+  LEARNED_CONFIRMED_CONFIDENCE: 0.7,
+  CONFLICT_RATIO_THRESHOLD: 0.6,
+  PROVISIONAL_MIN_DISTINCT_NOTES: 2,
+  CONFIRMED_MIN_EVIDENCE: 5,
+  CONFIRMED_MIN_DISTINCT_NOTES: 3,
+  CONFIRMED_MIN_RATIO: 0.7,
+  DECAY_DAYS: 30,
+  DECAY_AMOUNT: 1,
+  RETIRE_AFTER_DAYS: 90,
+  CORRECTION_DEBOUNCE_MS: 5000,
+  MIN_BOOT_SECONDS_FOR_FALLBACK: 300,
+  DIAGNOSTIC_TAPS_REQUIRED: 7,
+  DIGEST_MAX_CLUSTER_HINT: 3,
+};
+
+// ============================================================
+// DUE PARSER
+// ============================================================
+const DueSource = { NONE: 'NONE', PARSED: 'PARSED', EXPLICIT: 'EXPLICIT', USER: 'USER' };
+const DueState = { NONE: 'NONE', PENDING: 'PENDING', DUE_TODAY: 'DUE_TODAY', OVERDUE: 'OVERDUE', DONE: 'DONE' };
+
+const DueParser = (() => {
+  const dayKeywords = [
+    ['послезавтра', 2], ['завтра', 1], ['сегодня', 0], ['сёдня', 0]
+  ];
+  const weekdays = {
+    'понедельник':1,'понедельника':1,'пн':1,'пон':1,
+    'вторник':2,'вторника':2,'вт':2,
+    'среда':3,'среду':3,'ср':3,
+    'четверг':4,'четверга':4,'чт':4,'четв':4,
+    'пятница':5,'пятницу':5,'пт':5,
+    'суббота':6,'субботу':6,'сб':6,
+    'воскресенье':0,'воскресенья':0,'вс':0
+  };
+  const timeRe = /\b(?:до|к|в)\s+(\d{1,2})(?::(\d{2}))?(?!\d)/;
+  const throughRe = /\bчерез\s+(\d+)\s+(день|дня|дней|час|часа|часов)\b/;
+  const weekdayRe = /\b(?:в|во)\s+([а-яё]+)\b/g;
+
+  function addDays(ts, n) { return ts + n * 86400000; }
+  function startOfDay(ts) {
+    const d = new Date(ts); d.setHours(0,0,0,0); return d.getTime();
+  }
+  function nextWeekday(now, targetDow) {
+    const c = new Date(now);
+    const cur = c.getDay();
+    let diff = targetDow - cur;
+    if (diff <= 0) diff += 7;
+    return addDays(now, diff);
+  }
+
+  function parse(text, now = Date.now()) {
+    const lower = text.toLowerCase();
+    let baseDay = null, dayMatched = null;
+
+    for (const [kw, offset] of dayKeywords) {
+      if (new RegExp(`\\b${kw}\\b`).test(lower)) {
+        baseDay = startOfDay(addDays(now, offset));
+        dayMatched = kw; break;
+      }
+    }
+    if (baseDay === null) {
+      throughRe.lastIndex = 0;
+      const m = throughRe.exec(lower);
+      if (m) {
+        const n = parseInt(m[1]);
+        const unit = m[2];
+        if (unit.startsWith('час')) baseDay = now + n * 3600000;
+        else baseDay = startOfDay(addDays(now, n));
+        dayMatched = m[0];
+      }
+    }
+    if (baseDay === null) {
+      let m2;
+      weekdayRe.lastIndex = 0;
+      while ((m2 = weekdayRe.exec(lower))) {
+        const w = m2[1];
+        if (weekdays[w] !== undefined) {
+          baseDay = startOfDay(nextWeekday(now, weekdays[w]));
+          dayMatched = m2[0]; break;
+        }
+      }
+    }
+
+    let hour = null, minute = 0, timeMatched = null;
+    const tm = timeRe.exec(lower);
+    if (tm) {
+      const h = parseInt(tm[1]);
+      const min = tm[2] ? parseInt(tm[2]) : 0;
+      if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+        hour = h; minute = min; timeMatched = tm[0];
+      }
+    }
+
+    if (baseDay === null && hour === null) return null;
+
+    const build = (ts, label) => ({ dueAt: ts, source: DueSource.PARSED, matchedText: label });
+
+    if (baseDay === null && hour !== null) {
+      const d = new Date(now); d.setHours(hour, minute, 0, 0);
+      return build(d.getTime(), timeMatched);
+    }
+    if (baseDay !== null && hour === null) {
+      const d = new Date(baseDay); d.setHours(23, 59, 0, 0);
+      return build(d.getTime(), dayMatched);
+    }
+    const d = new Date(baseDay); d.setHours(hour, minute, 0, 0);
+    return build(d.getTime(), `${dayMatched || ''} ${timeMatched || ''}`.trim());
+  }
+  return { parse };
+})();
+
+const DueStateCalculator = {
+  of(note, now = Date.now()) {
+    if (note.completedAt !== null) return DueState.DONE;
+    if (note.dueAt == null) return DueState.NONE;
+    const endOfDay = new Date(now); endOfDay.setHours(23,59,59,999);
+    if (note.dueAt < now) return DueState.OVERDUE;
+    if (note.dueAt <= endOfDay.getTime()) return DueState.DUE_TODAY;
+    return DueState.PENDING;
+  },
+  sortKey(state) {
+    return { OVERDUE:0, DUE_TODAY:1, PENDING:2, NONE:3, DONE:4 }[state];
+  }
+};
+
+// ============================================================
+// RU STEMMER
+// ============================================================
+const RuStemmer = {
+  endings: [
+    "ями","ами","ому","ему","ыми","ими",
+    "ой","ей","ов","ев","ам","ям","ах","ях",
+    "ом","ем","ую","юю","ый","ий","ая","яя","ое","ее",
+    "ы","и","а","я","у","ю","о","е","ь"
+  ],
+  stem(word) {
+    const w = word.toLowerCase().trim();
+    if (w.length <= 3) return w;
+    for (const e of this.endings) {
+      if (w.endsWith(e) && w.length - e.length >= 3) return w.slice(0, -e.length);
+    }
+    return w;
+  }
+};
+
+// ============================================================
+// STOP WORDS
+// ============================================================
+const StopWords = {
+  homo: new Set(["коса","косой","замок","ключ","лук","лист","ручка","кран","очки","язык","клуб","ласка","норка","бор","соль","пила","среда","поток","лай","лайка","печать","течение","мука","стоит","парить","поля","орган","видение","хаос","атлас"]),
+  function: new Set(["и","в","на","с","к","по","из","от","до","за","для","что","как","это","не","ни","но","или","а","же","бы"]),
+  isHomo(w) { return this.homo.has(w.toLowerCase()); },
+  isFunction(w) { return this.function.has(w.toLowerCase()); }
+};
+
+// ============================================================
+// DAMERAU-LEVENSHTEIN
+// ============================================================
+const DamerauLevenshtein = {
+  distance(a, b, maxDist) {
+    if (a === b) return 0;
+    if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
+    const n = a.length, m = b.length;
+    const d = Array.from({length: n + 1}, () => new Array(m + 1).fill(0));
+    for (let i = 0; i <= n; i++) d[i][0] = i;
+    for (let j = 0; j <= m; j++) d[0][j] = j;
+    for (let i = 1; i <= n; i++) {
+      let rowMin = Infinity;
+      for (let j = 1; j <= m; j++) {
+        const cost = a[i-1] === b[j-1] ? 0 : 1;
+        let v = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + cost);
+        if (i > 1 && j > 1 && a[i-1] === b[j-2] && a[i-2] === b[j-1]) {
+          v = Math.min(v, d[i-2][j-2] + 1);
+        }
+        d[i][j] = v;
+        rowMin = Math.min(rowMin, v);
+      }
+      if (rowMin > maxDist) return maxDist + 1;
+    }
+    return d[n][m];
+  }
+};
+
+// ============================================================
+// TOKENIZER
+// ============================================================
+const Tokenizer = {
+  raw(text) {
+    return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 2);
+  },
+  stems(text) {
+    return [...new Set(
+      this.raw(text)
+        .filter(w => !StopWords.isHomo(w) && !StopWords.isFunction(w))
+        .map(w => RuStemmer.stem(w))
+        .filter(w => w.length >= 3)
+    )];
+  },
+  bigrams(text) {
+    const s = this.stems(text);
+    if (s.length < 2) return [];
+    const result = [];
+    for (let i = 0; i < s.length - 1; i++) result.push(`${s[i]} ${s[i+1]}`);
+    return result;
+  }
+};
+
+// ============================================================
+// SEEDS CLASSIFIER
+// ============================================================
+const SEEDS_DATA = {
+  words: {
+    "работа": ["отчёт","созвон","дедлайн","презентация","клиент","договор","проект","совещание","коллега","начальник","офис","документ","бюджет","конференция","собеседование","резюме","вакансия","письмо","задача","митинг"],
+    "быт": ["молоко","хлеб","магазин","продукты","посуда","пылесос","ремонт","доставка","посылка","бензин","шины","машина","дача","огород","обед","ужин","завтрак","квартира","уборка","стирка","покупка","аптека","рецепт"],
+    "люди": ["мама","маме","папа","папе","друг","другу","подруга","подруге","поздравление","бабушка","дедушка","брат","сестра","жена","муж","сын","дочь","свидание","сосед","гости","приглашение","семья"],
+    "здоровье": ["врач","таблетки","витамины","спорт","зал","тренировка","анализы","зуб","стоматолог","больница","поликлиника","давление","лекарство","массаж","бассейн","бег","йога","фитнес","процедура"],
+    "учёба": ["конспект","экзамен","курс","лекция","семинар","зачёт","сессия","учебник","реферат","курсовая","диплом","преподаватель","школа","универ","тест","задание","домашка"]
+  },
+  bigrams: {
+    "работа": ["встреча клиент","заказ клиент","письмо клиент","сдать отчёт","созвон клиент"],
+    "быт": ["купить молоко","купить хлеб","забрать посылка","отвезти дача","заправить машина","помыть машина","приготовить обед","приготовить ужин","заказ еда","вызвать мастер"],
+    "люди": ["позвонить мама","позвонить папа","написать мама","забрать ребёнок","отвезти мама","договориться сосед","встреча друг","встреча подруга","поздравить бабушка","навестить родитель"],
+    "здоровье": ["записаться врач","сдать анализы","выпить таблетка","пойти зал","записаться стоматолог"],
+    "учёба": ["прочитать статья","прочитать книга","дочитать отчёт","сдать экзамен","написать реферат","сделать задание"]
+  }
+};
+
+const SeedsClassifier = (() => {
+  const wordSeeds = new Map();
+  const bigramSeeds = new Map();
+
+  for (const [branch, words] of Object.entries(SEEDS_DATA.words)) {
+    for (const w of words) wordSeeds.set(RuStemmer.stem(w), branch);
+  }
+  for (const [branch, bigrams] of Object.entries(SEEDS_DATA.bigrams)) {
+    for (const bg of bigrams) {
+      const parts = bg.split(' ').map(w => RuStemmer.stem(w));
+      if (parts.length === 2) bigramSeeds.set(`${parts[0]} ${parts[1]}`, branch);
+    }
+  }
+
+  return {
+    classify(text) {
+      for (const bg of Tokenizer.bigrams(text)) {
+        if (bigramSeeds.has(bg)) {
+          return { branch: bigramSeeds.get(bg), confidence: TUNING.SEED_BIGRAM_CONFIDENCE, matched: bg };
+        }
+      }
+      const stems = Tokenizer.stems(text);
+      for (const s of stems) {
+        if (wordSeeds.has(s)) {
+          return { branch: wordSeeds.get(s), confidence: TUNING.SEED_EXACT_CONFIDENCE, matched: s };
+        }
+      }
+      for (const s of stems) {
+        if (s.length < TUNING.FUZZY_MIN_LENGTH) continue;
+        const maxD = s.length <= 6 ? TUNING.FUZZY_MAX_DISTANCE_SHORT : TUNING.FUZZY_MAX_DISTANCE_LONG;
+        let bestSeed = null, bestD = Infinity;
+        for (const seed of wordSeeds.keys()) {
+          if (Math.abs(seed.length - s.length) > maxD) continue;
+          const d = DamerauLevenshtein.distance(s, seed, maxD);
+          if (d <= maxD && d < bestD) { bestD = d; bestSeed = seed; }
+        }
+        if (bestSeed !== null) {
+          const conf = 0.9 - bestD * 0.15;
+          if (conf >= TUNING.FUZZY_MIN_CONFIDENCE) {
+            return { branch: wordSeeds.get(bestSeed), confidence: conf, matched: bestSeed };
+          }
+        }
+      }
+      return null;
+    }
+  };
+})();
+
+// ============================================================
+// WORD LEARNING SERVICE
+// ============================================================
+const WordLearningService = {
+  async onCorrection(text, fromBranch, toBranch, now) {
+    const stems = Tokenizer.stems(text);
+    for (const stem of stems) {
+      const all = await DB.getAllEvidence();
+      const existing = all.find(e => e.stem === stem && e.branch === toBranch);
+      const updated = existing
+        ? { ...existing, evidence: existing.evidence + 1, distinctNotes: existing.distinctNotes + 1, lastSeenAt: now }
+        : { stem, branch: toBranch, evidence: 1, distinctNotes: 1, lastSeenAt: now };
+      await DB.putEvidence(updated);
+      await this.recomputeMeta(stem);
+    }
+  },
+  async recomputeMeta(stem) {
+    const all = await DB.getAllEvidence();
+    const rows = all.filter(e => e.stem === stem && e.evidence > 0);
+    if (rows.length === 0) { await DB.deleteMeta(stem); return; }
+    const total = rows.reduce((s, r) => s + r.evidence, 0);
+    const best = rows.reduce((a, b) => a.evidence > b.evidence ? a : b);
+    const ratio = best.evidence / total;
+    const existing = (await DB.getAllMeta()).find(m => m.stem === stem);
+    const state =
+      best.evidence >= TUNING.CONFIRMED_MIN_EVIDENCE &&
+      best.distinctNotes >= TUNING.CONFIRMED_MIN_DISTINCT_NOTES &&
+      ratio >= TUNING.CONFIRMED_MIN_RATIO
+        ? 'CONFIRMED'
+        : best.distinctNotes >= TUNING.PROVISIONAL_MIN_DISTINCT_NOTES
+          ? 'PROVISIONAL'
+          : 'CANDIDATE';
+    await DB.putMeta({
+      stem, state, distinctNotes: best.distinctNotes,
+      userCurated: existing?.userCurated || false
+    });
+  },
+  async effectiveBranch(stem) {
+    const allMeta = await DB.getAllMeta();
+    const meta = allMeta.find(m => m.stem === stem);
+    if (!meta || meta.state === 'CANDIDATE') return null;
+    const allEv = await DB.getAllEvidence();
+    const rows = allEv.filter(e => e.stem === stem && e.evidence > 0);
+    if (rows.length === 0) return null;
+    const best = rows.reduce((a, b) => a.evidence > b.evidence ? a : b);
+    const total = rows.reduce((s, r) => s + r.evidence, 0);
+    const ratio = best.evidence / total;
+    if (ratio < TUNING.CONFLICT_RATIO_THRESHOLD) return null;
+    const conf = meta.state === 'CONFIRMED'
+      ? Math.max(ratio, TUNING.LEARNED_CONFIRMED_CONFIDENCE)
+      : Math.max(ratio, TUNING.LEARNED_MIN_CONFIDENCE);
+    return { branch: best.branch, confidence: conf };
+  }
+};
+
+// ============================================================
+// CONTEXT
+// ============================================================
+function collectContext() {
+  const now = Date.now();
+  const d = new Date(now);
+  const dow = d.getDay();
+  return {
+    ts: now, hour: d.getHours(), dayOfWeek: dow,
+    isWeekend: dow === 0 || dow === 6,
+    secondsSinceBoot: Math.floor(now / 1000),
+    isCharging: false, batteryLevel: -1,
+    hasHeadphones: false, isOnline: navigator.onLine,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    locale: navigator.language
+  };
+}
+
+function contextFallback(ctx) {
+  if (ctx.secondsSinceBoot < TUNING.MIN_BOOT_SECONDS_FOR_FALLBACK) return null;
+  const h = ctx.hour, weekend = ctx.isWeekend;
+  if (!weekend && h >= 9 && h <= 17) return { branch: 'работа', confidence: 0.35 };
+  if (!weekend && h >= 18 && h <= 22) return { branch: 'быт', confidence: 0.30 };
+  if (weekend && h >= 10 && h <= 14) return { branch: 'быт', confidence: 0.30 };
+  if (weekend) return { branch: 'быт', confidence: 0.25 };
+  return null;
+}
+
+// ============================================================
+// CLASSIFIER
+// ============================================================
+async function classify(text, ctx) {
+  const seedResult = SeedsClassifier.classify(text);
+  if (seedResult && seedResult.confidence >= TUNING.SEED_HIGH_CONFIDENCE) {
+    return { branch: seedResult.branch, source: 'SEED', confidence: seedResult.confidence, matched: seedResult.matched };
+  }
+  const stems = Tokenizer.stems(text);
+  const learnedHits = [];
+  for (const stem of stems) {
+    const r = await WordLearningService.effectiveBranch(stem);
+    if (r) learnedHits.push({ stem, branch: r.branch, confidence: r.confidence });
+  }
+  const confirmed = learnedHits.filter(h => h.confidence >= TUNING.LEARNED_CONFIRMED_CONFIDENCE)
+    .sort((a,b) => b.confidence - a.confidence)[0];
+  if (confirmed) {
+    return { branch: confirmed.branch, source: 'LEARNED_CONFIRMED', confidence: confirmed.confidence, matched: confirmed.stem };
+  }
+  if (seedResult) {
+    return { branch: seedResult.branch, source: 'SEED', confidence: seedResult.confidence, matched: seedResult.matched };
+  }
+  const provisional = learnedHits.filter(h => h.confidence >= TUNING.LEARNED_MIN_CONFIDENCE)
+    .sort((a,b) => b.confidence - a.confidence)[0];
+  if (provisional) {
+    return { branch: provisional.branch, source: 'LEARNED_PROVISIONAL', confidence: provisional.confidence, matched: provisional.stem };
+  }
+  const fb = contextFallback(ctx);
+  if (fb) return { branch: fb.branch, source: 'TIME_FALLBACK', confidence: fb.confidence, matched: '' };
+  return { branch: '', source: 'NONE', confidence: 0, matched: '' };
+}
+
+// ============================================================
+// CORRECTIONS MANAGER
+// ============================================================
+const Corrections = (() => {
+  const chains = new Map();
+  const timers = new Map();
+
+  function correct(note, newBranch, now = Date.now()) {
+    if (timers.has(note.id)) clearTimeout(timers.get(note.id));
+    let chain = chains.get(note.id);
+    if (!chain) {
+      chain = { originalBranch: note.branch, noteText: note.text, lastBranch: newBranch, lastTs: now };
+      chains.set(note.id, chain);
+    } else {
+      if (newBranch === chain.originalBranch) {
+        chains.delete(note.id); timers.delete(note.id);
+        updatePendingUI(); return;
+      }
+      chain.lastBranch = newBranch; chain.lastTs = now;
+    }
+    updatePendingUI();
+    timers.set(note.id, setTimeout(async () => {
+      const c = chains.get(note.id);
+      if (c && c.lastBranch !== c.originalBranch) {
+        await WordLearningService.onCorrection(c.noteText, c.originalBranch, c.lastBranch, Date.now());
+        await TrainingLogger.logCorrection(note.id, c.originalBranch, c.lastBranch);
+        const notes = await DB.getAllNotes();
+        const n = notes.find(x => x.id === note.id);
+        if (n) {
+          n.branch = c.lastBranch;
+          n.branchSource = 'USER_CORRECTED';
+          n.correctionCount = (n.correctionCount || 0) + 1;
+          await DB.putNote(n);
+          await render();
+          toast(`ветка → ${c.lastBranch}`);
+        }
+      }
+      chains.delete(note.id); timers.delete(note.id);
+      updatePendingUI();
+    }, TUNING.CORRECTION_DEBOUNCE_MS));
+  }
+
+  function pendingCount() { return chains.size; }
+  function updatePendingUI() {
+    const el = document.getElementById('corrPending');
+    const n = pendingCount();
+    if (n > 0) {
+      el.textContent = `коррекция: ${n} · ${Math.ceil(TUNING.CORRECTION_DEBOUNCE_MS/1000)}с`;
+      el.classList.add('show');
+    } else {
+      el.classList.remove('show');
+    }
+  }
+  return { correct, pendingCount };
+})();
+
+// ============================================================
+// TRAINING LOGGER
+// ============================================================
+const TrainingLogger = {
+  async logCreate(noteId, note, ctx) {
+    await DB.addLog({
+      ts: Date.now(), type: 'CREATE', noteId, text: note.text,
+      branch: note.branch, branchSource: note.branchSource, branchConf: note.branchConfidence,
+      dueAt: note.dueAt, dueSource: note.dueSource,
+      hour: ctx.hour, dow: ctx.dayOfWeek, weekend: ctx.isWeekend
+    });
+  },
+  async logToggle(note) {
+    await DB.addLog({
+      ts: Date.now(),
+      type: note.completedAt !== null ? 'COMPLETE' : 'REOPEN',
+      noteId: note.id
+    });
+  },
+  async logCorrection(noteId, from, to) {
+    await DB.addLog({ ts: Date.now(), type: 'CORRECT', noteId, from, to });
+  }
+};
+
+// ============================================================
+// DECAY (runs daily)
+// ============================================================
+async function runDecay() {
+  const lastDecay = await DB.getMeta('lastDecay') || 0;
+  if (Date.now() - lastDecay < 86400000) return;
+  const now = Date.now();
+  const decayCutoff = now - TUNING.DECAY_DAYS * 86400000;
+  const retireCutoff = now - TUNING.RETIRE_AFTER_DAYS * 86400000;
+  const all = await DB.getAllEvidence();
+  for (const e of all) {
+    if (e.lastSeenAt < retireCutoff) {
+      await DB.deleteEvidence(e.stem, e.branch);
+    } else if (e.lastSeenAt < decayCutoff) {
+      const newVal = Math.max(0, e.evidence - TUNING.DECAY_AMOUNT);
+      if (newVal === 0) await DB.deleteEvidence(e.stem, e.branch);
+      else await DB.putEvidence({ ...e, evidence: newVal });
+    }
+  }
+  await DB.setMeta('lastDecay', now);
+}
+
+// ============================================================
+// BRANCHES
+// ============================================================
+const BRANCHES = {
+  'работа':   { color: 'var(--branch-rabota)',   form: 'solid' },
+  'быт':      { color: 'var(--branch-byt)',      form: 'dotted' },
+  'люди':     { color: 'var(--branch-ljudi)',    form: 'dashed' },
+  'здоровье': { color: 'var(--branch-zdorovie)', form: 'wavy' },
+  'учёба':    { color: 'var(--branch-ucheba)',   form: 'double' },
+};
+const BRANCH_KEYS = Object.keys(BRANCHES);
+
+function branchStyle(branch) {
+  const b = BRANCHES[branch] || { color: 'var(--branch-none)', form: 'solid' };
+  const color = b.color;
+  switch (b.form) {
+    case 'solid':
+      return `background: ${color}`;
+    case 'dashed':
+      return `background: repeating-linear-gradient(to bottom, ${color} 0 5px, transparent 5px 9px)`;
+    case 'dotted':
+      return `background: radial-gradient(circle, ${color} 1.5px, transparent 1.5px) 0 0 / 4px 4px`;
+    case 'wavy':
+      return `background: linear-gradient(45deg, ${color} 25%, transparent 25%, transparent 75%, ${color} 75%), linear-gradient(45deg, ${color} 25%, transparent 25%, transparent 75%, ${color} 75%); background-size: 4px 4px; background-position: 0 0, 2px 2px`;
+    case 'double':
+      return `background: linear-gradient(to right, ${color} 30%, transparent 30%, transparent 70%, ${color} 70%)`;
+    default:
+      return `background: ${color}`;
+  }
+}
+
+// ============================================================
+// STATE
+// ============================================================
+const state = {
+  notes: [],
+  diagMode: false,
+  pendingDelete: null,
+  girlTimer: null,
+  diagTapCount: 0,
+};
+
+function todayStart() {
+  const d = new Date(); d.setHours(0,0,0,0); return d.getTime();
+}
+
+function liveSheet() {
+  const ts = todayStart();
+  return state.notes.filter(n =>
+    !n.deletedAt && (n.completedAt === null || n.completedAt >= ts)
+  );
+}
+
+// ============================================================
+// ACTIONS
+// ============================================================
+async function addNote(text) {
+  const now = Date.now();
+  const ctx = collectContext();
+  const due = DueParser.parse(text, now);
+  const cls = await classify(text, ctx);
+  const note = {
+    text, createdAt: now,
+    completedAt: null, reopenedAt: null,
+    dueAt: due ? due.dueAt : null,
+    dueSource: due ? due.source : DueSource.NONE,
+    dueConfidence: due ? 0.9 : 0,
+    branch: cls.branch, branchSource: cls.source,
+    branchConfidence: cls.confidence, matchedToken: cls.matched,
+    correctionCount: 0, context: ctx,
+    deletedAt: null, schemaVersion: 3,
+  };
+  const id = await DB.putNote(note);
+  note.id = id;
+  await TrainingLogger.logCreate(id, note, ctx);
+  await DB.addLog({ ts: now, type: 'CREATE', noteId: id, branch: cls.branch });
+  await loadNotes();
+  await render();
+}
+
+async function toggleNote(id) {
+  const n = state.notes.find(x => x.id === id);
+  if (!n) return;
+  const now = Date.now();
+  if (n.completedAt === null) n.completedAt = now;
+  else { n.reopenedAt = now; n.completedAt = null; }
+  await DB.putNote(n);
+  await TrainingLogger.logToggle(n);
+  await render();
+}
+
+async function deleteNote(id) {
+  const n = state.notes.find(x => x.id === id);
+  if (!n) return;
+  n.deletedAt = Date.now();
+  await DB.putNote(n);
+  await render();
+}
+
+async function undoDelete() {
+  if (!state.pendingDelete) return;
+  const n = state.notes.find(x => x.id === state.pendingDelete);
+  if (n) { n.deletedAt = null; await DB.putNote(n); }
+  hideGirl();
+  await render();
+}
+
+async function loadNotes() {
+  state.notes = await DB.getAllNotes();
+}
+
+// ============================================================
+// FORMAT DUE
+// ============================================================
+function formatDue(dueAt) {
+  const now = new Date(); now.setHours(0,0,0,0);
+  const d = new Date(dueAt);
+  const dDay = new Date(d); dDay.setHours(0,0,0,0);
+  const dayDiff = Math.round((dDay - now) / 86400000);
+  const hh = d.getHours().toString().padStart(2,'0');
+  const mm = d.getMinutes().toString().padStart(2,'0');
+  const months = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+  let dayLabel;
+  if (dayDiff === 0) dayLabel = 'сегодня';
+  else if (dayDiff === 1) dayLabel = 'завтра';
+  else if (dayDiff === 2) dayLabel = 'послезавтра';
+  else if (dayDiff === -1) dayLabel = 'вчера';
+  else dayLabel = `${d.getDate()} ${months[d.getMonth()]}`;
+  const timeLabel = `${hh}:${mm}`;
+  if (timeLabel === '23:59') return dayLabel;
+  return `${dayLabel} ${timeLabel}`;
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function formatDate(ts) {
+  const d = new Date(ts);
+  const days = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+  const months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
+}
+
+async function render() {
+  document.getElementById('dateTitle').textContent = 'Сегодня';
+  document.getElementById('dateSub').textContent = formatDate(Date.now());
+
+  const list = document.getElementById('list');
+  const sheet = liveSheet();
+  const now = Date.now();
+
+  if (sheet.length === 0) {
+    list.innerHTML = `<div class="empty"><div class="greeting">Жду задачи.</div>Лист открыт, места много.</div>`;
+    return;
+  }
+
+  const open = sheet.filter(n => n.completedAt === null);
+  const closed = sheet.filter(n => n.completedAt !== null);
+
+  open.sort((a,b) => {
+    const sa = DueStateCalculator.sortKey(DueStateCalculator.of(a, now));
+    const sb = DueStateCalculator.sortKey(DueStateCalculator.of(b, now));
+    if (sa !== sb) return sa - sb;
+    if (a.dueAt && b.dueAt) return a.dueAt - b.dueAt;
+    if (a.dueAt) return -1;
+    if (b.dueAt) return 1;
+    return b.createdAt - a.createdAt;
+  });
+  closed.sort((a,b) => b.completedAt - a.completedAt);
+
+  const overdue = open.filter(n => DueStateCalculator.of(n, now) === DueState.OVERDUE);
+  const rest = open.filter(n => DueStateCalculator.of(n, now) !== DueState.OVERDUE);
+
+  let html = '';
+
+  if (overdue.length > 0) {
+    html += `<div class="overdue-block" id="overdueBlock">
+      <div class="overdue-head" id="overdueHead">
+        <span>Просрочено · ${overdue.length}</span>
+        <span class="chev">›</span>
+      </div>
+      <div id="overdueBody"></div>
+    </div>`;
+  }
+
+  if (rest.length > 0) {
+    rest.forEach(n => html += renderNote(n, now));
+  }
+
+  if (closed.length > 0) {
+    html += `<div class="section-head">Сделано сегодня · ${closed.length}</div>`;
+    closed.forEach(n => html += renderNote(n, now));
+  }
+
+  list.innerHTML = html;
+
+  if (overdue.length > 0) {
+    const body = document.getElementById('overdueBody');
+    const block = document.getElementById('overdueBlock');
+    const head = document.getElementById('overdueHead');
+    let expanded = false;
+    const renderBody = () => {
+      const show = expanded ? overdue : overdue.slice(0, 2);
+      body.innerHTML = show.map(n => `
+        <div class="overdue-item" data-id="${n.id}">
+          <span>· ${escapeHtml(n.text)}</span>
+          <span class="due-label">${n.dueAt ? formatDue(n.dueAt) : ''}</span>
+        </div>
+      `).join('') + (!expanded && overdue.length > 2 ?
+        `<div class="overdue-more" id="overdueMore">ещё ${overdue.length - 2}</div>` : '');
+      body.querySelectorAll('.overdue-item').forEach(el => {
+        el.addEventListener('click', () => toggleNote(parseFloat(el.dataset.id)));
+      });
+      const more = document.getElementById('overdueMore');
+      if (more) more.addEventListener('click', () => { expanded = true; renderBody(); });
+    };
+    renderBody();
+    head.addEventListener('click', () => {
+      expanded = !expanded;
+      block.classList.toggle('expanded', expanded);
+      renderBody();
+    });
+  }
+
+  attachNoteHandlers();
+}
+
+function renderNote(n, now) {
+  const closed = n.completedAt !== null;
+  const dueState = DueStateCalculator.of(n, now);
+  const dueLabel = n.dueAt ? formatDue(n.dueAt) : null;
+
+  let dueHtml = '';
+  if (dueLabel && !closed) {
+    const cls = dueState === DueState.OVERDUE ? 'overdue' : '';
+    dueHtml = `<div class="note-due ${cls}">до ${dueLabel}</div>`;
+  }
+
+  const diagHtml = `
+    <div class="note-diag">
+      <span class="tag">branch: ${n.branch || '?'}</span>
+      <span class="tag">conf: ${n.branchConfidence.toFixed(2)}</span>
+      <span class="tag">src: ${n.branchSource}</span>
+      ${n.matchedToken ? `<span class="tag">tok: ${n.matchedToken}</span>` : ''}
+      ${n.correctionCount ? `<span class="tag">corr: ${n.correctionCount}</span>` : ''}
+      <span class="tag">state: ${dueState}</span>
+    </div>`;
+
+  return `
+    <div class="note ${closed?'closed':''}" data-id="${n.id}">
+      <div class="swipe-bg">удалить</div>
+      <div class="note-branch" style="${branchStyle(n.branch)}"></div>
+      <div class="note-body">
+        <div class="note-text">${escapeHtml(n.text)}</div>
+        ${dueHtml}
+        ${diagHtml}
+      </div>
+    </div>`;
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ============================================================
+// HANDLERS
+// ============================================================
+function attachNoteHandlers() {
+  document.querySelectorAll('.note').forEach(el => {
+    const id = parseFloat(el.dataset.id);
+    let startX = 0, startY = 0, currentX = 0, swiping = false, moved = false;
+    let tapStart = 0, longPressTimer = null, longPressed = false;
+
+    const clearLongPress = () => { if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; } };
+
+    el.addEventListener('touchstart', e => {
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+      currentX = 0; swiping = false; moved = false; tapStart = Date.now();
+      longPressed = false;
+      longPressTimer = setTimeout(() => {
+        longPressed = true;
+        openBranchMenu(id, e.touches[0].clientX, e.touches[0].clientY);
+      }, 500);
+    }, { passive: true });
+
+    el.addEventListener('touchmove', e => {
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) clearLongPress();
+      if (!swiping && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+        swiping = true; el.classList.add('swiping');
+      }
+      if (swiping && dx < 0) {
+        currentX = Math.max(dx, -150);
+        el.style.transform = `translateX(${currentX}px)`;
+        moved = true;
+      }
+    }, { passive: true });
+
+    el.addEventListener('touchend', e => {
+      clearLongPress();
+      el.classList.remove('swiping');
+      if (longPressed) { longPressed = false; return; }
+      if (swiping && currentX < -80) {
+        el.classList.add('deleting');
+        setTimeout(async () => {
+          state.pendingDelete = id; showGirl(); await deleteNote(id);
+        }, 250);
+      } else {
+        el.style.transform = '';
+        if (!moved && Date.now() - tapStart < 300) toggleNote(id);
+      }
+      swiping = false;
+    });
+
+    let mouseDown = false, mouseStartX = 0, mouseTimer = null;
+    el.addEventListener('mousedown', e => {
+      mouseDown = true; mouseStartX = e.clientX; tapStart = Date.now();
+      longPressed = false;
+      mouseTimer = setTimeout(() => {
+        longPressed = true;
+        openBranchMenu(id, e.clientX, e.clientY);
+      }, 500);
+    });
+    el.addEventListener('mousemove', e => {
+      if (!mouseDown) return;
+      const dx = e.clientX - mouseStartX;
+      if (Math.abs(dx) > 8) { clearTimeout(mouseTimer); mouseTimer = null; }
+      if (dx < -10) {
+        el.classList.add('swiping');
+        currentX = Math.max(dx, -150);
+        el.style.transform = `translateX(${currentX}px)`;
+        moved = true;
+      }
+    });
+    el.addEventListener('mouseup', () => {
+      clearTimeout(mouseTimer);
+      mouseDown = false; el.classList.remove('swiping');
+      if (longPressed) { longPressed = false; return; }
+      if (currentX < -80) {
+        el.classList.add('deleting');
+        setTimeout(async () => { state.pendingDelete = id; showGirl(); await deleteNote(id); }, 250);
+      } else {
+        el.style.transform = '';
+        if (!moved && Date.now() - tapStart < 300) toggleNote(id);
+      }
+      currentX = 0; moved = false;
+    });
+    el.addEventListener('mouseleave', () => {
+      clearTimeout(mouseTimer);
+      if (mouseDown) { mouseDown = false; el.style.transform = ''; el.classList.remove('swiping'); currentX = 0; }
+    });
+
+    el.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      openBranchMenu(id, e.clientX, e.clientY);
+    });
+  });
+}
+
+// ============================================================
+// BRANCH MENU
+// ============================================================
+function openBranchMenu(noteId, x, y) {
+  const note = state.notes.find(n => n.id === noteId);
+  if (!note) return;
+  const menu = document.getElementById('branchMenu');
+  menu.innerHTML = BRANCH_KEYS.map(k => {
+    const isCurrent = note.branch === k;
+    return `<div class="branch-menu-item ${isCurrent?'current':''}" data-branch="${k}">
+      <div class="branch-menu-swatch" style="${branchStyle(k)}"></div>
+      <span>${k}</span>
+      ${isCurrent ? '<span style="margin-left:auto">✓</span>' : ''}
+    </div>`;
+  }).join('') + `<div class="branch-menu-item clear" data-branch="">× Убрать ветку</div>`;
+
+  menu.classList.remove('hidden');
+  const vw = window.innerWidth, vh = window.innerHeight;
+  menu.style.left = Math.min(x, vw - 220) + 'px';
+  menu.style.top = Math.min(y + 10, vh - 300) + 'px';
+
+  menu.querySelectorAll('.branch-menu-item').forEach(item => {
+    item.onclick = async (e) => {
+      e.stopPropagation();
+      const br = item.dataset.branch;
+      if (br !== undefined) Corrections.correct(note, br);
+      menu.classList.add('hidden');
+    };
+  });
+}
+document.addEventListener('click', e => {
+  const menu = document.getElementById('branchMenu');
+  if (!menu.contains(e.target)) menu.classList.add('hidden');
+});
+
+// ============================================================
+// GIRL
+// ============================================================
+const PHRASES = [
+  'Оно сейчас пропадёт…',
+  'Точно? Ещё три секунды…',
+  'Уйдёт. Уверен?',
+  'Подожди, можно вернуть…',
+  'Уносу? Ну ладно…',
+];
+function showGirl() {
+  const girl = document.getElementById('girl');
+  document.getElementById('girlPhrase').textContent = PHRASES[Math.floor(Math.random() * PHRASES.length)];
+  girl.classList.add('visible');
+  const bar = document.getElementById('girlBar');
+  bar.style.transition = 'none'; bar.style.width = '100%';
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    bar.style.transition = 'width 3s linear'; bar.style.width = '0%';
+  }));
+  clearTimeout(state.girlTimer);
+  state.girlTimer = setTimeout(hideGirl, 3200);
+}
+function hideGirl() {
+  document.getElementById('girl').classList.remove('visible');
+  state.pendingDelete = null;
+  clearTimeout(state.girlTimer);
+}
+
+// ============================================================
+// INPUT
+// ============================================================
+const draft = document.getElementById('draft');
+const hint = document.getElementById('inputHint');
+draft.addEventListener('input', async () => {
+  draft.style.height = 'auto';
+  draft.style.height = draft.scrollHeight + 'px';
+  const text = draft.value.trim();
+  if (!text) { hint.innerHTML = ''; return; }
+  const due = DueParser.parse(text);
+  const cls = await classify(text, collectContext());
+  let chips = [];
+  if (due) chips.push(`<span class="hint-chip due">срок: ${formatDue(due.dueAt)}</span>`);
+  if (cls.branch) chips.push(`<span class="hint-chip">ветка: ${cls.branch} · ${Math.round(cls.confidence*100)}%</span>`);
+  chips.push(`<span class="hint-chip">src: ${cls.source}</span>`);
+  hint.innerHTML = chips.join('');
+});
+draft.addEventListener('keydown', async e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    const text = draft.value.trim();
+    if (text) {
+      await addNote(text);
+      draft.value = ''; draft.style.height = 'auto'; hint.innerHTML = '';
+    }
+  }
+});
+
+// ============================================================
+// SETTINGS & LEARNED
+// ============================================================
+function openModal(id) {
+  document.getElementById(id).classList.add('visible');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('visible');
+}
+document.querySelectorAll('[data-close]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    btn.closest('.modal-backdrop').classList.remove('visible');
+  });
+});
+document.querySelectorAll('.modal-backdrop').forEach(m => {
+  m.addEventListener('click', e => {
+    if (e.target === m) m.classList.remove('visible');
+  });
+});
+
+document.getElementById('settingsBtn').addEventListener('click', () => {
+  document.getElementById('diagState').textContent = state.diagMode ? 'вкл' : 'выкл';
+  openModal('settingsModal');
+});
+
+document.getElementById('toggleDiag').addEventListener('click', () => {
+  state.diagTapCount++;
+  if (state.diagTapCount >= TUNING.DIAGNOSTIC_TAPS_REQUIRED) {
+    state.diagMode = !state.diagMode;
+    document.body.classList.toggle('diag-on', state.diagMode);
+    state.diagTapCount = 0;
+    document.getElementById('diagState').textContent = state.diagMode ? 'вкл' : 'выкл';
+    document.getElementById('versionInfo').textContent =
+      `alpha v0.3 · PWA · диагностика: ${state.diagMode ? 'вкл' : 'выкл'}`;
+    toast(`Диагностика ${state.diagMode ? 'включена' : 'выключена'}`);
+    render();
+  } else {
+    document.getElementById('versionInfo').textContent =
+      `alpha v0.3 · PWA · ${state.diagTapCount}/${TUNING.DIAGNOSTIC_TAPS_REQUIRED} тапов`;
+  }
+});
+
+document.getElementById('showLearned').addEventListener('click', async () => {
+  const meta = await DB.getAllMeta();
+  const content = document.getElementById('learnedContent');
+  if (meta.length === 0) {
+    content.innerHTML = '<p style="color:var(--muted); font-size:13px;">Пока пусто. Слова появляются после коррекций ветки (в режиме диагностики).</p>';
+  } else {
+    const grouped = { CONFIRMED: [], PROVISIONAL: [], CANDIDATE: [] };
+    for (const m of meta) (grouped[m.state] || grouped.CANDIDATE).push(m);
+    let html = '';
+    for (const state of ['CONFIRMED', 'PROVISIONAL', 'CANDIDATE']) {
+      const items = grouped[state];
+      if (!items || items.length === 0) continue;
+      html += `<div class="learned-group">
+        <div class="learned-group-title">${state} · ${items.length}</div>
+        ${items.map(m => `<div class="learned-item">
+          <span class="stem">${escapeHtml(m.stem)}</span>
+          <span class="count">${m.distinctNotes} заметок</span>
+        </div>`).join('')}
+      </div>`;
+    }
+    content.innerHTML = html;
+  }
+  closeModal('settingsModal');
+  openModal('learnedModal');
+});
+
+document.getElementById('exportBtn').addEventListener('click', async () => {
+  const data = await DB.exportAll();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  a.href = url; a.download = `livenotepad-${stamp}.json`;
+  a.click(); URL.revokeObjectURL(url);
+  toast('Экспорт сохранён');
+});
+
+document.getElementById('importBtn').addEventListener('click', () => {
+  document.getElementById('importFile').click();
+});
+document.getElementById('importFile').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if (!data.notes || !Array.isArray(data.notes)) throw new Error('Неверный формат');
+    await DB.importAll(data);
+    await loadNotes();
+    await render();
+    toast(`Импортировано: ${data.notes.length} задач`);
+    closeModal('settingsModal');
+  } catch (err) {
+    toast('Ошибка импорта: ' + err.message);
+  }
+  e.target.value = '';
+});
+
+document.getElementById('clearBtn').addEventListener('click', async () => {
+  if (!confirm('Удалить все данные? Это действие необратимо.')) return;
+  await DB.clearAll();
+  await loadNotes();
+  await render();
+  toast('Все данные удалены');
+  closeModal('settingsModal');
+});
+
+// ============================================================
+// GIRL UNDO
+// ============================================================
+document.getElementById('girlUndo').addEventListener('click', undoDelete);
+document.getElementById('girl').addEventListener('click', e => {
+  if (e.target.id !== 'girlUndo') undoDelete();
+});
+
+// ============================================================
+// TOAST
+// ============================================================
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ============================================================
+// PERIODIC
+// ============================================================
+setInterval(async () => {
+  await render();
+  await runDecay();
+}, 60000);
+
+// ============================================================
+// INIT
+// ============================================================
+(async () => {
+  await DB.init();
+  await loadNotes();
+  await render();
+  draft.focus();
+
+  if (state.notes.length === 0) {
+    await addNote('позвонить маме до 20');
+    await addNote('купить молоко');
+    await addNote('дочитать отчёт завтра в 11');
+    await addNote('записаться к зубу в пятницу');
+    await addNote('подкачай шины');
+  }
+})();
+</script>
+</body>
+</html>

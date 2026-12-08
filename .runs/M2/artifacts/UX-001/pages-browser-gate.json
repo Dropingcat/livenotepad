@@ -1,0 +1,248 @@
+{
+  "url": "https://dropingcat.github.io/livenotepad/",
+  "ts": "2026-11-24T21:17:36.817Z",
+  "freshProfile": true,
+  "appFile": "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\index.html",
+  "appHash": "sha256:8268dc14605ad62d41039792b5936de8ad4b3aa768662f3afd274a94bdcb464b",
+  "extraHashes": {
+    "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\js\\gestures.js": "sha256:5fe8caa82b59544014e7a98554ce8c9bbe749bd5da7eb824b34f4ef51a63c1fe",
+    "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\sw.js": "sha256:d4d6dac4a81e5bee1cbd20c565b50a30e2aa65c0834c1ef2e278a6dc2ce1e283"
+  },
+  "stepCount": 27,
+  "passCount": 27,
+  "expressionFile": "gate-ux-001-expr.js",
+  "expressionHash": "sha256:4adc925d1cb7fed92c11bd8c92d321055c1b0bf84f85e780f9756e1d8a462aa2",
+  "ok": true,
+  "error": null,
+  "exception": null,
+  "result": {
+    "steps": [
+      {
+        "name": "app-loaded",
+        "pass": true,
+        "detail": {
+          "readyState": "complete"
+        }
+      },
+      {
+        "name": "trash-absent",
+        "pass": true,
+        "detail": {
+          "trash": false
+        }
+      },
+      {
+        "name": "swipe-label-done",
+        "pass": true,
+        "detail": {
+          "label": "выполнено"
+        }
+      },
+      {
+        "name": "left-click-completes",
+        "pass": true,
+        "detail": {
+          "completedAt": 1795555038570
+        }
+      },
+      {
+        "name": "left-click-reopens",
+        "pass": true,
+        "detail": {
+          "completedAt": null,
+          "reopenedAt": 1795555038921
+        }
+      },
+      {
+        "name": "right-click-menu-only",
+        "pass": true,
+        "detail": {
+          "menu": true,
+          "completedAt": null,
+          "deletedAt": null
+        }
+      },
+      {
+        "name": "right-click-opens-once",
+        "pass": true,
+        "detail": {
+          "before": 0,
+          "after": 1
+        }
+      },
+      {
+        "name": "drag-no-transform",
+        "pass": true,
+        "detail": {
+          "transform": "",
+          "swiping": false
+        }
+      },
+      {
+        "name": "left-drag-no-action",
+        "pass": true,
+        "detail": {
+          "completedAt": null,
+          "deletedAt": null,
+          "menu": false
+        }
+      },
+      {
+        "name": "swipe-left-completes",
+        "pass": true,
+        "detail": {
+          "completedAt": 1795555040602,
+          "deletedAt": null
+        }
+      },
+      {
+        "name": "swipe-left-keeps-note",
+        "pass": true,
+        "detail": {
+          "present": true
+        }
+      },
+      {
+        "name": "swipe-left-reopens",
+        "pass": true,
+        "detail": {
+          "completedAt": null,
+          "reopenedAt": 1795555040967
+        }
+      },
+      {
+        "name": "long-press-menu",
+        "pass": true,
+        "detail": {
+          "menu": true,
+          "before": null,
+          "after": null
+        }
+      },
+      {
+        "name": "long-press-mouse-menu",
+        "pass": true,
+        "detail": {
+          "menu": true,
+          "before": null,
+          "after": null
+        }
+      },
+      {
+        "name": "long-press-mouse-hold-keeps-menu",
+        "pass": true,
+        "detail": {
+          "menuDuring": true,
+          "menuAfterRelease": true,
+          "completedAt": null,
+          "deletedAt": null
+        }
+      },
+      {
+        "name": "long-press-bottom-edge",
+        "pass": true,
+        "detail": {
+          "pressY": 396,
+          "menu": {
+            "top": 69,
+            "bottom": 386,
+            "h": 317,
+            "vh": 485
+          },
+          "menuCoversPressPoint": false,
+          "deletedAt": null,
+          "completedAt": null
+        }
+      },
+      {
+        "name": "menu-has-delete",
+        "pass": true,
+        "detail": {
+          "text": "🗑Удалить"
+        }
+      },
+      {
+        "name": "menu-delete-moves-to-trash",
+        "pass": true,
+        "detail": {
+          "deletedAt": 1795555049184,
+          "inTrash": true
+        }
+      },
+      {
+        "name": "delete-shows-girl",
+        "pass": true,
+        "detail": {
+          "visible": true
+        }
+      },
+      {
+        "name": "trash-collapsed-by-default",
+        "pass": true,
+        "detail": {
+          "hidden": true,
+          "count": "Корзина · 1›"
+        }
+      },
+      {
+        "name": "trash-expands",
+        "pass": true,
+        "detail": {
+          "expanded": true,
+          "hasRestore": true,
+          "chev": true
+        }
+      },
+      {
+        "name": "trash-expansion-survives-render",
+        "pass": true,
+        "detail": {
+          "hidden": false
+        }
+      },
+      {
+        "name": "trash-restore-works",
+        "pass": true,
+        "detail": {
+          "deletedAt": null,
+          "visible": true
+        }
+      },
+      {
+        "name": "delete-audit-logged",
+        "pass": true,
+        "detail": {
+          "deleteLogged": true,
+          "menuUiLogged": true
+        }
+      },
+      {
+        "name": "restore-audit-logged",
+        "pass": true,
+        "detail": {
+          "restoreLogged": true
+        }
+      },
+      {
+        "name": "empty-sheet-with-trash",
+        "pass": true,
+        "detail": {
+          "empty": true,
+          "trash": true,
+          "activeLeft": 0
+        }
+      },
+      {
+        "name": "no-handler-errors",
+        "pass": true,
+        "detail": {
+          "count": 0,
+          "messages": []
+        }
+      }
+    ],
+    "errors": [],
+    "pass": true
+  },
+  "consoleErrors": []
+}

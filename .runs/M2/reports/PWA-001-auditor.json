@@ -1,0 +1,62 @@
+{
+  "role": "auditor",
+  "card_id": "M6-PWA-001",
+  "verdict": "APPROVE",
+  "justification": "DoD M6-PWA-001 по коду и автоматическим проверкам выполнен. manifest.webmanifest: id/start_url/scope './', name/short_name/description/lang, display standalone, orientation portrait, background_color/theme_color, иконки 192 any / 512 any / 512 maskable, все src относительные. sw.js: CACHE 'livenotepad-v1'; ASSETS 22 записи (index, manifest, 15 js, 4 png) — все существуют; install addAll+skipWaiting; activate удаление старых кэшей+clients.claim; fetch только GET/same-origin, network-first, навигация кэшируется под './index.html', fallback на index/request, clone. index.html: три link в head и регистрация './sw.js' с updateViaCache:'none' в конце модуля после const Audit (Audit 310, register 1677), ошибка в Audit.error, ветки load/readyState. npm test 217/217 (pwa 7/7), node --check sw.js и inline-модуля (66 585 символов) exit 0. Diff 12/0 в двух хунках, защищённые функции не тронуты; before snapshot = HEAD blob 8ab5b668 (84 211 байт). appHash f767cf23…ecfa совпадает с browser-gate.json; гейт 6/6, consoleErrors [], notes 5, offline reload; все файлы старше гейта. Подкаталог /livenotepad/ резолвится корректно. Остаются внешние проверки (деплой gh-pages, MIME target, установка на Android) и TD-DEV-15…17 (описание деплоя в docs/PWA.md, удаление чужих кэшей origin, доказательная точность) — не блокирующие.",
+  "process_analysis": "Цепочка: worker 00:41:11 -> PWA-гейт 00:41:32 (6/6, pwa-gate.mjs, свежий профиль) -> reviewer 00:45:18/33 APPROVE -> auditor 00:48. На старте аудита reviewer-артефактов ещё не было (появились в 00:45), поэтому проверял независимо; расхождений по существу нет, кроме неточной посылки reviewer TD-PWA-4 (при смене CACHE старый кэш удаляется, накопления прошлых версий нет). Гейт не перезапускал: проверил свежесть (mtime <= 00:40:04 < ts 00:41:32), appHash и сам скрипт (rm -rf профиля, await navigator.serviceWorker.ready, reload до controller, CDP offline, consoleErrors, sha256 appFile). journal.jsonl: только coder-запись PWA, reviewer/auditor-строк нет; logged_at 04:10 при mtime 00:41 — рецидив TD-DEV-9 (новый TD не заводил). Reviewer не зарегистрировал свои 5 TD (registered:false), аудитор завёл TD-DEV-15…17. В 00:45:53 (после reviewer, не автором карты) исправлены docs/PWA.md:27 и scripts/serve.js (.webmanifest) — проверено: MIME localhost теперь application/manifest+json; правки вне карты, uncommitted, должны войти в коммит. README/CHANGELOG/PREVIEW также изменены вне карты (буккипинг Pages, PWA-статус 'в работе' корректен). Коммитов нет. Для закрытия: закоммитить новые файлы и правки, выполнить git subtree push --prefix www origin gh-pages, затем проверить MIME manifest/sw на целевом URL, установку с иконки, standalone и офлайн-перезапуск на Android.",
+  "audit_mode": "process",
+  "written_by": "general",
+  "verified_by_commands": [
+    "npm test -> # tests 217, # pass 217, # fail 0",
+    "node --test test/pwa.test.js -> # tests 7, # pass 7, # fail 0",
+    "node --check www/sw.js -> exit 0",
+    "inline <script type=\"module\"> по маркерам -> chars=66585; node --check C:\\Temp\\opencode\\pwa-inline-audit.mjs -> exit 0",
+    "Get-FileHash -Algorithm SHA256 www/index.html -> f767cf23b681251e4d47e586fdb7e1373d2e37aeb9b2cc3639819dc08e8eecfa (= browser-gate.json appHash)",
+    "Get-FileHash -Algorithm SHA256 www/sw.js -> 088452c66c278485c6f0366ac17a34becac5386f684f325edb256968a0b11a60; manifest -> 62ae16a0e1bd88c59ec9aaf399812801196d6d96c6745d4c399f57fde56f862c; test/pwa.test.js -> cd238d2a88ad72c1780da2d53725b0fdc982fa83c130910079694e2a0d2409a4",
+    "Get-Item mtimes -> index 00:39:54, sw/manifest 00:39:51, test 00:40:04 < gate ts 2026-11-23T21:41:32.474Z (00:41:32+03)",
+    "ConvertFrom-Json browser-gate.json -> stepCount 6, passCount 6, ok true, offline notes 5, consoleErrors []",
+    "git diff -U0 -- www/index.html -> @@ -8,0 +9,3 @@, @@ -1669,0 +1673,9 @@; git diff --numstat -> 12 0",
+    "git hash-object .runs/M2/before/PWA-001/index.html == git rev-parse HEAD:www/index.html -> 8ab5b668b90b3f26eb6b7a6997c2b05e6e9a2585 (84211 bytes)",
+    "node fs.existsSync по ASSETS -> 22/22 существуют; www/js 15 файлов = ASSETS js",
+    "Node URL() для /livenotepad/ -> start/scope/id https://dropingcat.github.io/livenotepad/, icons .../livenotepad/icons/..., sw cache key .../livenotepad/index.html",
+    "PNG IHDR + alpha -> 192x192, 512x512, 512x512, 180x180; colorType 6; alpha углов 255; maskable bbox внутри safe zone",
+    "HEAD http://localhost:8080/manifest.webmanifest -> 200 application/manifest+json; charset=utf-8 (после правки serve.js 00:45:53)",
+    "HEAD https://mdn.github.io/pwa-examples/a2hs/manifest.webmanifest -> 200 application/manifest+json (Pages-платформа; целевой URL ещё не задеплоен)",
+    "HEAD https://dropingcat.github.io/livenotepad/ -> 200, Content-Length 84211, нет rel=manifest/serviceWorker; manifest.webmanifest/sw.js -> 503 (не задеплоено)",
+    "git status -> M README.md, docs/CHANGELOG.md, docs/PREVIEW.md, docs/PWA.md, scripts/serve.js, www/index.html; ?? test/pwa.test.js, www/manifest.webmanifest, www/sw.js",
+    "journal.jsonl tail -> только M6-PWA-001 coder logged_at 2026-11-24T04:10:00+03:00 при mtime отчёта 00:41",
+    "read C:\\Temp\\opencode\\pwa-gate.mjs -> fresh profile rm -rf, await serviceWorker.ready, reload->controller, CDP offline, consoleErrors, sha256 appFile"
+  ],
+  "checks": [
+    { "name": "npm test", "result": "217/217 PASS" },
+    { "name": "node --test test/pwa.test.js", "result": "7/7 PASS" },
+    { "name": "node --check www/sw.js", "result": "exit 0 PASS" },
+    { "name": "inline-модуль по маркерам", "result": "66585 chars, exit 0 PASS" },
+    { "name": "manifest required-поля", "result": "все присутствуют и соответствуют PASS" },
+    { "name": "иконки IHDR", "result": "192/512/512 + apple 180, alpha 255 PASS" },
+    { "name": "ASSETS", "result": "22 записи, все существуют, 15 js PASS" },
+    { "name": "SW network-first/fallback/skipWaiting/claim", "result": "PASS" },
+    { "name": "регистрация после Audit", "result": "Audit 310, register 1677, top-level PASS" },
+    { "name": "diff", "result": "12/0, 2 хунка PASS" },
+    { "name": "snapshot = HEAD", "result": "8ab5b668 = 8ab5b668, 84211 bytes PASS" },
+    { "name": "appHash", "result": "f767cf23… = browser-gate.json PASS" },
+    { "name": "PWA-гейт", "result": "6/6, consoleErrors [], offline notes 5 PASS" },
+    { "name": "свежесть гейта", "result": "файлы старше ts гейта PASS" },
+    { "name": "подкаталог /livenotepad/", "result": "URL() резолвит start/scope/icons/cache key корректно PASS" },
+    { "name": "MIME localhost", "result": "application/manifest+json после правки serve.js PASS" },
+    { "name": "MIME target Pages", "result": "NOT TESTED (нет деплоя)" },
+    { "name": "установка Android", "result": "NOT TESTED (телефонный тест после деплоя)" },
+    { "name": "TD регистрация", "result": "TD-DEV-15, -16, -17 добавлены PASS" }
+  ],
+  "tds": [
+    "TD-DEV-15 (MEDIUM): docs/PWA.md:38 описывает деплой как автоматический при пуше в main, но Pages — ветка gh-pages + git subtree push; docs/PWA.md:27 после правки игнорирует localhost как secure context.",
+    "TD-DEV-16 (LOW): www/sw.js:40-43 при активации удаляет все кэши origin, включая чужие PWA на общем dropingcat.github.io; нужен фильтр по префиксу.",
+    "TD-DEV-17 (LOW): доказательная точность PWA-001 — смещённые номера строк манифеста и Audit (307 vs 310) в отчёте кодера, ложное утверждение о работе SW/офлайн на LAN HTTP, артефакт гейта без хэшей sw.js/manifest и без пути к скрипту."
+  ],
+  "findings": [
+    { "level": 2, "summary": "Неверное описание деплоя Pages и исключение localhost в docs/PWA.md", "action": "TD-DEV-15" },
+    { "level": 2, "summary": "SW удаляет кэши других приложений origin", "action": "TD-DEV-16" },
+    { "level": 2, "summary": "Неточные номера строк и ложное LAN-утверждение в отчёте; артефакт гейта не самодостаточен", "action": "TD-DEV-17" },
+    { "level": 3, "summary": "Деплой и приёмка: закоммитить manifest/sw/test и правки serve.js/PWA.md, subtree push, затем проверить MIME target, установку с иконки, standalone и офлайн на Android", "action": "[ESCALATED] оркестратору/пользователю" }
+  ]
+}

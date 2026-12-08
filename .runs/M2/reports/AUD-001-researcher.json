@@ -1,0 +1,264 @@
+{
+  "role": "researcher",
+  "card_id": "M2-AUD-001",
+  "method": {
+    "static": "Чтение www/index.html (1367 строк), www/js/*, package.json, scripts/serve.js, test/*, план M2, PROBLEMS_REGISTER.md",
+    "commands": [
+      "Select-String clearAll -> index.html:280,1191,1214",
+      "Select-String branchSource -> 6 значений (338,340,349,350,352,353,359,360,387) + classifier.js SEED",
+      "Get-ChildItem .runs -Recurse -Include *.png,*.jpg -> 0",
+      "Test-Path node_modules -> False",
+      "Get-FileHash www/index.html / before/AUD-002 / snapshot -> 4690367F... / 4690367F... / CEE6FC...",
+      "npm test -> tests 94 pass 94 fail 0",
+      "node -e проверки NaN/Invalid Date/toFixed/null.message"
+    ],
+    "browser_experiment": "Chrome 158.0.8127.36 headless + CDP (Node fetch + WebSocket, без зависимостей). Пробник C:\\Temp\\opencode\\idb-probe.html, драйвер C:\\Temp\\opencode\\run-probe.mjs. Встроенный браузер харнесса недоступен ([browser.disconnected]).",
+    "probe_result": {
+      "S1_requestError": {"seq": ["tx.error event: tx.error=null", "count req.error=AbortError", "tx.error event: tx.error=ConstraintError", "tx.abort event: tx.error=ConstraintError"], "settled": {"rejected": "null"}, "dbNotes": ["n1", "n2"]},
+      "S2_syncDataError_noAbort": {"caught": "DataError", "outcome": "complete", "dbNotes": ["new1"]},
+      "S3_syncDataError_abort": {"caught": "DataError", "outcome": "abort", "dbNotes": ["n1", "n2"]},
+      "S4_syncDataCloneError_noAbort": {"caught": "DataCloneError", "outcome": "complete", "dbNotes": ["new1"]},
+      "S5_compositeKey": {"emptyString": "accepted", "readBack": "found", "nullBranch": "threw DataError", "missingBranch": "threw DataError"},
+      "S6_putDuplicate": {"count": 1, "text": "B"},
+      "S7_autoincrement": {"before": [1, 2], "afterImportStripped": [3, 4], "afterKeptIds": [1, 2]},
+      "S8_quota": "not-tested: cannot force quota"
+    }
+  },
+  "answers": [
+    {
+      "id": "Q1",
+      "answer": "Одна readwrite-транзакция по 4 store откатывается целиком только при async-ошибках запросов (error-событие bubble-abort, если не preventDefault). Синхронное исключение из put() (DataError на невалидном keyPath-ключе, DataCloneError) транзакцию НЕ отменяет: она авто-коммитится и clear()+ранее поставленные put() применяются. Значит явный tx.abort() в replaceAll обязателен, иначе DoD AUD-002 недостижим. promTx при падении не-последнего запроса реджектит null (tx.error ещё null в момент события error), а не реальную ошибку. QuotaExceededError трактуется как transaction failure (abort, откат), но эмпирически не проверен.",
+      "evidence": [
+        "www/index.html:238-247 promTx (req.onerror/tx.onerror/tx.onabort)",
+        "www/index.html:280-288 clearAll; :270 putNote; :255 keyPath notes.id",
+        "S2: DataError -> outcome=complete, dbNotes=[new1] (старые n1,n2 потеряны)",
+        "S3: DataError + tx.abort() -> outcome=abort, dbNotes=[n1,n2]",
+        "S4: DataCloneError -> complete, dbNotes=[new1]",
+        "S1: settled.rejected=null; seq: tx.error(null) -> count AbortError -> tx.error(ConstraintError) -> abort; DB после abort цела",
+        "MDN IndexedDB basic terminology: error events bubble и abort-ят транзакцию, если не canceled; транзакция auto-commit при отсутствии новых запросов",
+        "MDN IDBTransaction.error: null, если транзакция не завершена; может быть QuotaExceededError (transaction failure)",
+        "MDN IDBObjectStore.put Exceptions: DataError, DataCloneError, ReadOnlyError, TransactionInactiveError, InvalidStateError (QuotaExceededError в sync-списке нет)"
+      ],
+      "status": "pass",
+      "notes": "QuotaExceededError (пункт c) — spec/MDN-based, [UNVERIFIED] эмпирически."
+    },
+    {
+      "id": "Q2",
+      "answer": "DB.clearAll вызывается ровно в двух местах: importAll (1191) и resetToDefault (1214); определение 280-288. Других потребителей нет (test/ — 0). resetToDefault не использует replaceAll, поэтому частичный/merge replaceAll сам по себе сброс не ломает. Ломают сброс только: удаление/переименование clearAll либо переписывание сброса через частичный replaceAll. Правило: clearAll остаётся; reset = clearAll(4 store) + ровно 5 addNote; запрещено строить сброс на частичном replaceAll. Уточнение: addNote пишет CREATE-лог, поэтому корректное состояние после сброса — 5 заметок + 5 логов, 0 evidence, 0 meta.",
+      "evidence": [
+        "Select-String clearAll по www/index.html, www/js/*.js -> 280 (def), 1191 (importAll), 1214 (resetToDefault)",
+        "test/*.js -> 0 упоминаний clearAll",
+        "www/index.html:1211-1229 resetToDefault (clearAll 1214, seeds 1218, цикл 1219-1222)",
+        "www/index.html:437-465 addNote; :458 addLog CREATE",
+        "www/index.html:279 clearLogs — отдельный метод, не clearAll"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "Q3",
+      "answer": "exportAll: version, schemaVersion, exportedAt, tuning, notes, word_evidence, word_meta, training_log — единственный формат, переносимый без потерь. exportNotes: +count, только notes (частичный). exportLearning: word_evidence+word_meta (частичный). exportLogs: +count, поле logs (НЕ training_log) — импортом не читается; по правилу 2 плана такой файл должен отклоняться, иначе destructive-очистка уничтожит логи. tuning экспортируется, но импортом игнорируется; count игнорируется; version/schemaVersion после round-trip всегда текущие -> предупреждения для файлов приложения не срабатывают. Рекомендация по D1: merge по присутствующим разделам либо destructive с подтверждением, перечисляющим очищаемые разделы; по D2: tuning — опциональный объект, не error.",
+      "evidence": [
+        "www/index.html:1153-1168 exportAll (tuning 1159, training_log 1163)",
+        "www/index.html:1231-1237 exportNotes ({version,schemaVersion,exportedAt,count,notes})",
+        "www/index.html:1239-1251 exportLearning",
+        "www/index.html:1253-1259 exportLogs (поле logs, 1256)",
+        "www/index.html:1170-1209 importAll (читает training_log 1195; tuning/count не читает)",
+        "docs/superpowers/plans/2026-11-23-m2-plan.md:39-51 правила 1-7, warnings, тесты"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "Q4",
+      "answer": "В коде ровно шесть значений branchSource: SEED, NONE, LEARNED_CONFIRMED, LEARNED_PROVISIONAL, TIME_FALLBACK, USER_CORRECTED. Канонический список должен жить в www/js/constants.js (экспорт BRANCH_SOURCES) и импортироваться в www/js/import.js; дублировать список нельзя (дрейф, N-16). branch:'' — легитимное 'без ветки', не 'неизвестное': classify возвращает '' с source NONE; меню 'Убрать ветку' ставит ''; монитор отдельно считает byBranch['']. Валидатор: '' не warning; неизвестное значение branch/branchSource -> warning; null/не-строка -> warning (рендер устойчив).",
+      "evidence": [
+        "www/index.html:338,350 SEED; :340,353,360 NONE; :349 LEARNED_CONFIRMED; :352 LEARNED_PROVISIONAL; :359 TIME_FALLBACK; :387 USER_CORRECTED",
+        "www/js/classifier.js:72,84,108 source SEED",
+        "www/js/constants.js:1-45 — списка branchSource нет, есть TUNING/BRANCHES/BRANCH_KEYS (5 ключей)",
+        "www/index.html:732 data-branch='', :745-747 Corrections.correct(note,'')",
+        "www/index.html:955 byBranch[''] как 'без ветки'",
+        "S5: branch:'' в composite key ['stem','branch'] принят"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "Q5",
+      "answer": "Playwright/Puppeteer не установлены: в package.json нет dependencies/devDependencies, node_modules отсутствует; в .runs 0 изображений. Схема артефакта: .runs/M2/artifacts/<CARD>/<scenario>-<UTC ts>.json (+ опционально .png), поля card, scenario, url, appHash (SHA256 www/index.html), ts, env, steps, expected, domValue, consoleErrors, result, screenshots. Воспроизведение без зависимостей: node scripts/serve.js (:8080) + ручной Chrome/Edge + DevTools (DOM-значение/скриншот) + Get-FileHash; либо headless Chrome/Edge с CDP на встроенных Node fetch+WebSocket (шаблон C:\\Temp\\opencode\\run-probe.mjs). Доказательство для TD-DEV-2: (1) автогейт node --check извлечённого inline-модуля — отдельно, браузерный артефакт его не закрывает; (2) артефакт с appHash проверяемого файла, domValue, доказывающим утверждение, и пустым consoleErrors. Для AUD-007 — по артефакту на каждый сценарий плана (строка 77) с PASS/FAIL. PNG — дополнение, не замена domValue.",
+      "evidence": [
+        "package.json — нет секций dependencies/devDependencies",
+        "Test-Path node_modules -> False",
+        "Get-ChildItem .runs -Recurse -File -Include *.png,*.jpg,*.jpeg,*.webp -> 0",
+        "docs/superpowers/plans/2026-11-23-m2-plan.md:76-79 M2-VERIFY-007 сценарии и DoD",
+        "Chrome 158.0.8127.36 headless + CDP сработал без установки пакетов (run-probe.mjs)",
+        "встроенный браузер сессии: [browser.disconnected]"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "Q6",
+      "answer": "Несущие поля: id (string, keyPath и dataset-сравнения), text (string, trim), createdAt (finite number: сортировка/монитор), completedAt (null|number: live-sheet, closed.sort), dueAt (null|number: DueStateCalculator/formatDue/сортировка), deletedAt (null|number: фильтры листа и корзины), branchConfidence (number, иначе .toFixed бросает TypeError и падает рендер). Ошибки (error): id непустая уникальная строка; text непустой после trim; createdAt/dueAt/completedAt/deletedAt — null|finite number; branchConfidence — число, если есть. Warning: branch ('' разрешено, неизвестное значение), branchSource (6 значений), dueSource, dueConfidence, correctionCount, reopenedAt, editedAt, matchedToken, schemaVersion (≠3). dedup.js хранимые заметки не читает — дедуп импорта = только проверка уникальности id (и дублей (stem,branch)).",
+      "evidence": [
+        "www/index.html:582-591 сортировка (createdAt/dueAt/completedAt)",
+        "www/index.html:633-650 renderNote; :648 (branchConfidence||0).toFixed(2); :643 createdAt",
+        "www/index.html:920-1015 монитор; :988 createdAt; :1001 toFixed; :1003 new Date(createdAt); :1004 completedAt",
+        "www/js/live-sheet.js:4-12; www/js/due-state.js:15-22; www/js/branches.js:5-12",
+        "www/js/dedup.js:1-7 — работает только с state.lastAdd",
+        "node -e: 'abc'-123=NaN; new Date('abc')=Invalid Date; ('abc'||0).toFixed -> TypeError"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "Q7",
+      "answer": "put при дубле id молча перезаписывает (S6: count=1, text=B), поэтому уникальность достижима только в validateImport. branch:'' в composite key ['stem','branch'] валиден (S5: accepted, readBack=found); null/undefined branch -> синхронный DataError. Исходные id логов текущий импорт теряет: снятие id + add -> генератор перенумеровывает (S7: [1,2] -> [3,4]); сохранение id возможно и рекомендуется (S7 afterKeptIds [1,2]), коллизий нет после clear. Цена round-trip: notes/evidence/meta сохраняются, training_log ids меняются (сейчас), tuning не применяется, count/exportedAt игнорируются, version/schemaVersion всегда текущие.",
+      "evidence": [
+        "www/index.html:253-261 keyPath: notes 'id', word_evidence ['stem','branch'], word_meta 'stem', training_log 'id' autoIncrement",
+        "www/index.html:269-288 put/add/clear",
+        "www/index.html:1192-1198 importAll (снятие id у логов 1196, add 1197)",
+        "S5: '' accepted/readBack found; null/missing -> DataError",
+        "S6: put duplicate -> count 1, text B",
+        "S7: before [1,2], afterImportStripped [3,4], afterKeptIds [1,2]",
+        "MDN basic terminology: key types string/date/number/binary/array; пустая строка — валидный строковый ключ"
+      ],
+      "status": "pass"
+    }
+  ],
+  "validation": [
+    {
+      "claim": "N-09: async-ошибки запросов abort-ят транзакцию, sync-исключение (DataError) — нет; без tx.abort() возможен частичный коммит replaceAll",
+      "check": "Эксперимент S2/S3/S4 + MDN IndexedDB",
+      "status": "pass",
+      "evidence": "S2 DataError -> outcome=complete, dbNotes=[new1]; S3 с abort -> abort, [n1,n2]; S4 DataCloneError -> complete, [new1]"
+    },
+    {
+      "claim": "N-11: exportNotes импортируется через importAll и стирает word_evidence/word_meta/training_log",
+      "check": "Чтение кода, детерминированно",
+      "status": "pass",
+      "evidence": "exportNotes 1234 vs clearAll 1191 + циклы 1192-1198: отсутствующие ключи не восстанавливаются"
+    },
+    {
+      "claim": "N-12: правила 1-7 не проверяют типы createdAt/dueAt/completedAt/deletedAt; NaN и Invalid Date",
+      "check": "План 39-46, код 582-591/1003, node -e",
+      "status": "pass",
+      "evidence": "Правило 4 только id/text; node -e: NaN, Invalid Date; строковый deletedAt прячет заметку из листа и корзины (live-sheet 5,11)"
+    },
+    {
+      "claim": "N-15: tx.onerror реджектит tx.error, который может быть null; toast даёт 'Ошибка импорта: undefined'",
+      "check": "Эксперимент S1 + node -e",
+      "status": "fail",
+      "evidence": "Механизм верен: S1 tx.error event с tx.error=null, settled.rejected=null. Следствие неверно: null.message бросает TypeError (Cannot read properties of null), toast не показывается вообще"
+    },
+    {
+      "claim": "N-16: шесть значений branchSource литералами в index.html; в constants.js списка нет",
+      "check": "Select-String + чтение constants.js",
+      "status": "pass",
+      "evidence": "338,340,349,350,352,353,359,360,387; classifier.js 72/84/108 SEED; constants.js только TUNING/BRANCHES/BRANCH_KEYS"
+    },
+    {
+      "claim": "N-17: exportAll пишет tuning и фиксированные version/schemaVersion; tuning игнорируется; exportLogs пишет logs",
+      "check": "Чтение кода",
+      "status": "pass",
+      "evidence": "1156-1163 (tuning 1159, training_log 1163); importAll без tuning; exportLogs 1256 logs; импорт ждёт training_log 1195"
+    },
+    {
+      "claim": "N-22: пустой text планом не запрещён, хотя addNote отсекает; branch:'' легитимно",
+      "check": "План 43, код 437-439/340/745-747, S5",
+      "status": "pass",
+      "evidence": "Правило 4 'text — строка'; addNote 438-439; branch '' из classify/меню; S5 '' принят в composite key"
+    },
+    {
+      "claim": "N-13 (доп.): put при дубле id перезаписывает молча",
+      "check": "S6",
+      "status": "pass",
+      "evidence": "S6: count=1, text=B"
+    },
+    {
+      "claim": "N-14 (доп.): promTx(count) резолвится 0 при осознанной очистке",
+      "check": "Код + семантика IDBObjectStore.count",
+      "status": "pass",
+      "evidence": "count() на пустом store -> 0 (успешный результат); if (!result) ошибочен"
+    }
+  ],
+  "ledger": [
+    {"statement": "sync-исключение put не откатывает транзакцию; tx.abort() откатывает", "source": "Chrome 158 headless, S2/S3/S4", "primary": true, "confirmed": true},
+    {"statement": "async error запроса abort-ит транзакцию, если не отменён", "source": "W3C IDB 3.0 / MDN Basic_Terminology", "primary": false, "confirmed": true},
+    {"statement": "tx.error = null в момент события error незавершённой транзакции", "source": "MDN IDBTransaction.error + S1", "primary": false, "confirmed": true},
+    {"statement": "put бросает sync DataError/DataCloneError; QuotaExceededError не в sync-списке", "source": "MDN IDBObjectStore.put", "primary": false, "confirmed": true},
+    {"statement": "QuotaExceededError — transaction failure (abort)", "source": "MDN IDBTransaction.error", "primary": false, "confirmed": false},
+    {"statement": "'' — валидный ключ; array-key любой длины", "source": "MDN Basic_Terminology + S5", "primary": false, "confirmed": true},
+    {"statement": "put = insert-or-update", "source": "MDN IDBObjectStore.put + S6", "primary": false, "confirmed": true},
+    {"statement": "autoIncrement перенумеровывает без id; явный id сохраняется", "source": "W3C IDB 3.0 + S7", "primary": false, "confirmed": true},
+    {"statement": "clearAll вызывается только из importAll/resetToDefault", "source": "Select-String по www/index.html, www/js/*, test/*", "primary": true, "confirmed": true},
+    {"statement": "шесть значений branchSource", "source": "Select-String + constants.js", "primary": true, "confirmed": true},
+    {"statement": "поля exportAll/exportNotes/exportLearning/exportLogs", "source": "www/index.html:1153-1259", "primary": true, "confirmed": true},
+    {"statement": "правила валидации и DoD AUD-002", "source": "docs/superpowers/plans/2026-11-23-m2-plan.md:34-55", "primary": true, "confirmed": true},
+    {"statement": "несущие поля notes и их потребители", "source": "www/index.html:570-650,920-1015; www/js/*", "primary": true, "confirmed": true},
+    {"statement": "branchConfidence-строка роняет .toFixed", "source": "node -e + код 648/1001", "primary": true, "confirmed": true},
+    {"statement": "нет Playwright/Puppeteer и node_modules", "source": "package.json + Test-Path", "primary": true, "confirmed": true},
+    {"statement": "0 изображений в .runs", "source": "Get-ChildItem", "primary": true, "confirmed": true},
+    {"statement": "before/AUD-002 == текущий www; snapshot == before/AUD-001", "source": "Get-FileHash", "primary": true, "confirmed": true},
+    {"statement": "npm test 94/94", "source": "npm test", "primary": true, "confirmed": true},
+    {"statement": "runtime N-01: битый импорт оставляет пустую БД", "source": "не воспроизводился (нужен UI+файл)", "primary": false, "confirmed": false}
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "level": 2,
+      "what": "branchConfidence не валидируется, а renderNote (648) и монитор (1001) делают (n.branchConfidence||0).toFixed(2); truthy не-число -> TypeError, падает рендер списка и вкладка 'Заметки'",
+      "action": "Правило валидатора: branchConfidence, если присутствует, — конечное число 0..1 (error) или нормализация",
+      "where": "Q6, рекомендации воркеру"
+    },
+    {
+      "id": "F2",
+      "level": 2,
+      "what": "promTx реджектит null (tx.error null в момент tx.error-события), а importAll catch делает err.message -> TypeError: путь сообщения об ошибке импорта не работает",
+      "action": "reject(tx.error || req.error || new Error(...)) в promTx; безопасное форматирование err?.message || err?.name",
+      "where": "N-15 (fail по следствию), рекомендации воркеру"
+    },
+    {
+      "id": "F3",
+      "level": 2,
+      "what": "DoD 'нет частичного импорта' недостижим без try/catch + tx.abort() для sync-исключений; if (result.errors) — always-truthy ловушка; abort нельзя вызывать после await",
+      "action": "Внести abort и errors.length в DoD и негативные тесты",
+      "where": "Q1, рекомендации воркеру"
+    },
+    {
+      "id": "F4",
+      "level": 3,
+      "what": "resetToDefault через addNote создаёт 5 CREATE-логов; корректное состояние после сброса — 5 заметок + 5 логов, а не 'пусто'",
+      "action": "Уточнить правило/тест сброса",
+      "where": "Q2"
+    },
+    {
+      "id": "F5",
+      "level": 3,
+      "what": "Дубли (stem,branch)/stem в файле молча схлопываются put; план требует уникальности только для notes.id",
+      "action": "Warning/error в валидаторе на дубли evidence/meta",
+      "where": "Q7, рекомендации"
+    },
+    {
+      "id": "F6",
+      "level": 3,
+      "what": "exportLogs пишет logs, импорт ждёт training_log; при расширении 'известных массивов' без маппинга возможна потеря логов",
+      "action": "Маппинг logs->training_log (warning) либо отказ; тест 'импорт exportLogs не теряет данные'",
+      "where": "Q3"
+    }
+  ],
+  "recommendations": [
+    {"target": "worker/AUD-002", "text": "replaceAll: try/catch вокруг синхронных циклов, tx.abort() синхронно в catch, без await в циклах, count последним, promTx реджектит tx.error || req.error"},
+    {"target": "worker/AUD-002", "text": "importAll: if (errors.length), безопасное сообщение об ошибке, БД не трогать до validateImport"},
+    {"target": "worker/AUD-002", "text": "Валидатор: createdAt — конечное число (error); completedAt/dueAt/deletedAt — null|number (error); text.trim()!=='' (error); branchConfidence — число (error); id — именно строка (error); дубли (stem,branch) — warning; branch:'' валиден; неизвестные branch/branchSource — warning"},
+    {"target": "worker/AUD-002", "text": "D1: merge по присутствующим разделам либо destructive с подтверждением, перечисляющим очищаемые разделы; logs -> mapping или отказ"},
+    {"target": "worker/AUD-002", "text": "Логи: сохранять исходный id, если целое >=0; иначе генератор"},
+    {"target": "worker/AUD-002", "text": "clearAll не удалять/не менять; resetToDefault не переводить на частичный replaceAll"},
+    {"target": "worker/AUD-002", "text": "Негативные тесты: sync DataError/DataCloneError в середине -> abort; branch:null -> DataError до БД; {notes:[]} -> resolve 0; дубль id -> error; createdAt:'abc' -> error; branchConfidence:'0.9' -> error/нормализация; импорт exportNotes не стирает обучение; reset -> 5 заметок + 5 логов"},
+    {"target": "TD", "text": "F1 и F2 закрыть в AUD-002; если нет — зарегистрировать TD"},
+    {"target": "defer", "text": "Эмпирика QuotaExceededError и автоматизация браузерного гейта (scripts/browser-check.mjs на CDP без зависимостей) — отдельно"},
+    {"target": "user", "text": "D1/D2/D3/D4 остаются; к D4 — снапшот обновить (сейчас CEE6FC..., а before/AUD-002 = текущий 4690367F...)"}
+  ],
+  "limits": [
+    "Встроенный браузер сессии недоступен ([browser.disconnected]); вместо него Chrome 158 headless + CDP — реальный Chromium, но не тот же инстанс, что у пользователя",
+    "QuotaExceededError эмпирически не воспроизведён",
+    "Runtime N-01 (битый импорт через UI) не воспроизводился; вывод из кода",
+    "Доказательства эксперимента лежат вне проекта: C:\\Temp\\opencode\\idb-probe.html, run-probe.mjs, probe-server.mjs"
+  ],
+  "written_by": "general"
+}

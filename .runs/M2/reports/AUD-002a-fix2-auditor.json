@@ -1,0 +1,28 @@
+{
+  "role": "auditor",
+  "card_id": "M2-AUD-002a-fix2",
+  "verdict": "APPROVE",
+  "justification": "Ядро карты выполнено: readSnapshot читает notes/word_evidence/word_meta/training_log одной readonly-транзакцией, 4 getAll() создаются синхронно, await внутри нет, resolve на tx.oncomplete, reject всегда не-null Error; DB.getSnapshot открывает транзакцию на 4 store в режиме readonly (www/index.html:279); importAll переведён с Promise.all четырёх getAll* на DB.getSnapshot (www/index.html:1417), форма аргумента planImport и остальной поток не изменены. npm test 210/210, test/idb.test.js 17/17, node --check idb.js и inline exit 0; appHash гейта 75207c1c… совпадает с SHA-256 текущего index.html, гейт снят после правки (00:32:12 > 00:30:31), 10/10, consoleErrors:[]; битый импорт данные не изменил (logs 31→32) и записал IMPORT result:error; частичный импорт, слияние и идемпотентность PASS. Diff ограничен 3 хунками (+13/−8) в index.html и +24/−0 в idb.js (только readSnapshot); exportAll, Monitor, renderNote, renderTab, WordLearningService, resetToDefault, clearAll, planImport, mergeAll не тронуты. Оговорки: буквальный DoD-пункт «fake-тест: readonly» не выполнен (readonly подтверждён только чтением кода) — TD-DEV-14 LOW, не блокер; «68 901 символ» фактически 68 901 байт / 66 118 code units и диапазон хелпера 51-65 вместо 51-67 — TD-DEV-13; logged_at записи fix2 03:55 при фактических 00:31–00:35 — TD-DEV-9. Вердикта ревьюера на момент аудита нет: карту нельзя закрывать до reviewer APPROVE и записи в журнале (F-4).",
+  "process_analysis": "Артефакты на месте: отчёт кодера AUD-002a-fix2.md (mtime 00:31:41), browser-gate.json (00:32:12), before-снапшот, запись coder в journal.jsonl. Before fix2 (FD4DF2D9…) совпадает со снапшотом одобренного AUDIT-001 — зависимость «после AUDIT-001» соблюдена; гейт снят на текущем appHash уже после отчёта, то есть оркестратором, а не кодером (кодер честно указал «гейт не запускался»). Нарушения процесса: (1) нет вердикта ревьюера fix2 (ни .md/.json, ни записи reviewer в журнале) — вход §3.3 контракта 06 неполон, аудит выполнен параллельно по указанию постановки и является промежуточным; (2) logged_at coder-записи 03:55 в будущем относительно системного 00:35 и mtime артефактов — TD-DEV-9; (3) журнал приписал браузерный гейт coder-записи, хотя по mtime его запускал оркестратор после отчёта — атрибуция неверна (F-5); (4) JSON-вердикта кодера нет, как и у предыдущих fix-отчётов. Роль кодера соблюдена: гейт не запускал, TD/план/чужие отчёты не менял (mtime PROBLEMS_REGISTER.md 00:27:24 и плана 00:04:30 старше правки 00:30:31). Содержательная часть карты готова; для закрытия нужны независимый reviewer APPROVE и корректная запись журнала о гейте.",
+  "audit_mode": "process",
+  "written_by": "general",
+  "verified_by_commands": [
+    "npm test",
+    "node --test test/idb.test.js",
+    "node --check www/js/idb.js",
+    "node C:\\Temp\\opencode\\audit-fix2-measure.mjs",
+    "node C:\\Temp\\opencode\\audit-fix2-lines.mjs",
+    "node --check C:\\Temp\\opencode\\audit-fix2-inline.mjs",
+    "Get-FileHash -Algorithm SHA256 www/index.html",
+    "Get-FileHash -Algorithm SHA256 .runs/M2/before/AUD-002a-fix2/index.html",
+    "Get-FileHash -Algorithm SHA256 .runs/M2/snapshot/index.html",
+    "git diff --no-index --stat -- .runs/M2/before/AUD-002a-fix2/index.html www/index.html",
+    "git diff --no-index -U2 -- C:\\Temp\\opencode\\audit-002a-idb.bak www/js/idb.js",
+    "Get-Content .runs/M2/artifacts/AUD-002a-fix2/browser-gate.json",
+    "Get-Content C:\\Temp\\opencode\\gate-aud-002a-expr.js",
+    "Get-ChildItem .runs/M2/reports/AUD-002a-fix2*",
+    "Get-ChildItem .runs/M2/artifacts/AUD-002a-fix2/*",
+    "Get-Content .runs/M2/journal.jsonl",
+    "Select-String -Path test -Pattern 'readonly|index\\.html|getSnapshot'"
+  ]
+}

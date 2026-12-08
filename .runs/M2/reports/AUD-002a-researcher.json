@@ -1,0 +1,282 @@
+{
+  "role": "researcher",
+  "card_id": "M2-AUD-002a",
+  "written_by": "general",
+  "revision_pinned": {
+    "tested_index_hash": "sha256:758824124e0507a8e30f61f37dc7c902c9e121b3034cb285b0891a3d2d8e390b",
+    "note": "Во время аудита www/index.html правился AUDIT-001 (хэш дрейфовал: 7588241 -> 2c51b99a -> 45f9781b -> 53B7946 -> d98d16b1). Тела exportAll/exportNotes/exportLearning/exportLogs/importAll/downloadJSON идентичны зафиксированной ревизии; функции сдвинуты на +100 строк. getSnapshot в текущем файле отсутствует.",
+    "tests_current": "npm test -> # tests 194 # pass 194 # fail 0 (было 171 в 002a; +23 audit.test.js от AUDIT-001)"
+  },
+  "answers": [
+    {
+      "id": "Q1",
+      "answer": "crypto.subtle.digest('SHA-256') есть в Chrome 158 на http://localhost:8080, на file:// и в Node 22 (node:crypto и crypto.webcrypto); hex совпал побайтово. В небезопасном контексте http://192.168.1.100:8080 (открытие с телефона по LAN) isSecureContext=false и crypto.subtle отсутствует; crypto.randomUUID тоже отсутствует, crypto.getRandomValues работает, приложение грузится. На file:// приложение как ES-модуль не загружается (CORS), т.е. сценарий экспорта из file:// в Chrome не существует, хотя crypto там secure. Сравнение hex: строка 'sha256:' + lowercase hex, строгое равенство; timing-safe не нужен. Хэшировать UTF-8 байты (TextEncoder / update(s,'utf8')), не UTF-16: для русского текста длины различаются (391 code unit vs 399 байт).",
+      "evidence": [
+        "C:\\Temp\\opencode\\art\\a2-q1-http.json: hasSubtleDigest=true, isSecureContext=true, digest-x=2d711642...1a4881 (== node), consoleErrors=[]",
+        "C:\\Temp\\opencode\\art\\a2-q1-loopback.json: http://127.0.0.1:8080 isSecureContext=true, hasSubtleDigest=true, тот же hex",
+        "C:\\Temp\\opencode\\art\\a2-q1-filetmp.json: protocol=file:, isSecureContext=true, hasSubtleDigest=true, тот же hex",
+        "C:\\Temp\\opencode\\art\\a2-q1-appfile.json: app-module-loaded pass=false, listHtmlLen=0",
+        "C:\\Temp\\opencode\\art\\a2-q1-lan.json: http://192.168.1.100:8080 isSecureContext=false, hasSubtleDigest=false, randomUUID='crypto.randomUUID is not a function'",
+        "C:\\Temp\\opencode\\art\\a2-q1-lan-fallback.json: getRandomValues работает, app-booted-over-lan-http pass=true",
+        "C:\\Temp\\opencode\\a2-q1-node.mjs: sha256(x)=2d711642...1a4881, equal with subtle=true"
+      ],
+      "unverified": "WebView/Capacitor M6 (нет сборки); ожидание: https://localhost или capacitor://localhost = secure context, нужен замер",
+      "status": "pass"
+    },
+    {
+      "id": "Q2",
+      "answer": "Эталон: рекурсивная канонизация. null -> 'null'; number: reject NaN/Infinity, -0 -> '0', иначе JSON.stringify (ECMAScript shortest round-trip); string -> JSON.stringify; boolean -> true/false; array -> порядок сохраняется, undefined-элемент reject; object -> Object.keys filter(v[k]!==undefined).sort() (UTF-16 code unit, не localeCompare), ключи и значения рекурсивно; прочие типы reject. Unicode не нормализовать: NFC и NFD (й = U+0439 vs и+U+0306) это разные данные и разные хэши. Хэш = SHA-256 по UTF-8 байтам, 'sha256:'+hex. Свойство перестановки ключей на любом уровне проверено 300 случайными вложенными объектами с кириллицей; массивы намеренно упорядочены.",
+      "evidence": [
+        "C:\\Temp\\opencode\\a2-canon.mjs, C:\\Temp\\opencode\\a2-q2.test.mjs: node --test -> # tests 11 # pass 11 # fail 0",
+        "C:\\Temp\\opencode\\art\\a2-q2-browser.json: 7/7; canonicalLen=391, UTF-8 399 байт",
+        "кросс-проверка Node/браузер: sha256=0abaac6f02ba297337b02dc855a2aa4feba20bc2da25d619742e7c9646cffc1f в обоих",
+        "known answer: '{\"a\":2,\"b\":1}' -> d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+        "pretty-print vs compact после JSON.parse дают одинаковый хэш (тест)"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "Q3",
+      "answer": "Хэшировать только data (канонический JSON). Байты файла хэшировать нельзя: импортёр их не воспроизведёт (pretty-print, порядок ключей, \\uXXXX, BOM, переводы строк). data+манифест избыточно: всё, что влияет на импорт, либо в data, либо ловится тремя инвариантами: (1) counts[key]===data[key].length и нет лишних ключей; (2) mode==='full' <=> ровно 4 секции; (3) sections (карта присутствия) <=> ключи data. Проверено на 12 правках: текст/поле записи и неизвестное поле -> error checksum; counts/sections/mode (в т.ч. подделка mode=full на partial) -> error инварианта; exportedAt/tuning/exportId/schemaVersion -> ok. Цена: 3.5 МБ (5000 заметок + 20000 логов) канонизация 149 мс + digest 8 мс; 12 МБ 366+27 мс; добавление counts+mode в хэш +0.5 мс.",
+      "evidence": [
+        "C:\\Temp\\opencode\\art\\a2-q5-result.json: сценарии A..L, все совпали с ожиданием",
+        "C:\\Temp\\opencode\\a2-q3-scenarios.mjs: 12 правок манифеста/данных, результат в отчёте",
+        "C:\\Temp\\opencode\\a2-q3-bench.mjs: замеры канонизации/дайджеста"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "Q4",
+      "answer": "Политика §7.2/§14.4 рабочая: отсутствие checksum -> warning, несовпадение -> error до любой записи. Безопасный путь ручной правки есть: (1) удалить поле checksum -> файл становится 'без checksum' -> warning + подтверждение -> импорт (проверено, правка применилась); (2) рекомендуемый UX 002b: при несовпадении показывать error + кнопку 'Импортировать без проверки — только объединить' (никогда replace, лог IMPORT result:ok checksum:skipped) — защита по умолчанию сохраняется. Не делать авто-игнор и приём повреждённого файла в replace. При error БД не меняется: importAll возвращается по validation.errors.length до чтения БД (index.html 1186-1190 в ревизии 7588241), validateImport чистая. Эмуляция на реальной IndexedDB: mismatch -> wrote=false, counts 3 не изменились, текст заметки прежний.",
+      "evidence": [
+        "C:\\Temp\\opencode\\art\\a2-q4.json: 7/7; B-mismatch-blocks-import, B-db-unchanged, A-missing-checksum-warns-and-imports, D-partial-no-checksum-warns, E-recovery-by-removing-checksum",
+        "www/index.html (rev 7588241) 1186-1190: return по errors до чтения БД",
+        "www/js/import.js:56-227: validateImport чистая, без DOM/IndexedDB",
+        "дизайн §7.2:154/160, §14.4:305"
+      ],
+      "note": "В продуктовом коде 002a проверки checksum ещё нет (план 002a: checksum — карта 002b); подтверждено структурой потока + симуляцией",
+      "status": "pass"
+    },
+    {
+      "id": "Q5",
+      "answer": "Фактические поля: exportAll = version, schemaVersion, exportedAt, tuning, notes, word_evidence, word_meta, training_log (8); exportNotes = version, schemaVersion, exportedAt, count, notes (5); exportLearning = version, schemaVersion, exportedAt, word_evidence, word_meta (5, без count); exportLogs = version, schemaVersion, exportedAt, count, logs (5). Формата 4 (format/formatVersion/exportId/mode/sections/counts/checksum) сейчас нет ни в одном экспортёре. sections — НЕ дубль counts: DoD плана 002b уже решил boolean-карту присутствия, counts — длины; пример дизайна §6 (одинаковые числа в обоих) ошибочен, править нужно дизайн. Коллизия имён: validateImport возвращает sections = содержимое (import.js:59); манифестный sections — другое, переименовать внутренний результат в content. Прототип buildExport на всех 4 кнопках: full 5/3/2/12; partial notes 5; partial learning 3/2; partial logs 12; текущий validateImport принимает все 4 без errors, но с ложными warnings tuning и schemaVersion 4 вместо 3; предложенный валидатор — 0 errors/0 warnings. exportLogs должен писать training_log.",
+      "evidence": [
+        "www/index.html (rev 7588241) 1151-1166, 1278-1284, 1286-1298, 1300-1306; тела идентичны текущему файлу",
+        "C:\\Temp\\opencode\\art\\out\\exportAll|exportNotes|exportLearning|exportLogs-format4-plan-sections.json",
+        "C:\\Temp\\opencode\\art\\a2-q5-result.json, C:\\Temp\\opencode\\art\\a2-q7-result.json",
+        "docs\\superpowers\\plans\\2026-11-23-m2-plan.md:71 (sections = карта присутствия boolean, counts = длины)",
+        "docs\\superpowers\\specs\\2026-11-23-import-export-design.md:109-110 (дубль), :125 (training_log)"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "Q6",
+      "answer": "Писать только training_log, logs не дублировать. Эмуляция старого importAll 1:1 (снапшот 1182-1198) на реальной IndexedDB: файл формата 4 (data вложен) при сиде 3 заметки/2 лога -> clearAll и 0/0/0/0 (файл принят как 0 заметок, база стёрта); старый файл exportLogs ({logs:[...]}) -> тоже 0/0/0/0, потому что старый код вообще не читает logs. Значит дублирование logs старую сборку не спасает, обратная совместимость вниз через ключ невозможна. Текущий валидатор оба файла принимает корректно (формат 4: 2/1/1/2; legacy logs: training_log=1 + warning logs -> training_log). Меры: новый файл всегда training_log; legacy logs принимать; релиз-нота о несовместимости вниз; откат только через backup/снапшот; при одновременных logs и training_log оставить warning 'logs отброшен'.",
+      "evidence": [
+        "C:\\Temp\\opencode\\art\\a2-q6.json: 8/8; legacy-import-format4-result={notes:0,evidence:0,meta:0,logs:0} при сиде 3/0/0/2; legacy-import-legacy-logs-result то же; current-validator-* корректны",
+        ".runs\\M2\\before\\AUD-002a\\index.html:1182-1198 (старый обработчик читает только data.notes/word_evidence/word_meta/training_log)",
+        "www/js/import.js:79-97 (алиас logs), test/import.test.js:173,223"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "Q7",
+      "answer": "mode достаточно только как одно из трёх условий. Нужны: (1) схема — replace допустим только при mode==='full' и всех 4 секциях, mode обязан соответствовать набору секций (подделка mode=full на partial ловится инвариантом); (2) UI — для partial кнопка 'Заменить всё' отсутствует/disabled, для full двойной confirm с перечислением удаляемого + backup; (3) пайплайн — повторная проверка в момент записи (if replace && mode!=='full' throw), т.к. UI-гард обходится. При попытке replace на partial: блок до чтения БД, БД не меняется, событие IMPORT error (002c). double-confirm вместо ошибки хуже. Legacy-файл без mode — только merge. В 002b replace вообще не реализуется: backup store появляется в 002d.",
+      "evidence": [
+        "C:\\Temp\\opencode\\art\\a2-q7-result.json: canReplace(exportAll)=true, partial*=false, legacy=false; attempt(partial,replace) blocked=true errors=['replace запрещён: mode=partial']; подделка mode=full -> error 'mode: full не соответствует набору секций (partial)'",
+        "docs\\superpowers\\plans\\2026-11-23-m2-plan.md:71 (002b без replace) и :87 (002d replace + backup)",
+        "дизайн §7.4:172-176, §14.1:302"
+      ],
+      "status": "pass"
+    },
+    {
+      "id": "Q8",
+      "answer": "Работают оба варианта на Chrome 158.0.8127.36 headless=new без npm-зависимостей. A: Browser.setDownloadBehavior {behavior:'allow', downloadPath, eventsEnabled:true} (browser-level WS) + клик #monExportAll -> файл реально на диске (livenotepad-full-2026-11-23T20-55-06.json, 5808 Б), парсится, поля на месте. B: перехват URL.createObjectURL + HTMLAnchorElement.prototype.click -> Blob, blob.text() даёт JSON, имя livenotepad-full-....json, страница не навигируется; нужна только page-сессия. Рекомендация: B основной (портативно, без гонки недописанного файла), A дополнительный шаг на полный экспорт. Артефакт: stepCount=11, passCount=11, appHash=sha256:758824124e0507a8e30f61f37dc7c902c9e121b3034cb285b0891a3d2d8e390b.",
+      "evidence": [
+        "C:\\Temp\\opencode\\art\\a2-q8-download.json: steps A-Browser.setDownloadBehavior, A-monitor-opened, A-export-clicked, A-file-appeared, A-file-json-parses, A-field-shape-002a, B-blob-captured, B-anchor-click-intercepted, B-download-name, B-text-parses, B-no-page-navigation — все pass, consoleErrors=[]",
+        "C:\\Temp\\opencode\\a2-q8-download.mjs"
+      ],
+      "unverified": "iOS Safari / WebView: a.download и Blob ведут себя иначе, зона M6",
+      "status": "pass"
+    },
+    {
+      "id": "Q9",
+      "answer": "Поднять CURRENT_SCHEMA_VERSION до 4 и принимать 3 и 4; formatVersion валидировать отдельно; note.schemaVersion не сравнивать с версией файла и не переписывать. Матрица 4x3 (schemaVersion 2/3/4/absent x formatVersion absent/4/5): errors нет ни в одной клетке. Warnings: 4/4 — тишина; 3/* — 'schemaVersion 3 (легаси-схема), данные совместимы'; 2/* — 'старая схема, проверьте поля'; absent — 'schemaVersion отсутствует (legacy)'; formatVersion absent — 'legacy-файл'; 5 — 'новее поддерживаемого 4'; не целое/format!=livenotepad-export — warning. mode несоответствие набору секций, sections/counts расхождение, checksum mismatch — error. note.schemaVersion 3/4/absent — молча (версия записи), не целое — warning. DB v1->v2 с schemaVersion файла не связано. Сейчас formatVersion не проверяется вообще (grep пуст), а schemaVersion сравнивается с 3 (import.js:7,75-77), поэтому каждый файл 002b получает ложный warning 'schemaVersion: 4 вместо 3'.",
+      "evidence": [
+        "C:\\Temp\\opencode\\art\\a2-q9-result.json: 12 клеток матрицы + extras",
+        "C:\\Temp\\opencode\\a2-q9-run.mjs",
+        "www/js/import.js:7,75-77; grep по www/test: checksum|canonical|formatVersion|exportId — пусто",
+        "дизайн §6:104, §10:268; план 002b:71 (schemaVersion:4)"
+      ],
+      "status": "pass"
+    }
+  ],
+  "validation": [
+    {
+      "id": "A-09",
+      "claim": "exportAll читает 4 store четырьмя отдельными await -> torn snapshot; предложить DB.getSnapshot() одной readonly-транзакцией и тест на fake",
+      "verdict": "pass",
+      "refinement": "Подтверждено: DB.getAll* каждый открывает свою readonly-транзакцию (261-269). Torn-демо на fake-IDB: 4 транзакции, заметка не попала, её лог попал (notes:1, logs:2). getSnapshot одной транзакцией на 4 store консистентен (2/2 теста). Поправка: 'внести в DoD' уже сделано — план 002b:71 содержит DB.getSnapshot(); открыт только текст дизайна §6/§7.",
+      "evidence": ["www/index.html (rev 7588241) 1151-1166, 261-269", "C:\\Temp\\opencode\\a2-a09.test.mjs -> # tests 2 # pass 2"]
+    },
+    {
+      "id": "A-10",
+      "claim": "Контракт checksum недоопределён (глубина сортировки, массивы, числа, Unicode, объект хэширования, повторная канонизация)",
+      "verdict": "pass",
+      "refinement": "Подтверждено: дизайн §6:124 задаёт только 'JSON.stringify с сортировкой ключей'; в репозитории нет ни canonicalJson, ни checksum (grep пуст). Все пункты закрыты ответами Q2-Q4 + known-answer vectors.",
+      "evidence": ["дизайн §6:124", "grep checksum|canonical по www и test — пусто", "C:\\Temp\\opencode\\a2-q2.test.mjs (11/11)"]
+    },
+    {
+      "id": "A-11",
+      "claim": "Три версии смешаны; файл формата 4 сразу получит warning",
+      "verdict": "pass",
+      "refinement": "Подтверждено эмпирически: все 4 файла формата 4 -> warning 'schemaVersion: 4 вместо 3' (+tuning). Дополнение: formatVersion не проверяется вообще — файл с formatVersion:99 проходит молча. Решение и матрица — Q9.",
+      "evidence": ["www/js/import.js:7,75-77", "C:\\Temp\\opencode\\art\\a2-q5-result.json", "C:\\Temp\\opencode\\art\\a2-q9-result.json", "дизайн §6:104, §10:268"]
+    },
+    {
+      "id": "A-12",
+      "claim": "sections и counts в §6 идентичны; неясно, карта присутствия или дубль; коллизия с validation.sections",
+      "verdict": "pass",
+      "refinement": "Пример §6 действительно дублирует counts, коллизия имён реальная. Но решение уже принято планом 002b:71: sections = boolean-карта присутствия, counts = длины. Исправить нужно дизайн §6; блокировки 002b нет.",
+      "evidence": ["дизайн §6:109-110", "www/js/import.js:59", "docs\\superpowers\\plans\\2026-11-23-m2-plan.md:71"]
+    },
+    {
+      "id": "A-15",
+      "claim": "Fallback 'нет crypto.subtle -> нет checksum' делает экспорт непроверяемым; file:// vs localhost vs WebView не измерено",
+      "verdict": "pass",
+      "refinement": "Усилено: localhost/file:// — subtle есть; LAN-http с телефона (http://192.168.1.100:8080) — isSecureContext=false, subtle и randomUUID отсутствуют, приложение работает. Fallback срабатывает именно в сценарии проверки с телефона. file:// для приложения нерелевантен (модуль не грузится). WebView/M6 — [UNVERIFIED]. Severity minor -> MEDIUM; лечится JS-fallback SHA-256 (getRandomValues доступен в insecure).",
+      "evidence": ["C:\\Temp\\opencode\\art\\a2-q1-lan.json", "C:\\Temp\\opencode\\art\\a2-q1-lan-fallback.json", "C:\\Temp\\opencode\\art\\a2-q1-appfile.json"]
+    },
+    {
+      "id": "A-16",
+      "claim": "Событие IMPORT без fileHash; в 002b хэширование появится",
+      "verdict": "pass",
+      "refinement": "Поля сейчас: ts,type:'IMPORT',mode:'merge',source:'ui',result:'ok',counts (ok) / result:'error',details (error); нет fileHash, eventId, backupId, exportId. 'Не покрыт ни одним TD' верно, но покрыт DoD 002b ('IMPORT пишет fileHash') — это задача, не пробел. Предложение: fileHash = sha256 hex байтов файла (не canonical data) + exportId из манифеста.",
+      "evidence": ["www/index.html (rev 7588241) 1195-1204, 1235", "дизайн §5.1:86, §7.1:142", "docs\\superpowers\\plans\\2026-11-23-m2-plan.md:71"]
+    }
+  ],
+  "ledger": [
+    { "answer": "Q1", "source_type": "experiment", "source": "C:\\Temp\\opencode\\art\\a2-q1-*.json + a2-q1-node.mjs", "confirmed_primary": true },
+    { "answer": "Q1", "source_type": "code", "source": "www/index.html:531 (fallback randomUUID), www/js/audit.js:30-34", "confirmed_primary": true },
+    { "answer": "Q2", "source_type": "experiment", "source": "a2-q2.test.mjs 11/11, art/a2-q2-browser.json 7/7, hash 0abaac6f...", "confirmed_primary": true },
+    { "answer": "Q3", "source_type": "experiment", "source": "art/a2-q5-result.json, a2-q3-scenarios.mjs, a2-q3-bench.mjs", "confirmed_primary": true },
+    { "answer": "Q4", "source_type": "code+experiment", "source": "www/index.html 1186-1190 (rev), art/a2-q4.json 7/7", "confirmed_primary": true },
+    { "answer": "Q4", "source_type": "spec", "source": "дизайн §7.2:154,160; §14.4:305", "confirmed_primary": true },
+    { "answer": "Q5", "source_type": "code", "source": "www/index.html 1151-1166,1278-1306 (rev); тела совпадают с текущим файлом", "confirmed_primary": true },
+    { "answer": "Q5", "source_type": "plan", "source": "docs\\superpowers\\plans\\2026-11-23-m2-plan.md:71", "confirmed_primary": true },
+    { "answer": "Q6", "source_type": "code+experiment", "source": ".runs\\M2\\before\\AUD-002a\\index.html:1182-1198; art/a2-q6.json 8/8", "confirmed_primary": true },
+    { "answer": "Q7", "source_type": "experiment+plan", "source": "art/a2-q7-result.json; план 002b:71 vs 002d:87", "confirmed_primary": true },
+    { "answer": "Q8", "source_type": "experiment", "source": "art/a2-q8-download.json (11/11, appHash 7588241...)", "confirmed_primary": true },
+    { "answer": "Q9", "source_type": "experiment+code", "source": "art/a2-q9-result.json; www/js/import.js:7,75-77; дизайн §6, §10", "confirmed_primary": true },
+    { "answer": "A-09", "source_type": "code+test", "source": "www/index.html 261-269,1151-1166; a2-a09.test.mjs 2/2", "confirmed_primary": true },
+    { "answer": "A-16", "source_type": "code", "source": "www/index.html 1195-1204,1235", "confirmed_primary": true }
+  ],
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "MAJOR",
+      "title": "Старая сборка на файле формата 4 стирает базу",
+      "evidence": "art/a2-q6.json: сид 3 заметки/2 лога -> после эмуляции legacy importAll 0/0/0/0; секции на верхнем уровне отсутствуют",
+      "impact": "полная потеря данных при откате на сборку до 002a",
+      "recommendation": "релиз-нота/версионный гейт; откат только через backup/снапшот; не делать legacy-зеркало секций"
+    },
+    {
+      "id": "F-2",
+      "severity": "MAJOR",
+      "title": "Импорт читает текущее состояние 4 отдельными транзакциями",
+      "evidence": "www/index.html (rev 7588241) 1208-1213 Promise.all + DB.getAll* 261-269; fake-демо A-09",
+      "impact": "план слияния по несогласованному состоянию; вместе с полной перезаписью строк — окно lost update",
+      "recommendation": "использовать DB.getSnapshot() и в importAll; тест на fake-IDB; отразить в DoD 002b/002c"
+    },
+    {
+      "id": "F-3",
+      "severity": "MAJOR",
+      "title": "В LAN-http нет crypto.subtle и randomUUID",
+      "evidence": "art/a2-q1-lan.json (isSecureContext=false, hasSubtleDigest=false), art/a2-q1-lan-fallback.json (getRandomValues ok, app booted)",
+      "impact": "экспорт с телефона по Wi-Fi без checksum -> вечный warning; DoD 'checksum проверен' недостижим",
+      "recommendation": "JS-fallback SHA-256 в export-format.js или https для M6"
+    },
+    {
+      "id": "F-4",
+      "severity": "MEDIUM",
+      "title": "Дизайн §6 противоречит плану 002b по sections",
+      "evidence": "дизайн §6:109-110 vs план 002b:71 (boolean-карта)",
+      "impact": "кодер может реализовать дубль counts",
+      "recommendation": "привести §6 к плану до диспатча"
+    },
+    {
+      "id": "F-5",
+      "severity": "MEDIUM",
+      "title": "Рекомендации A-09/A-16 уже в DoD 002b",
+      "evidence": "план 002b:71 содержит getSnapshot, fileHash, exportLogs->training_log",
+      "impact": "риск двойной работы/ложного 'пробела'",
+      "recommendation": "не дублировать; в отчётах ссылаться на DoD"
+    },
+    {
+      "id": "F-6",
+      "severity": "MEDIUM",
+      "title": "Манифест не проверяется текущим валидатором",
+      "evidence": "grep formatVersion/sections/counts/mode — пусто; art/a2-q9-result.json extras",
+      "impact": "лживые counts/sections/mode и formatVersion:99 принимаются",
+      "recommendation": "инварианты Q3 + правила Q9 в 002b"
+    },
+    {
+      "id": "F-7",
+      "severity": "LOW",
+      "title": "revokeObjectURL сразу после click",
+      "evidence": "www/index.html (rev 7588241) 1148; в Chrome 158 работает (Q8)",
+      "impact": "риск на iOS/WebView до старта скачивания",
+      "recommendation": "setTimeout(revoke, 0); проверить в M6"
+    },
+    {
+      "id": "F-8",
+      "severity": "LOW",
+      "title": "counts события IMPORT = весь plan.stats",
+      "evidence": "www/index.html (rev) 1235; §7.6:236 ожидает числовые counts",
+      "impact": "раздувание журнала, несоответствие §7.6 (TD-DEV-6/A-03)",
+      "recommendation": "числовые counts в 002c"
+    },
+    {
+      "id": "F-9",
+      "severity": "LOW",
+      "title": "Полный файл с пустыми секциями валиден и в replace сотрёт всё",
+      "evidence": "test/import.test.js 'пустые массивы валидны'; дизайн §7.2",
+      "impact": "тихая потеря данных в 002d",
+      "recommendation": "в 002d доп. подтверждение при incoming total=0 и непустой базе"
+    },
+    {
+      "id": "F-10",
+      "severity": "PROCESS",
+      "title": "Параллельная правка www/index.html во время аудита",
+      "evidence": "хэши 7588241 -> 2c51b99a -> 45f9781b -> 53B7946 -> d98d16b1; сдвиг экспортёров +100 строк",
+      "impact": "номера строк в отчётах плывут",
+      "recommendation": "все отчёты 002b+ с appHash; ссылки 'функция + hash'"
+    },
+    {
+      "id": "F-11",
+      "severity": "LOW",
+      "title": "На старте приложения ошибка [audit] DB addLog failed: DB not initialized (ревизия d98d16b1, AUDIT-001)",
+      "evidence": "C:\\Temp\\opencode\\art\\a2-boot-localhost.json: consoleErrors=[{source:'console',text:'[audit] DB addLog failed: Error: DB not initialized ...'}]; воспроизведено также на http://127.0.0.1:8080",
+      "impact": "DoD AUDIT-001 требует консоль без ошибок; браузерный гейт с consoleErrors:[] не пройдёт. Вне карты 002a.",
+      "recommendation": "передать оркестратору AUDIT-001: Audit.log до DB.init -> очередь/flush после DB.isReady()"
+    }
+  ],
+  "recommendations": [
+    { "id": "R1", "for": "Q1/A-15", "text": "digest с инъекцией: crypto.subtle, при отсутствии — чистый JS SHA-256; гейт на LAN-IP обязан видеть checksum" },
+    { "id": "R2", "for": "Q2/A-10", "text": "canonicalJson по Q2 (code-unit sort, массивы как есть, undefined drop/throw, NaN reject, -0->0, без normalize, UTF-8) + known-answer d3626ac3... и 0abaac6f..." },
+    { "id": "R3", "for": "Q3", "text": "checksum только по canonical data + инварианты counts/mode/sections как errors; байты файла не хэшировать" },
+    { "id": "R4", "for": "Q4", "text": "нет checksum -> warning; mismatch -> error до записи; recovery-кнопка 'импорт без проверки, только merge' + удаление checksum" },
+    { "id": "R5", "for": "Q5/A-12", "text": "манифест по DoD: sections boolean-карта, counts длины, data только присутствующие; не смешивать с validation.sections" },
+    { "id": "R6", "for": "Q6", "text": "только training_log; logs не дублировать; релиз-нота о несовместимости вниз; legacy logs принимать" },
+    { "id": "R7", "for": "Q7", "text": "replace только 002d, только mode==='full', двойной confirm + backup, guard в UI и в пайплайне; partial/legacy -> merge-only" },
+    { "id": "R8", "for": "Q8", "text": "гейт: перехват createObjectURL/click как основной + Browser.setDownloadBehavior как доп. шаг; stepCount/passCount/appHash в артефакте" },
+    { "id": "R9", "for": "Q9/A-11", "text": "CURRENT_SCHEMA_VERSION=4, SUPPORTED=[3,4], отдельная валидация formatVersion, note.schemaVersion не трогать, тест на 12 клеток" },
+    { "id": "R10", "for": "A-09/F-2", "text": "DB.getSnapshot() одной readonly-транзакцией в экспорте и в импорте; fake-тест: 4 store, readonly, count последним" },
+    { "id": "R11", "for": "A-16", "text": "IMPORT пишет fileHash = sha256 байтов файла + exportId из манифеста; error-событие с details" },
+    { "id": "R12", "for": "F-9", "text": "в 002d защита от replace пустым снимком при непустой базе" }
+  ],
+  "answered": 9,
+  "failed": 0,
+  "not_tested": 1,
+  "not_tested_items": ["WebView/Capacitor M6: crypto.subtle/randomUUID/скачивание (нет сборки)"]
+}

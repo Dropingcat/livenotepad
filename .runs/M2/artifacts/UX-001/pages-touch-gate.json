@@ -1,0 +1,70 @@
+{
+  "url": "https://dropingcat.github.io/livenotepad/",
+  "ts": "2026-11-24T21:17:51.763Z",
+  "appFile": "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\index.html",
+  "appHash": "sha256:8268dc14605ad62d41039792b5936de8ad4b3aa768662f3afd274a94bdcb464b",
+  "stepCount": 7,
+  "passCount": 7,
+  "steps": [
+    {
+      "name": "app-loaded",
+      "pass": true,
+      "detail": {
+        "ready": "complete"
+      }
+    },
+    {
+      "name": "seeds-present",
+      "pass": true,
+      "detail": {
+        "count": 5
+      }
+    },
+    {
+      "name": "real-touch-tap-completes",
+      "pass": true,
+      "detail": {
+        "startedOpen": true,
+        "completedAt": 1795555068385,
+        "reopenedAt": null
+      }
+    },
+    {
+      "name": "real-touch-tap-reopens",
+      "pass": true,
+      "detail": {
+        "completedAt": null,
+        "reopenedAt": 1795555069086
+      }
+    },
+    {
+      "name": "real-touch-longpress-menu",
+      "pass": true,
+      "detail": {
+        "menuDuring": true,
+        "menuAfter": true,
+        "before": null,
+        "after": null,
+        "deletedAt": null
+      }
+    },
+    {
+      "name": "real-touch-swipe-completes",
+      "pass": true,
+      "detail": {
+        "completedAt": 1795555071151,
+        "deletedAt": null,
+        "stillThere": true
+      }
+    },
+    {
+      "name": "console-clean",
+      "pass": true,
+      "detail": {
+        "count": 0
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "ok": true
+}

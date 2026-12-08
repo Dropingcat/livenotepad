@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#fafaf7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Живой блокнот · alpha v0.3</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+:root {
+  --bg: #fafaf7; --ink: #1a1a1a; --muted: #8a8a85; --line: #e8e8e3; --accent: #5a5a55;
+  --branch-rabota: #90CAF9; --branch-byt: #B0BEC5; --branch-ljudi: #FFCC80;
+  --branch-zdorovie: #A5D6A7; --branch-ucheba: #CE93D8; --branch-none: #E0E0E0;
+  --overdue: #c94a3a; --due: #c97b3a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1a1c; --ink: #e8e8e3; --muted: #8a8a85; --line: #2a2a2c; --accent: #b0b0ab;
+    --branch-rabota: #42A5F5; --branch-byt: #607D8B; --branch-ljudi: #FFB74D;
+    --branch-zdorovie: #66BB6A; --branch-ucheba: #AB47BC; --branch-none: #555;
+  }
+}
+html, body {
+  height: 100%; background: var(--bg); color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px; line-height: 1.4; overflow: hidden;
+}
+#app { height: 100%; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; position: relative; }
+header { padding: 20px 20px 6px; flex-shrink: 0; position: relative; }
+.date-title { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
+.date-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.header-tools { position: absolute; top: 20px; right: 16px; display: flex; gap: 6px; }
+.tool-btn { font-size: 10px; color: var(--muted); background: none; border: 1px solid var(--line); padding: 4px 8px; border-radius: 12px; cursor: pointer; font-family: inherit; }
+.input-wrap { padding: 12px 20px 8px; flex-shrink: 0; }
+#draft { width: 100%; border: none; background: transparent; font-size: 17px; color: var(--ink); font-family: inherit; outline: none; resize: none; padding: 8px 0; border-bottom: 1px solid var(--line); }
+#draft::placeholder { color: var(--muted); font-style: italic; }
+.input-hint { font-size: 11px; color: var(--muted); margin-top: 6px; min-height: 14px; font-family: monospace; display: flex; gap: 6px; flex-wrap: wrap; }
+.hint-chip { padding: 1px 6px; border: 1px solid var(--line); border-radius: 8px; font-size: 10px; }
+.hint-chip.due { color: var(--due); border-color: var(--due); }
+.list-wrap { flex: 1; overflow-y: auto; padding: 4px 0 140px; -webkit-overflow-scrolling: touch; }
+.empty { padding: 60px 20px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.6; }
+.empty .greeting { font-size: 17px; color: var(--ink); margin-bottom: 6px; }
+.overdue-block { margin: 8px 20px; padding: 10px 12px; background: rgba(201, 74, 58, 0.06); border-left: 2px solid var(--overdue); border-radius: 6px; }
+.overdue-head { font-size: 11px; color: var(--overdue); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; cursor: pointer; user-select: none; display: flex; justify-content: space-between; align-items: center; }
+.overdue-head .chev { transition: transform 0.2s; }
+.overdue-block.expanded .chev { transform: rotate(90deg); }
+.overdue-item { font-size: 13px; color: var(--ink); padding: 3px 0; display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
+.overdue-item .due-label { color: var(--overdue); font-size: 11px; font-family: monospace; flex-shrink: 0; }
+.overdue-more { font-size: 11px; color: var(--muted); margin-top: 4px; cursor: pointer; text-decoration: underline; }
+.section-head { padding: 14px 20px 4px; font-size: 11px; color: var(--muted); letter-spacing: 0.5px; }
+.note { display: flex; align-items: flex-start; padding: 11px 20px; position: relative; transition: transform 0.25s ease, opacity 0.25s ease; touch-action: pan-y; cursor: pointer; }
+.note.closed { opacity: 0.55; }
+.note.closed .note-text { text-decoration: line-through; color: var(--muted); }
+.note.swiping { transition: none; }
+.note.deleting { opacity: 0; transform: translateX(-100%); }
+.note-branch { width: 4px; min-height: 22px; margin-right: 12px; margin-top: 2px; flex-shrink: 0; }
+.note-body { flex: 1; min-width: 0; }
+.note-text { font-size: 16px; line-height: 1.4; word-wrap: break-word; }
+.note-due { font-size: 11px; color: var(--muted); margin-top: 3px; font-family: monospace; }
+.note-due.overdue { color: var(--overdue); font-weight: 600; }
+.note-diag { font-size: 10px; color: var(--muted); margin-top: 4px; font-family: monospace; display: none; }
+body.diag-on .note-diag { display: block; }
+.note-diag .tag { display: inline-block; padding: 1px 5px; border: 1px solid var(--line); border-radius: 3px; margin-right: 4px; }
+.swipe-bg { position: absolute; top: 0; right: 0; bottom: 0; width: 100%; background: #e8d4d0; display: flex; align-items: center; justify-content: flex-end; padding-right: 24px; color: var(--overdue); font-size: 13px; opacity: 0; pointer-events: none; }
+.note.swiping .swipe-bg { opacity: 1; }
+.girl { position: fixed; bottom: 20px; right: 20px; width: 240px; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); display: flex; gap: 10px; align-items: flex-start; opacity: 0; transform: translateY(20px) scale(0.9); transition: opacity 0.3s, transform 0.3s; pointer-events: none; z-index: 100; }
+.girl.visible { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+.girl-avatar { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: linear-gradient(135deg, #FFCC80, #FFB74D); display: flex; align-items: center; justify-content: center; font-size: 24px; position: relative; }
+.girl-avatar::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 1.5px dashed #FFCC80; animation: spin 8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.girl-text { flex: 1; font-size: 13px; line-height: 1.4; color: var(--ink); }
+.girl-text .name { font-weight: 600; color: var(--due); }
+.girl-countdown { position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: var(--line); border-radius: 0 0 16px 16px; overflow: hidden; }
+.girl-countdown-bar { height: 100%; background: var(--due); width: 100%; transition: width 3.5s linear; }
+.girl.visible .girl-countdown-bar { width: 0%; }
+.girl-undo { display: block; margin-top: 6px; font-size: 11px; color: var(--muted); background: none; border: none; cursor: pointer; font-family: inherit; padding: 2px 0; text-decoration: underline; }
+.branch-menu { position: fixed; z-index: 150; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); min-width: 200px; display: none; }
+.branch-menu.visible { display: block; }
+.branch-menu-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.branch-menu-item:hover { background: rgba(128,128,128,0.1); }
+.branch-menu-item.current { font-weight: 600; }
+.branch-menu-swatch { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+.branch-menu-item.clear { color: var(--muted); border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; }
+footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-align: center; flex-shrink: 0; border-top: 1px solid var(--line); }
+.toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-60px); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 20px; font-size: 13px; opacity: 0; transition: opacity 0.3s, transform 0.3s; z-index: 300; pointer-events: none; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.corr-pending { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 6px 14px; border-radius: 16px; font-size: 11px; font-family: monospace; opacity: 0; transition: opacity 0.3s; z-index: 90; pointer-events: none; }
+.corr-pending.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="date-title" id="dateTitle">Сегодня</div>
+    <div class="date-sub" id="dateSub"></div>
+    <div class="header-tools"><button class="tool-btn" id="settingsBtn">⚙</button></div>
+  </header>
+  <div class="input-wrap">
+    <textarea id="draft" rows="1" placeholder="Жду задачи. Лист открыт, места много."></textarea>
+    <div class="input-hint" id="inputHint"></div>
+  </div>
+  <div class="list-wrap" id="list"></div>
+  <footer id="footer">Живой блокнот · alpha v0.3 · лист закроется в полночь</footer>
+</div>
+
+<div class="girl" id="girl">
+  <div class="girl-avatar">🌿</div>
+  <div class="girl-text">
+    <span class="name">Листик</span> говорит:<br>
+    <span id="girlPhrase">Оно сейчас пропадёт…</span>
+    <button class="girl-undo" id="girlUndo">вернуть</button>
+  </div>
+  <div class="girl-countdown"><div class="girl-countdown-bar" id="girlBar"></div></div>
+</div>
+
+<div class="branch-menu" id="branchMenu"></div>
+<div class="corr-pending" id="corrPending"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+// ============================================================
+// 1. CONSTANTS
+// ============================================================
+const TUNING = Object.freeze({
+  CONFLICT_RATIO_THRESHOLD: 0.6, HIGH_CONFIDENCE_GUARD: 0.7,
+  PROVISIONAL_MIN_DISTINCT_NOTES: 2, CONFIRMED_MIN_EVIDENCE: 5,
+  CONFIRMED_MIN_DISTINCT_NOTES: 3, CONFIRMED_MIN_RATIO: 0.7,
+  DECAY_DAYS: 30, DECAY_AMOUNT: 1, RETIRE_AFTER_DAYS: 90,
+  FUZZY_MIN_LENGTH: 5, FUZZY_MAX_DISTANCE_SHORT: 1, FUZZY_MAX_DISTANCE_LONG: 2, FUZZY_MIN_CONFIDENCE: 0.7,
+  SEED_EXACT_CONFIDENCE: 1.0, SEED_BIGRAM_CONFIDENCE: 0.95, SEED_HIGH_CONFIDENCE: 0.6,
+  LEARNED_MIN_CONFIDENCE: 0.5, LEARNED_CONFIRMED_CONFIDENCE: 0.7,
+  CORRECTION_DEBOUNCE_MS: 5000, SLEEPING_BRANCH_DAYS: 14,
+  MIN_BOOT_MS_FOR_FALLBACK: 300000, DIAGNOSTIC_TAPS_REQUIRED: 7
+});
+
+const BRANCHES = {
+  rabota: { name: 'работа', color: 'var(--branch-rabota)', form: 'solid' },
+  byt: { name: 'быт', color: 'var(--branch-byt)', form: 'dotted' },
+  ljudi: { name: 'люди', color: 'var(--branch-ljudi)', form: 'dashed' },
+  zdorovie: { name: 'здоровье', color: 'var(--branch-zdorovie)', form: 'wavy' },
+  ucheba: { name: 'учёба', color: 'var(--branch-ucheba)', form: 'double' }
+};
+const BRANCH_KEYS = Object.keys(BRANCHES);
+
+// ============================================================
+// 2. INDEXEDDB WRAPPER (с исправлениями всех багов)
+// ============================================================
+const DB = (() => {
+  let db = null;
+
+  function promTx(tx, req) {
+    return new Promise((resolve, reject) => {
+      let result;
+      req.onsuccess = () => { result = req.result; };
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => resolve(result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('Transaction aborted'));
+    });
+  }
+
+  return {
+    async init() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('livenotepad', 1);
+        req.onupgradeneeded = e => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('notes')) {
+            const ns = d.createObjectStore('notes', { keyPath: 'id' });
+            ns.createIndex('completedAt', 'completedAt');
+            ns.createIndex('deletedAt', 'deletedAt');
+          }
+          if (!d.objectStoreNames.contains('word_evidence')) d.createObjectStore('word_evidence', { keyPath: ['stem', 'branch'] });
+          if (!d.objectStoreNames.contains('word_meta')) d.createObjectStore('word_meta', { keyPath: 'stem' });
+          if (!d.objectStoreNames.contains('training_log')) d.createObjectStore('training_log', { keyPath: 'id', autoIncrement: true });
+        };
+        req.onsuccess = e => { db = e.target.result; resolve(db); };
+        req.onerror = e => reject(e.target.error);
+        req.onblocked = () => reject(new Error('DB blocked'));
+      });
+    },
+
+    isReady() { return db !== null; },
+
+    async getAllNotes() {
+      if (!db) throw new Error('DB not initialized');
+      const tx = db.transaction('notes', 'readonly');
+      return promTx(tx, tx.objectStore('notes').getAll());
+    },
+
+    async putNote(note) {
+      if (!db) throw new Error('DB not initialized');
+      const tx = db.transaction('notes', 'readwrite');
+      return promTx(tx, tx.objectStore('notes').put(note));
+    },
+
+    async getAllEvidence() {
+      if (!db) throw new Error('DB not initialized');
+      const tx = db.transaction('word_evidence', 'readonly');
+      return promTx(tx, tx.objectStore('word_evidence').getAll());
+    },
+
+    async putEvidence(e) {
+      if (!db) throw new Error('DB not initialized');
+      const tx = db.transaction('word_evidence', 'readwrite');
+      return promTx(tx, tx.objectStore('word_evidence').put(e));
+    },
+
+    async getAllMeta() {
+      if (!db) throw new Error('DB not initialized');
+      const tx = db.transaction('word_meta', 'readonly');
+      return promTx(tx, tx.objectStore('word_meta').getAll());
+    },
+
+    async putMeta(m) {
+      if (!db) throw new Error('DB not initialized');
+      const tx = db.transaction('word_meta', 'readwrite');
+      return promTx(tx, tx.objectStore('word_meta').put(m));
+    },
+
+    async addLog(entry) {
+      if (!db) throw new Error('DB not initialized');
+      const tx = db.transaction('training_log', 'readwrite');
+      return promTx(tx, tx.objectStore('training_log').add(entry));
+    }
+  };
+})();
+
+// ============================================================
+// 3. NLP: STEMMER, DISTANCE, STOPWORDS (ИСПРАВЛЕНО: this)
+// ============================================================
+const RuStemmer = (() => {
+  const endings = ["ами","ями","ому","ему","ыми","ими","ой","ей","ов","ев","ам","ям","ах","ях","ом","ем","ую","юю","ый","ий","ая","яя","ое","ее","ы","и","а","я","у","ю","о","е","ь"];
+  
+  return {
+    stem(word) {
+      const w = word.toLowerCase().trim();
+      if (w.length <= 3) return w;
+      for (const e of endings) {
+        if (w.endsWith(e) && w.length - e.length >= 3) return w.slice(0, -e.length);
+      }
+      return w;
+    }
+  };
+})();
+
+const DamerauLevenshtein = {
+  distance(a, b, maxDist) {
+    if (a === b) return 0;
+    if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
+    const n = a.length, m = b.length;
+    const d = Array.from({length: n + 1}, () => new Array(m + 1).fill(0));
+    for (let i = 0; i <= n; i++) d[i][0] = i;
+    for (let j = 0; j <= m; j++) d[0][j] = j;
+    for (let i = 1; i <= n; i++) {
+      let rowMin = Infinity;
+      for (let j = 1; j <= m; j++) {
+        const cost = a[i-1] === b[j-1] ? 0 : 1;
+        let v = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + cost);
+        if (i > 1 && j > 1 && a[i-1] === b[j-2] && a[i-2] === b[j-1]) v = Math.min(v, d[i-2][j-2] + 1);
+        d[i][j] = v;
+        rowMin = Math.min(rowMin, v);
+      }
+      if (rowMin > maxDist) return maxDist + 1;
+    }
+    return d[n][m];
+  }
+};
+
+const STOP_WORDS = {
+  homo: new Set(["коса","косой","замок","ключ","лук","лист","ручка","кран","очки","язык","клуб","ласка","норка","бор","соль","пила","среда","поток","лай","лайка","печать","течение","мука","стоит","парить","поля","орган","видение","хаос","атлас","встреча"]),
+  func: new Set(["и","в","на","с","к","по","из","от","до","за","для","что","как","это","не","ни","но","или","а","же","бы","чтобы","где","когда","почему","зачем","этот","эта","тот","та","мой","моя","наш","ваш","себя","меня","тебя","его","её","их","все","всё","ничто","кто","какой","много","мало","несколько","каждый","сам","сама","самим"]),
+  verbs: new Set(["купить","сделать","позвонить","написать","подготовить","подкачать","приготовить","собрать","отправить","принести","взять","положить","открыть","закрыть","прочитать","дочитать","посмотреть","встретить","забыть","вспомнить","начать","закончить","продолжить","записаться"])
+};
+
+const Tokenizer = {
+  raw(text) {
+    return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 2);
+  },
+  stems(text) {
+    // ИСПРАВЛЕНО: используем стрелочную функцию для сохранения контекста
+    return [...new Set(
+      this.raw(text)
+        .filter(w => !STOP_WORDS.homo.has(w) && !STOP_WORDS.func.has(w) && !STOP_WORDS.verbs.has(w))
+        .map(w => RuStemmer.stem(w))  // Теперь this не теряется
+        .filter(w => w.length >= 3)
+    )];
+  },
+  bigrams(text) {
+    const s = this.stems(text);
+    if (s.length < 2) return [];
+    const res = [];
+    for (let i = 0; i < s.length - 1; i++) res.push(`${s[i]} ${s[i+1]}`);
+    return res;
+  }
+};
+
+// ============================================================
+// 4. CLASSIFIER & LEARNING
+// ============================================================
+const SEEDS_DATA = {
+  words: {
+    rabota: ["отчёт","созвон","дедлайн","презентация","клиент","договор","проект","совещание","коллега","начальник","офис","документ","бюджет","конференция","собеседование","резюме","вакансия","письмо","задача","митинг","образцы","код","ревью"],
+    byt: ["молоко","хлеб","магазин","продукты","посуда","пылесос","ремонт","доставка","посылка","бензин","шины","машина","дача","огород","обед","ужин","завтрак","квартира","уборка","стирка","покупка","аптека","рецепт","оплатить","счёт"],
+    ljudi: ["мама","маме","папа","папе","друг","другу","подруга","подруге","поздравление","бабушка","дедушка","брат","сестра","жена","муж","сын","дочь","свидание","сосед","гости","приглашение","семья"],
+    zdorovie: ["врач","таблетки","витамины","спорт","зал","тренировка","анализы","зуб","стоматолог","больница","поликлиника","давление","лекарство","массаж","бассейн","бег","йога","фитнес","процедура"],
+    ucheba: ["конспект","экзамен","курс","лекция","семинар","зачёт","сессия","учебник","реферат","курсовая","диплом","преподаватель","школа","универ","тест","задание","домашка"]
+  },
+  bigrams: {
+    rabota: ["встреча клиент","заказ клиент","письмо клиент","сдать отчёт","созвон клиент"],
+    byt: ["купить молоко","купить хлеб","забрать посылка","отвезти дача","заправить машина","помыть машина","приготовить обед","приготовить ужин","заказ еда","вызвать мастер"],
+    ljudi: ["позвонить мама","позвонить папа","написать мама","забрать ребёнок","отвезти мама","договориться сосед","встреча друг","встреча подруга","поздравить бабушка","навестить родитель"],
+    zdorovie: ["записаться врач","сдать анализы","выпить таблетка","пойти зал","записаться стоматолог"],
+    ucheba: ["прочитать статья","прочитать книга","дочитать отчёт","сдать экзамен","написать реферат","сделать задание"]
+  }
+};
+
+const SeedsClassifier = (() => {
+  const wordSeeds = new Map();
+  const bigramSeeds = new Map();
+  for (const [branch, words] of Object.entries(SEEDS_DATA.words)) {
+    for (const w of words) wordSeeds.set(RuStemmer.stem(w), branch);
+  }
+  for (const [branch, bigrams] of Object.entries(SEEDS_DATA.bigrams)) {
+    for (const bg of bigrams) {
+      const p = bg.split(' ').map(RuStemmer.stem);
+      if (p.length === 2) bigramSeeds.set(`${p[0]} ${p[1]}`, branch);
+    }
+  }
+  return {
+    classify(text) {
+      for (const bg of Tokenizer.bigrams(text)) {
+        if (bigramSeeds.has(bg)) return { branch: bigramSeeds.get(bg), confidence: TUNING.SEED_BIGRAM_CONFIDENCE, matched: bg, source: 'SEED' };
+      }
+      const stems = Tokenizer.stems(text);
+      if (stems.length === 0) return null;
+      for (const s of stems) {
+        if (wordSeeds.has(s)) return { branch: wordSeeds.get(s), confidence: TUNING.SEED_EXACT_CONFIDENCE, matched: s, source: 'SEED' };
+      }
+      for (const s of stems) {
+        if (s.length < TUNING.FUZZY_MIN_LENGTH) continue;
+        const maxD = s.length <= 6 ? TUNING.FUZZY_MAX_DISTANCE_SHORT : TUNING.FUZZY_MAX_DISTANCE_LONG;
+        let bestSeed = null, bestD = Infinity;
+        for (const seed of wordSeeds.keys()) {
+          if (Math.abs(seed.length - s.length) > maxD) continue;
+          const d = DamerauLevenshtein.distance(s, seed, maxD);
+          if (d <= maxD && d < bestD) { bestD = d; bestSeed = seed; }
+        }
+        if (bestSeed !== null) {
+          const conf = 0.9 - bestD * 0.15;
+          if (conf >= TUNING.FUZZY_MIN_CONFIDENCE) return { branch: wordSeeds.get(bestSeed), confidence: conf, matched: bestSeed, source: 'SEED' };
+        }
+      }
+      return null;
+    }
+  };
+})();
+
+const WordLearningService = {
+  async onCorrection(text, fromBranch, toBranch, now, originalSeedConf) {
+    if (originalSeedConf >= TUNING.HIGH_CONFIDENCE_GUARD) return;
+    const stems = Tokenizer.stems(text);
+    if (stems.length === 0) return;
+    for (const stem of stems) {
+      const all = await DB.getAllEvidence();
+      const existing = all.find(e => e.stem === stem && e.branch === toBranch);
+      const updated = existing
+        ? { ...existing, evidence: existing.evidence + 1, distinctNotes: existing.distinctNotes + 1, lastSeenAt: now }
+        : { stem, branch: toBranch, evidence: 1, distinctNotes: 1, lastSeenAt: now };
+      await DB.putEvidence(updated);
+      await this.recomputeMeta(stem);
+    }
+  },
+  async recomputeMeta(stem) {
+    const all = await DB.getAllEvidence();
+    const rows = all.filter(e => e.stem === stem && e.evidence > 0);
+    if (rows.length === 0) return;
+    const total = rows.reduce((s, r) => s + r.evidence, 0);
+    const best = rows.reduce((a, b) => a.evidence > b.evidence ? a : b);
+    const ratio = best.evidence / total;
+    const existing = (await DB.getAllMeta()).find(m => m.stem === stem) || {};
+    const state = (best.evidence >= TUNING.CONFIRMED_MIN_EVIDENCE && best.distinctNotes >= TUNING.CONFIRMED_MIN_DISTINCT_NOTES && ratio >= TUNING.CONFIRMED_MIN_RATIO)
+      ? 'CONFIRMED'
+      : (best.distinctNotes >= TUNING.PROVISIONAL_MIN_DISTINCT_NOTES ? 'PROVISIONAL' : 'CANDIDATE');
+    await DB.putMeta({ stem, state, distinctNotes: best.distinctNotes, userCurated: existing.userCurated || false });
+  },
+  async effectiveBranch(stem) {
+    const allMeta = await DB.getAllMeta();
+    const meta = allMeta.find(m => m.stem === stem);
+    if (!meta || meta.state === 'CANDIDATE') return null;
+    const allEv = await DB.getAllEvidence();
+    const rows = allEv.filter(e => e.stem === stem && e.evidence > 0);
+    if (rows.length === 0) return null;
+    const best = rows.reduce((a, b) => a.evidence > b.evidence ? a : b);
+    const total = rows.reduce((s, r) => s + r.evidence, 0);
+    const ratio = best.evidence / total;
+    if (ratio < TUNING.CONFLICT_RATIO_THRESHOLD) return null;
+    const conf = meta.state === 'CONFIRMED' ? Math.max(ratio, TUNING.LEARNED_CONFIRMED_CONFIDENCE) : Math.max(ratio, TUNING.LEARNED_MIN_CONFIDENCE);
+    return { branch: best.branch, confidence: conf };
+  }
+};
+
+async function classify(text, ctx) {
+  const seedResult = SeedsClassifier.classify(text);
+  if (seedResult && seedResult.confidence >= TUNING.SEED_HIGH_CONFIDENCE) return { ...seedResult, source: 'SEED' };
+
+  const stems = Tokenizer.stems(text);
+  if (stems.length === 0) return { branch: '', source: 'NONE', confidence: 0, matched: '' };
+
+  const learnedHits = [];
+  for (const stem of stems) {
+    try {
+      const r = await WordLearningService.effectiveBranch(stem);
+      if (r) learnedHits.push({ stem, branch: r.branch, confidence: r.confidence });
+    } catch (e) { console.error('effectiveBranch error:', e); }
+  }
+
+  const confirmed = learnedHits.filter(h => h.confidence >= TUNING.LEARNED_CONFIRMED_CONFIDENCE).sort((a,b) => b.confidence - a.confidence)[0];
+  if (confirmed) return { branch: confirmed.branch, source: 'LEARNED_CONFIRMED', confidence: confirmed.confidence, matched: confirmed.stem };
+
+  if (seedResult) return { ...seedResult, source: 'SEED' };
+
+  const provisional = learnedHits.filter(h => h.confidence >= TUNING.LEARNED_MIN_CONFIDENCE).sort((a,b) => b.confidence - a.confidence)[0];
+  if (provisional) return { branch: provisional.branch, source: 'LEARNED_PROVISIONAL', confidence: provisional.confidence, matched: provisional.stem };
+
+  if (ctx.bootMs < TUNING.MIN_BOOT_MS_FOR_FALLBACK) return { branch: '', source: 'NONE', confidence: 0, matched: '' };
+  const h = ctx.hour, weekend = ctx.isWeekend;
+  let fb = null;
+  if (!weekend && h >= 9 && h <= 17) fb = { branch: 'rabota', confidence: 0.35 };
+  else if (!weekend && h >= 18 && h <= 22) fb = { branch: 'byt', confidence: 0.30 };
+  else if (weekend) fb = { branch: 'byt', confidence: 0.25 };
+  if (fb) return { branch: fb.branch, source: 'TIME_FALLBACK', confidence: fb.confidence, matched: '' };
+
+  return { branch: '', source: 'NONE', confidence: 0, matched: '' };
+}
+
+// ============================================================
+// 5. DUE PARSER & STATE
+// ============================================================
+const DueParser = (() => {
+  const dayKeywords = [['послезавтра', 2], ['завтра', 1], ['сегодня', 0], ['сёдня', 0]];
+  const weekdays = {'понедельник':1,'пн':1,'пон':1,'вторник':2,'вт':2,'среда':3,'ср':3,'четверг':4,'чт':4,'четв':4,'пятница':5,'пт':5,'суббота':6,'сб':6,'воскресенье':0,'вс':0};
+  const timeRe = /\b(?:до|к|в)\s+(\d{1,2})(?::(\d{2}))?(?!\d)/;
+  const throughRe = /\bчерез\s+(\d+)\s+(день|дня|дней|час|часа|часов)\b/;
+  const weekdayRe = /\b(?:в|во)\s+([а-яё]+)\b/g;
+
+  function addDays(ts, n) { return ts + n * 86400000; }
+  function startOfDay(ts) { const d = new Date(ts); d.setHours(0,0,0,0); return d.getTime(); }
+  function nextWeekday(now, targetDow) { const c = new Date(now); let diff = targetDow - c.getDay(); if (diff <= 0) diff += 7; return addDays(now, diff); }
+
+  return {
+    parse(text, now = Date.now()) {
+      const lower = text.toLowerCase();
+      let baseDay = null, dayMatched = null;
+      for (const [kw, offset] of dayKeywords) {
+        if (new RegExp(`\\b${kw}\\b`).test(lower)) { baseDay = startOfDay(addDays(now, offset)); dayMatched = kw; break; }
+      }
+      if (baseDay === null) {
+        throughRe.lastIndex = 0;
+        const m = throughRe.exec(lower);
+        if (m) {
+          const n = parseInt(m[1]);
+          baseDay = m[2].startsWith('час') ? now + n * 3600000 : startOfDay(addDays(now, n));
+          dayMatched = m[0];
+        }
+      }
+      if (baseDay === null) {
+        weekdayRe.lastIndex = 0;
+        let m2;
+        while ((m2 = weekdayRe.exec(lower))) {
+          if (weekdays[m2[1]] !== undefined) {
+            baseDay = startOfDay(nextWeekday(now, weekdays[m2[1]]));
+            dayMatched = m2[0];
+            break;
+          }
+        }
+      }
+      let hour = null, minute = 0, timeMatched = null;
+      const tm = timeRe.exec(lower);
+      if (tm) {
+        const h = parseInt(tm[1]);
+        const min = tm[2] ? parseInt(tm[2]) : 0;
+        if (h >= 0 && h <= 23 && min >= 0 && min <= 59) { hour = h; minute = min; timeMatched = tm[0]; }
+      }
+
+      if (baseDay === null && hour === null) return null;
+      const build = (ts, label) => ({ dueAt: ts, source: 'PARSED', matchedText: label });
+      if (baseDay === null && hour !== null) { const d = new Date(now); d.setHours(hour, minute, 0, 0); return build(d.getTime(), timeMatched); }
+      if (baseDay !== null && hour === null) { const d = new Date(baseDay); d.setHours(23, 59, 0, 0); return build(d.getTime(), dayMatched); }
+      const d = new Date(baseDay); d.setHours(hour, minute, 0, 0);
+      return build(d.getTime(), `${dayMatched || ''} ${timeMatched || ''}`.trim());
+    }
+  };
+})();
+
+const DueState = { NONE: 'NONE', PENDING: 'PENDING', DUE_TODAY: 'DUE_TODAY', OVERDUE: 'OVERDUE', DONE: 'DONE' };
+const DueStateCalculator = {
+  of(note, now = Date.now()) {
+    if (note.completedAt !== null) return DueState.DONE;
+    if (note.dueAt == null) return DueState.NONE;
+    const endOfDay = new Date(now); endOfDay.setHours(23,59,59,999);
+    if (note.dueAt < now) return DueState.OVERDUE;
+    if (note.dueAt <= endOfDay.getTime()) return DueState.DUE_TODAY;
+    return DueState.PENDING;
+  },
+  sortKey(state) { return { OVERDUE:0, DUE_TODAY:1, PENDING:2, NONE:3, DONE:4 }[state]; }
+};
+
+// ============================================================
+// 6. CORRECTIONS & CONTEXT
+// ============================================================
+const Corrections = (() => {
+  const chains = new Map();
+  const timers = new Map();
+  return {
+    correct(note, newBranch, now = Date.now(), originalSeedConf = 0) {
+      if (timers.has(note.id)) clearTimeout(timers.get(note.id));
+      let chain = chains.get(note.id);
+      if (!chain) {
+        chains.set(note.id, { originalBranch: note.branch, noteText: note.text, lastBranch: newBranch, lastTs: now, originalSeedConf });
+      } else {
+        if (newBranch === chain.originalBranch) { chains.delete(note.id); timers.delete(note.id); updatePendingUI(); return; }
+        chain.lastBranch = newBranch; chain.lastTs = now;
+      }
+      updatePendingUI();
+      timers.set(note.id, setTimeout(async () => {
+        const c = chains.get(note.id);
+        if (c && c.lastBranch !== c.originalBranch) {
+          try {
+            await WordLearningService.onCorrection(c.noteText, c.originalBranch, c.lastBranch, Date.now(), c.originalSeedConf);
+            await DB.addLog({ ts: Date.now(), type: 'CORRECT', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
+            const notes = await DB.getAllNotes();
+            const n = notes.find(x => x.id === note.id);
+            if (n) {
+              n.branch = c.lastBranch;
+              n.branchSource = 'USER_CORRECTED';
+              n.correctionCount = (n.correctionCount || 0) + 1;
+              await DB.putNote(n);
+              await render();
+              toast(`ветка → ${BRANCHES[c.lastBranch]?.name || 'пусто'}`);
+            }
+          } catch (e) { console.error('correction commit error:', e); }
+        }
+        chains.delete(note.id);
+        timers.delete(note.id);
+        updatePendingUI();
+      }, TUNING.CORRECTION_DEBOUNCE_MS));
+    },
+    pendingCount() { return chains.size; }
+  };
+})();
+
+function updatePendingUI() {
+  const el = document.getElementById('corrPending');
+  const n = Corrections.pendingCount();
+  if (n > 0) {
+    el.textContent = `коррекция: ${n} · ${Math.ceil(TUNING.CORRECTION_DEBOUNCE_MS/1000)}с`;
+    el.classList.add('show');
+  } else {
+    el.classList.remove('show');
+  }
+}
+
+function collectContext() {
+  const now = Date.now();
+  const d = new Date(now);
+  const dow = d.getDay();
+  return {
+    ts: now, hour: d.getHours(), dayOfWeek: dow,
+    isWeekend: dow === 0 || dow === 6,
+    bootMs: performance.now(),
+    isOnline: navigator.onLine
+  };
+}
+
+// ============================================================
+// 7. STATE & ACTIONS
+// ============================================================
+const state = {
+  notes: [],
+  diagMode: false,
+  pendingDelete: null,
+  girlTimer: null,
+  diagTapCount: 0
+};
+
+function todayStart() { const d = new Date(); d.setHours(0,0,0,0); return d.getTime(); }
+function liveSheet() {
+  const ts = todayStart();
+  return state.notes.filter(n => !n.deletedAt && (n.completedAt === null || n.completedAt >= ts));
+}
+
+// ИСПРАВЛЕНО: строковый ID вместо float
+function generateId() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+async function addNote(text) {
+  const now = Date.now();
+  const ctx = collectContext();
+  const due = DueParser.parse(text, now);
+  const cls = await classify(text, ctx);
+  const note = {
+    id: generateId(),
+    text, createdAt: now, completedAt: null, reopenedAt: null,
+    dueAt: due ? due.dueAt : null,
+    dueSource: due ? due.source : 'NONE',
+    dueConfidence: due ? 0.9 : 0,
+    branch: cls.branch, branchSource: cls.source, branchConfidence: cls.confidence,
+    matchedToken: cls.matched, correctionCount: 0,
+    context: ctx, deletedAt: null, schemaVersion: 3
+  };
+  await DB.putNote(note);
+  await DB.addLog({ ts: now, type: 'CREATE', noteId: note.id, branch: cls.branch });
+  await loadNotes();
+  await render();
+}
+
+async function toggleNote(id) {
+  const n = state.notes.find(x => x.id === id);
+  if (!n) return;
+  const now = Date.now();
+  n.completedAt = n.completedAt === null ? now : null;
+  if (n.completedAt !== null) n.reopenedAt = null;
+  await DB.putNote(n);
+  await DB.addLog({ ts: now, type: n.completedAt !== null ? 'COMPLETE' : 'REOPEN', noteId: n.id });
+  await render();
+}
+
+async function deleteNote(id) {
+  const n = state.notes.find(x => x.id === id);
+  if (!n) return;
+  n.deletedAt = Date.now();
+  await DB.putNote(n);
+  await render();
+}
+
+async function undoDelete() {
+  if (!state.pendingDelete) return;
+  const n = state.notes.find(x => x.id === state.pendingDelete);
+  if (n) { n.deletedAt = null; await DB.putNote(n); }
+  hideGirl();
+  await render();
+}
+
+async function loadNotes() {
+  state.notes = await DB.getAllNotes();
+}
+
+function formatDue(dueAt) {
+  const now = new Date(); now.setHours(0,0,0,0);
+  const d = new Date(dueAt);
+  const dDay = new Date(d); dDay.setHours(0,0,0,0);
+  const dayDiff = Math.round((dDay - now) / 86400000);
+  const hh = d.getHours().toString().padStart(2,'0');
+  const mm = d.getMinutes().toString().padStart(2,'0');
+  const months = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+  let dayLabel;
+  if (dayDiff === 0) dayLabel = 'сегодня';
+  else if (dayDiff === 1) dayLabel = 'завтра';
+  else if (dayDiff === 2) dayLabel = 'послезавтра';
+  else if (dayDiff === -1) dayLabel = 'вчера';
+  else dayLabel = `${d.getDate()} ${months[d.getMonth()]}`;
+  const timeLabel = `${hh}:${mm}`;
+  if (timeLabel === '23:59') return dayLabel;
+  return `${dayLabel} ${timeLabel}`;
+}
+
+// ============================================================
+// 8. RENDER & UI
+// ============================================================
+function formatDate(ts) {
+  const d = new Date(ts);
+  const days = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+  const months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
+}
+
+function branchStyle(branch) {
+  const b = BRANCHES[branch] || { color: 'var(--branch-none)', form: 'solid' };
+  const c = b.color;
+  if (b.form === 'solid') return `background: ${c}`;
+  if (b.form === 'dashed') return `background: repeating-linear-gradient(to bottom, ${c} 0 4px, transparent 4px 8px)`;
+  if (b.form === 'dotted') return `background: radial-gradient(circle, ${c} 1.5px, transparent 1.5px) 0 0 / 4px 4px`;
+  if (b.form === 'wavy') return `background: repeating-linear-gradient(45deg, ${c}, ${c} 2px, transparent 2px, transparent 6px)`;
+  if (b.form === 'double') return `background: linear-gradient(to right, ${c} 30%, transparent 30%, transparent 70%, ${c} 70%)`;
+  return `background: ${c}`;
+}
+
+// ИСПРАВЛЕНО: защита от null
+function escapeHtml(s) {
+  if (s == null) return '';
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function render() {
+  document.getElementById('dateTitle').textContent = 'Сегодня';
+  document.getElementById('dateSub').textContent = formatDate(Date.now());
+  const list = document.getElementById('list');
+  const sheet = liveSheet();
+  const now = Date.now();
+
+  if (sheet.length === 0) {
+    list.innerHTML = `<div class="empty"><div class="greeting">Жду задачи.</div>Лист открыт, места много.</div>`;
+    return;
+  }
+
+  const open = sheet.filter(n => n.completedAt === null);
+  const closed = sheet.filter(n => n.completedAt !== null);
+  open.sort((a,b) => {
+    const sa = DueStateCalculator.sortKey(DueStateCalculator.of(a, now));
+    const sb = DueStateCalculator.sortKey(DueStateCalculator.of(b, now));
+    if (sa !== sb) return sa - sb;
+    if (a.dueAt && b.dueAt) return a.dueAt - b.dueAt;
+    if (a.dueAt) return -1;
+    if (b.dueAt) return 1;
+    return b.createdAt - a.createdAt;
+  });
+  closed.sort((a,b) => b.completedAt - a.completedAt);
+
+  const overdue = open.filter(n => DueStateCalculator.of(n, now) === DueState.OVERDUE);
+  const rest = open.filter(n => DueStateCalculator.of(n, now) !== DueState.OVERDUE);
+  let html = '';
+
+  if (overdue.length > 0) {
+    html += `<div class="overdue-block" id="overdueBlock"><div class="overdue-head" id="overdueHead"><span>Просрочено · ${overdue.length}</span><span class="chev">›</span></div><div id="overdueBody"></div></div>`;
+  }
+  rest.forEach(n => html += renderNote(n, now));
+  if (closed.length > 0) {
+    html += `<div class="section-head">Сделано сегодня · ${closed.length}</div>`;
+    closed.forEach(n => html += renderNote(n, now));
+  }
+  list.innerHTML = html;
+
+  if (overdue.length > 0) {
+    const body = document.getElementById('overdueBody');
+    const block = document.getElementById('overdueBlock');
+    const head = document.getElementById('overdueHead');
+    let expanded = false;
+    const renderBody = () => {
+      const show = expanded ? overdue : overdue.slice(0, 2);
+      body.innerHTML = show.map(n => `<div class="overdue-item" data-id="${escapeHtml(n.id)}"><span>· ${escapeHtml(n.text)}</span><span class="due-label">${n.dueAt ? formatDue(n.dueAt) : ''}</span></div>`).join('') + (!expanded && overdue.length > 2 ? `<div class="overdue-more" id="overdueMore">ещё ${overdue.length - 2}</div>` : '');
+      body.querySelectorAll('.overdue-item').forEach(el => el.addEventListener('click', () => toggleNote(el.dataset.id)));
+      const more = document.getElementById('overdueMore');
+      if (more) more.addEventListener('click', () => { expanded = true; renderBody(); });
+    };
+    renderBody();
+    head.addEventListener('click', () => { expanded = !expanded; block.classList.toggle('expanded', expanded); renderBody(); });
+  }
+  attachNoteHandlers();
+}
+
+function renderNote(n, now) {
+  const closed = n.completedAt !== null;
+  const dueState = DueStateCalculator.of(n, now);
+  const dueLabel = n.dueAt ? formatDue(n.dueAt) : null;
+  let dueHtml = '';
+  if (dueLabel && !closed) dueHtml = `<div class="note-due ${dueState === DueState.OVERDUE ? 'overdue' : ''}">до ${dueLabel}</div>`;
+  const diagHtml = `<div class="note-diag"><span class="tag">branch: ${n.branch || '?'}</span><span class="tag">conf: ${(n.branchConfidence || 0).toFixed(2)}</span><span class="tag">src: ${n.branchSource || '?'}</span>${n.matchedToken ? `<span class="tag">tok: ${escapeHtml(n.matchedToken)}</span>` : ''}${n.correctionCount ? `<span class="tag">corr: ${n.correctionCount}</span>` : ''}<span class="tag">state: ${dueState}</span></div>`;
+  return `<div class="note ${closed?'closed':''}" data-id="${escapeHtml(n.id)}"><div class="swipe-bg">удалить</div><div class="note-branch" style="${branchStyle(n.branch)}"></div><div class="note-body"><div class="note-text">${escapeHtml(n.text)}</div>${dueHtml}${diagHtml}</div></div>`;
+}
+
+// ИСПРАВЛЕНО: кэшируем координаты до setTimeout
+function attachNoteHandlers() {
+  document.querySelectorAll('.note').forEach(el => {
+    const id = el.dataset.id;
+    let startX = 0, startY = 0, currentX = 0;
+    let swiping = false, moved = false, tapStart = 0;
+    let longPressTimer = null, longPressed = false;
+    const clearLongPress = () => { if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; } };
+
+    el.addEventListener('touchstart', e => {
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      const touchX = startX, touchY = startY;  // Кэшируем ДО setTimeout
+      currentX = 0; swiping = false; moved = false; tapStart = Date.now(); longPressed = false;
+      longPressTimer = setTimeout(() => {
+        longPressed = true;
+        openBranchMenu(id, touchX, touchY);
+      }, 400);
+    }, { passive: true });
+
+    el.addEventListener('touchmove', e => {
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) clearLongPress();
+      if (!swiping && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { swiping = true; el.classList.add('swiping'); }
+      if (swiping && dx < 0) { currentX = Math.max(dx, -150); el.style.transform = `translateX(${currentX}px)`; moved = true; }
+    }, { passive: true });
+
+    el.addEventListener('touchend', () => {
+      clearLongPress();
+      el.classList.remove('swiping');
+      if (longPressed) { longPressed = false; return; }
+      if (swiping && currentX < -80) {
+        el.classList.add('deleting');
+        setTimeout(async () => { state.pendingDelete = id; showGirl(); await deleteNote(id); }, 250);
+      } else {
+        el.style.transform = '';
+        if (!moved && Date.now() - tapStart < 300) toggleNote(id);
+      }
+      swiping = false;
+    });
+
+    let mouseDown = false, mouseStartX = 0, mouseTimer = null;
+    el.addEventListener('mousedown', e => {
+      mouseDown = true; mouseStartX = e.clientX; tapStart = Date.now(); longPressed = false;
+      const mx = e.clientX, my = e.clientY;  // Кэшируем ДО setTimeout
+      mouseTimer = setTimeout(() => { longPressed = true; openBranchMenu(id, mx, my); }, 400);
+    });
+    el.addEventListener('mousemove', e => {
+      if (!mouseDown) return;
+      const dx = e.clientX - mouseStartX;
+      if (Math.abs(dx) > 8) { clearTimeout(mouseTimer); mouseTimer = null; }
+      if (dx < -10) { el.classList.add('swiping'); currentX = Math.max(dx, -150); el.style.transform = `translateX(${currentX}px)`; moved = true; }
+    });
+    el.addEventListener('mouseup', () => {
+      clearTimeout(mouseTimer);
+      mouseDown = false; el.classList.remove('swiping');
+      if (longPressed) { longPressed = false; return; }
+      if (currentX < -80) {
+        el.classList.add('deleting');
+        setTimeout(async () => { state.pendingDelete = id; showGirl(); await deleteNote(id); }, 250);
+      } else {
+        el.style.transform = '';
+        if (!moved && Date.now() - tapStart < 300) toggleNote(id);
+      }
+      currentX = 0; moved = false;
+    });
+    el.addEventListener('mouseleave', () => {
+      clearTimeout(mouseTimer);
+      if (mouseDown) { mouseDown = false; el.style.transform = ''; el.classList.remove('swiping'); currentX = 0; }
+    });
+    el.addEventListener('contextmenu', e => { e.preventDefault(); openBranchMenu(id, e.clientX, e.clientY); });
+  });
+}
+
+function openBranchMenu(noteId, x, y) {
+  const note = state.notes.find(n => n.id === noteId);
+  if (!note) return;
+  const menu = document.getElementById('branchMenu');
+  menu.innerHTML = BRANCH_KEYS.map(k => {
+    const isCurrent = note.branch === k;
+    return `<div class="branch-menu-item ${isCurrent?'current':''}" data-branch="${k}"><div class="branch-menu-swatch" style="${branchStyle(k)}"></div><span>${BRANCHES[k].name}</span>${isCurrent ? '<span style="margin-left:auto">✓</span>' : ''}</div>`;
+  }).join('') + `<div class="branch-menu-item clear" data-branch="">× Убрать ветку</div>`;
+  menu.classList.add('visible');
+  const vw = window.innerWidth, vh = window.innerHeight;
+  menu.style.left = Math.min(x, vw - 220) + 'px';
+  menu.style.top = Math.min(y + 10, vh - 300) + 'px';
+
+  menu.querySelectorAll('.branch-menu-item').forEach(item => {
+    item.onclick = (e) => {
+      e.stopPropagation();
+      const br = item.dataset.branch;
+      const originalSeedConf = (br === '')
+        ? 0
+        : (note.branchConfidence >= TUNING.SEED_HIGH_CONFIDENCE && note.branchSource === 'SEED' ? note.branchConfidence : 0);
+      Corrections.correct(note, br, Date.now(), originalSeedConf);
+      menu.classList.remove('visible');
+    };
+  });
+}
+
+document.addEventListener('click', e => {
+  const menu = document.getElementById('branchMenu');
+  if (menu.classList.contains('visible') && !menu.contains(e.target)) {
+    menu.classList.remove('visible');
+  }
+});
+
+// ============================================================
+// 9. GIRL, INPUT, SETTINGS
+// ============================================================
+const PHRASES = ['Оно сейчас пропадёт…', 'Точно? Ещё три секунды…', 'Уйдёт. Уверен?', 'Подожди, можно вернуть…', 'Уносу? Ну ладно…'];
+function showGirl() {
+  const girl = document.getElementById('girl');
+  document.getElementById('girlPhrase').textContent = PHRASES[Math.floor(Math.random() * PHRASES.length)];
+  girl.classList.add('visible');
+  const bar = document.getElementById('girlBar');
+  bar.style.transition = 'none'; bar.style.width = '100%';
+  requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = 'width 3.5s linear'; bar.style.width = '0%'; }));
+  clearTimeout(state.girlTimer);
+  state.girlTimer = setTimeout(hideGirl, 3700);
+}
+function hideGirl() {
+  document.getElementById('girl').classList.remove('visible');
+  state.pendingDelete = null;
+  clearTimeout(state.girlTimer);
+}
+
+// ИСПРАВЛЕНО: debounce 200ms
+let inputDebounce = null;
+const draft = document.getElementById('draft');
+const hint = document.getElementById('inputHint');
+draft.addEventListener('input', () => {
+  draft.style.height = 'auto';
+  draft.style.height = draft.scrollHeight + 'px';
+  clearTimeout(inputDebounce);
+  const text = draft.value.trim();
+  if (!text) { hint.innerHTML = ''; return; }
+  inputDebounce = setTimeout(async () => {
+    try {
+      const due = DueParser.parse(text);
+      const cls = await classify(text, collectContext());
+      let chips = [];
+      if (due) chips.push(`<span class="hint-chip due">срок: ${formatDue(due.dueAt)}</span>`);
+      if (cls.branch) chips.push(`<span class="hint-chip">ветка: ${BRANCHES[cls.branch]?.name || cls.branch} · ${Math.round(cls.confidence*100)}%</span>`);
+      chips.push(`<span class="hint-chip">src: ${cls.source}</span>`);
+      hint.innerHTML = chips.join('');
+    } catch (e) { console.error('input hint error:', e); }
+  }, 200);
+});
+draft.addEventListener('keydown', async e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    const text = draft.value.trim();
+    if (text) {
+      try {
+        await addNote(text);
+        draft.value = '';
+        draft.style.height = 'auto';
+        hint.innerHTML = '';
+      } catch (err) { console.error('addNote error:', err); toast('Ошибка: ' + err.message); }
+    }
+  }
+});
+
+document.getElementById('settingsBtn').addEventListener('click', () => {
+  state.diagTapCount++;
+  if (state.diagTapCount >= TUNING.DIAGNOSTIC_TAPS_REQUIRED) {
+    state.diagMode = !state.diagMode;
+    document.body.classList.toggle('diag-on', state.diagMode);
+    state.diagTapCount = 0;
+    toast(`Диагностика ${state.diagMode ? 'включена' : 'выключена'}`);
+    document.getElementById('footer').textContent = `Живой блокнот · alpha v0.3 · диагностика: ${state.diagMode ? 'вкл' : 'выкл'}`;
+    render();
+  } else {
+    document.getElementById('footer').textContent = `Живой блокнот · alpha v0.3 · ${state.diagTapCount}/${TUNING.DIAGNOSTIC_TAPS_REQUIRED} тапов`;
+  }
+});
+
+document.getElementById('girlUndo').addEventListener('click', undoDelete);
+document.getElementById('girl').addEventListener('click', e => { if (e.target.id !== 'girlUndo') undoDelete(); });
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ============================================================
+// 10. INIT (с исправлениями всех багов)
+// ============================================================
+const intervalId = setInterval(async () => {
+  try { await render(); } catch (e) { console.error('render tick:', e); }
+}, 60000);
+window.addEventListener('beforeunload', () => clearInterval(intervalId));
+
+(async () => {
+  try {
+    await DB.init();
+    await loadNotes();
+    await render();
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      setTimeout(() => draft.focus(), 100);
+    }
+    if (state.notes.length === 0) {
+      const seeds = ['позвонить маме до 20', 'купить молоко', 'дочитать отчёт завтра в 11', 'записаться к зубу в пятницу', 'подкачай шины'];
+      for (const text of seeds) {
+        try { await addNote(text); }
+        catch (e) { console.error('seed note error:', e); }
+      }
+    }
+  } catch (e) {
+    console.error('Init error:', e);
+    const list = document.getElementById('list');
+    if (list) {
+      list.innerHTML = `<div class="empty" style="color:var(--overdue)">
+        <div class="greeting">Ошибка инициализации</div>
+        ${e.message}<br><br>
+        <strong>Решение:</strong> откройте файл через локальный сервер:<br>
+        <code style="font-size:11px; background:rgba(0,0,0,0.05); padding:4px 8px; border-radius:4px; display:inline-block; margin-top:8px;">
+          python -m http.server 8080
+        </code><br>
+        затем <code style="font-size:11px;">http://localhost:8080</code>
+      </div>`;
+    }
+  }
+})();
+</script>
+</body>
+</html>

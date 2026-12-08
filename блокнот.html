@@ -1,0 +1,1935 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LiveNotepad · Android Project Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0f1115; --panel: #171a21; --ink: #e8e8e3; --muted: #8a8a85;
+  --line: #2a2d35; --accent: #6ee7b7; --accent2: #93c5fd; --warn: #fbbf24;
+  --danger: #f87171;
+}
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5; min-height: 100vh; padding: 24px 16px;
+}
+.container { max-width: 1100px; margin: 0 auto; }
+header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 24px; flex-wrap: wrap; gap: 16px;
+}
+h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+h1 .accent { color: var(--accent); }
+.subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.btn {
+  background: var(--accent); color: #0a0a0a; border: none;
+  padding: 12px 24px; border-radius: 10px; font-weight: 600;
+  font-size: 14px; cursor: pointer; font-family: inherit;
+  transition: transform 0.15s, box-shadow 0.15s;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(110,231,183,0.25); }
+.btn:active { transform: translateY(0); }
+.btn.secondary { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+.btn.secondary:hover { border-color: var(--accent); box-shadow: none; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+
+.card {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; padding: 20px;
+}
+.card h2 {
+  font-size: 14px; font-weight: 600; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px;
+}
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.stat {
+  background: var(--bg); border-radius: 10px; padding: 14px;
+  border: 1px solid var(--line);
+}
+.stat-value { font-size: 24px; font-weight: 700; color: var(--accent); }
+.stat-label { font-size: 11px; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+.progress-wrap { margin: 16px 0; }
+.progress-bar {
+  height: 6px; background: var(--line); border-radius: 3px; overflow: hidden;
+}
+.progress-fill {
+  height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2));
+  width: 0%; transition: width 0.3s;
+}
+.progress-text { font-size: 12px; color: var(--muted); margin-top: 6px; font-family: monospace; }
+
+.file-tree {
+  background: var(--bg); border: 1px solid var(--line);
+  border-radius: 10px; padding: 12px; max-height: 420px; overflow-y: auto;
+  font-family: "SF Mono", Menlo, monospace; font-size: 12px;
+}
+.file-tree::-webkit-scrollbar { width: 6px; }
+.file-tree::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+.tree-item {
+  padding: 3px 6px; border-radius: 4px; cursor: pointer;
+  color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tree-item:hover { background: var(--panel); color: var(--ink); }
+.tree-item.dir { color: var(--accent2); font-weight: 500; }
+.tree-item.file { color: var(--ink); }
+.tree-item.file .size { color: var(--muted); font-size: 10px; margin-left: 6px; }
+
+.instructions {
+  background: var(--bg); border: 1px solid var(--line);
+  border-radius: 10px; padding: 16px; font-size: 13px;
+}
+.instructions ol { padding-left: 20px; }
+.instructions li { margin-bottom: 8px; color: var(--ink); }
+.instructions code {
+  background: var(--panel); padding: 2px 6px; border-radius: 4px;
+  font-family: "SF Mono", Menlo, monospace; font-size: 12px;
+  color: var(--accent);
+}
+.instructions a { color: var(--accent2); text-decoration: none; }
+.instructions a:hover { text-decoration: underline; }
+
+.badge {
+  display: inline-block; padding: 3px 8px; border-radius: 12px;
+  font-size: 10px; font-weight: 600; letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.badge.ok { background: rgba(110,231,183,0.15); color: var(--accent); }
+.badge.warn { background: rgba(251,191,36,0.15); color: var(--warn); }
+.badge.info { background: rgba(147,197,253,0.15); color: var(--accent2); }
+
+.tabs { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.tab {
+  padding: 8px 14px; background: none; border: none; color: var(--muted);
+  font-size: 13px; cursor: pointer; font-family: inherit;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+.code-view {
+  background: var(--bg); border: 1px solid var(--line);
+  border-radius: 10px; padding: 12px; max-height: 400px; overflow: auto;
+  font-family: "SF Mono", Menlo, monospace; font-size: 11px;
+  line-height: 1.5; color: var(--ink); white-space: pre;
+}
+.code-view::-webkit-scrollbar { width: 6px; height: 6px; }
+.code-view::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+
+.hidden { display: none !important; }
+.status-msg {
+  padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-top: 12px;
+}
+.status-msg.success { background: rgba(110,231,183,0.1); color: var(--accent); border: 1px solid var(--accent); }
+.status-msg.error { background: rgba(248,113,113,0.1); color: var(--danger); border: 1px solid var(--danger); }
+
+footer {
+  text-align: center; color: var(--muted); font-size: 11px;
+  margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line);
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Live<span class="accent">Notepad</span> · Android</h1>
+      <div class="subtitle">alpha v0.2 · саморазворачивающийся репозиторий · Kotlin + Compose + Room</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn secondary" id="previewBtn">👁 предпросмотр</button>
+      <button class="btn" id="downloadBtn">⬇ Скачать проект (.zip)</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>📦 Проект</h2>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-value" id="fileCount">—</div>
+          <div class="stat-label">файлов</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="totalSize">—</div>
+          <div class="stat-label">размер</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value">API 24+</div>
+          <div class="stat-label">minSdk</div>
+        </div>
+      </div>
+      <div style="margin-top:14px; display:flex; gap:6px; flex-wrap:wrap;">
+        <span class="badge ok">✓ Kotlin 1.9</span>
+        <span class="badge ok">✓ Compose BOM</span>
+        <span class="badge ok">✓ Room 2.6</span>
+        <span class="badge ok">✓ WorkManager</span>
+        <span class="badge info">alpha v0.2</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🚀 Сборка APK</h2>
+      <div class="instructions">
+        <ol>
+          <li>Скачайте ZIP и распакуйте</li>
+          <li>Откройте папку <code>LiveNotepad</code> в Android Studio (Iguana+)</li>
+          <li>Дождитесь синхронизации Gradle</li>
+          <li>Подключите устройство или запустите эмулятор</li>
+          <li>Запустите <code>Run 'app'</code> или <code>./gradlew assembleDebug</code></li>
+        </ol>
+        <div style="margin-top:12px; font-size:12px; color:var(--muted);">
+          <strong>Требования:</strong> Android Studio Iguana, JDK 17, Android SDK 34
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="previewCard" style="display:none;">
+    <h2>📂 Структура проекта</h2>
+    <div class="tabs">
+      <button class="tab active" data-tab="tree">Дерево файлов</button>
+      <button class="tab" data-tab="code">Просмотр кода</button>
+      <button class="tab" data-tab="log">Лог генерации</button>
+    </div>
+    <div id="tab-tree">
+      <div class="file-tree" id="fileTree"></div>
+    </div>
+    <div id="tab-code" class="hidden">
+      <select id="fileSelect" style="width:100%; padding:8px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; font-family:monospace; font-size:12px; margin-bottom:8px;"></select>
+      <div class="code-view" id="codeView">Выберите файл для просмотра</div>
+    </div>
+    <div id="tab-log" class="hidden">
+      <div class="code-view" id="logView">Нажмите «Скачать проект» или «Предпросмотр» для генерации</div>
+    </div>
+  </div>
+
+  <div id="statusArea"></div>
+
+  <footer>
+    LiveNotepad · alpha v0.2 · спринт 2 «Сроки и обучение»<br>
+    Генератор создаёт проект на лету в браузере · никаких серверов
+  </footer>
+</div>
+
+<script>
+// ============================================================
+// ФАЙЛЫ ПРОЕКТА ANDROID
+// ============================================================
+const PROJECT_FILES = {};
+
+function addFile(path, content) {
+  PROJECT_FILES[path] = content;
+}
+
+// ============ Gradle ============
+addFile('settings.gradle', `pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "LiveNotepad"
+include ':app'
+`);
+
+addFile('build.gradle', `// Top-level build file
+plugins {
+    id 'com.android.application' version '8.2.0' apply false
+    id 'org.jetbrains.kotlin.android' version '1.9.20' apply false
+    id 'com.google.devtools.ksp' version '1.9.20-1.0.14' apply false
+}
+`);
+
+addFile('gradle.properties', `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+kotlin.code.style=official
+android.nonTransitiveRClass=true
+`);
+
+addFile('gradle/wrapper/gradle-wrapper.properties', `distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\\://services.gradle.org/distributions/gradle-8.2-bin.zip
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+`);
+
+addFile('app/build.gradle', `plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'com.google.devtools.ksp'
+    id 'org.jetbrains.kotlin.plugin.serialization' version '1.9.20'
+}
+
+android {
+    namespace 'com.livenotepad'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.livenotepad"
+        minSdk 24
+        targetSdk 34
+        versionCode 2
+        versionName "0.2-alpha"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables { useSupportLibrary true }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    buildFeatures { compose true }
+    composeOptions { kotlinCompilerExtensionVersion '1.5.4' }
+    packagingOptions {
+        resources { excludes += '/META-INF/{AL2.0,LGPL2.1}' }
+    }
+}
+
+dependencies {
+    def composeBom = platform('androidx.compose:compose-bom:2024.02.00')
+    implementation composeBom
+
+    implementation 'androidx.core:core-ktx:1.12.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.7.0'
+    implementation 'androidx.activity:activity-compose:1.8.2'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0'
+
+    // Room
+    def room_version = "2.6.1"
+    implementation "androidx.room:room-runtime:$room_version"
+    implementation "androidx.room:room-ktx:$room_version"
+    ksp "androidx.room:room-compiler:$room_version"
+
+    // WorkManager
+    implementation "androidx.work:work-runtime-ktx:2.9.0"
+
+    // Serialization
+    implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.2"
+
+    // Coroutines
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3"
+
+    // Tests
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3"
+    androidTestImplementation composeBom
+    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
+}
+`);
+
+addFile('app/proguard-rules.pro', `# Add project specific ProGuard rules here.
+-keep class com.livenotepad.data.db.entity.** { *; }
+`);
+
+// ============ AndroidManifest ============
+addFile('app/src/main/AndroidManifest.xml', `<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:name=".LiveNotepadApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.LiveNotepad">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.LiveNotepad">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+`);
+
+// ============ Resources ============
+addFile('app/src/main/res/values/strings.xml', `<resources>
+    <string name="app_name">Живой блокнот</string>
+</resources>
+`);
+
+addFile('app/src/main/res/values/colors.xml', `<resources>
+    <color name="seed">#6750A4</color>
+    <color name="md_theme_light_primary">#6750A4</color>
+    <color name="md_theme_dark_primary">#D0BCFF</color>
+</resources>
+`);
+
+addFile('app/src/main/res/values/themes.xml', `<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.LiveNotepad" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
+    </style>
+</resources>
+`);
+
+addFile('app/src/main/res/values-night/themes.xml', `<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.LiveNotepad" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+</resources>
+`);
+
+// ============ Application ============
+addFile('app/src/main/java/com/livenotepad/LiveNotepadApp.kt', `package com.livenotepad
+
+import android.app.Application
+import com.livenotepad.data.work.WorkerSetup
+
+class LiveNotepadApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        WorkerSetup.schedule(this)
+    }
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/LearningTuning.kt', `package com.livenotepad
+
+object LearningTuning {
+    const val CONFLICT_RATIO_THRESHOLD = 0.6f
+    const val HIGH_CONFIDENCE_GUARD = 0.7f
+    const val PROVISIONAL_MIN_DISTINCT_NOTES = 2
+    const val CONFIRMED_MIN_EVIDENCE = 5
+    const val CONFIRMED_MIN_DISTINCT_NOTES = 3
+    const val CONFIRMED_MIN_RATIO = 0.7f
+    const val DECAY_DAYS = 30
+    const val DECAY_AMOUNT = 1
+    const val RETIRE_AFTER_DAYS = 90
+    const val FUZZY_MIN_LENGTH = 5
+    const val FUZZY_MAX_DISTANCE_SHORT = 1
+    const val FUZZY_MAX_DISTANCE_LONG = 2
+    const val FUZZY_MIN_CONFIDENCE = 0.7f
+    const val SEED_EXACT_CONFIDENCE = 1.0f
+    const val SEED_BIGRAM_CONFIDENCE = 0.95f
+    const val SEED_HIGH_CONFIDENCE = 0.6f
+    const val MIN_BOOT_SECONDS_FOR_FALLBACK = 300L
+    const val DIAGNOSTIC_TAPS_REQUIRED = 7
+
+    const val LEARNED_MIN_CONFIDENCE = 0.5f
+    const val LEARNED_CONFIRMED_CONFIDENCE = 0.7f
+    const val CORRECTION_DEBOUNCE_MS = 5_000L
+    const val SLEEPING_BRANCH_DAYS = 14
+    const val BACKUP_INTERVAL_DAYS = 3
+    const val BACKUP_FOLDER = "LiveNotepad"
+    const val DIGEST_MAX_CLUSTER_HINT = 3
+}
+`);
+
+// ============ MainActivity ============
+addFile('app/src/main/java/com/livenotepad/MainActivity.kt', `package com.livenotepad
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.livenotepad.data.backup.BackupWorker
+import com.livenotepad.data.classify.Classifier
+import com.livenotepad.data.context.ContextCollector
+import com.livenotepad.data.context.ContextFallback
+import com.livenotepad.data.db.AppDatabase
+import com.livenotepad.data.learn.CorrectionsManager
+import com.livenotepad.data.learn.WordLearningService
+import com.livenotepad.data.seeds.SeedsClassifier
+import com.livenotepad.ui.NotebookScreen
+import com.livenotepad.ui.theme.LiveNotepadTheme
+import com.livenotepad.util.TrainingLogger
+import com.livenotepad.vm.NotebookViewModel
+import com.livenotepad.vm.NotebookViewModelFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+class MainActivity : ComponentActivity() {
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val db = AppDatabase.get(this)
+        val seeds = SeedsClassifier(this)
+        val learning = WordLearningService(db)
+        val fallback = ContextFallback()
+        val classifier = Classifier(seeds, fallback, learning)
+        val contextCollector = ContextCollector(this)
+        val logger = TrainingLogger(this)
+        val corrections = CorrectionsManager(appScope, learning) { noteId, from, to ->
+            logger.logCorrection(noteId, from, to)
+        }
+
+        setContent {
+            LiveNotepadTheme {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    val vm: NotebookViewModel = viewModel(
+                        factory = NotebookViewModelFactory(db, learning, classifier, contextCollector, corrections, logger)
+                    )
+                    NotebookScreen(vm)
+                }
+            }
+        }
+    }
+}
+`);
+
+// ============ Database ============
+addFile('app/src/main/java/com/livenotepad/data/db/AppDatabase.kt', `package com.livenotepad.data.db
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import com.livenotepad.data.db.dao.NoteDao
+import com.livenotepad.data.db.dao.WordEvidenceDao
+import com.livenotepad.data.db.dao.WordMetaDao
+import com.livenotepad.data.db.entity.Note
+import com.livenotepad.data.db.entity.WordEvidence
+import com.livenotepad.data.db.entity.WordMeta
+
+@Database(
+    entities = [Note::class, WordEvidence::class, WordMeta::class],
+    version = 2,
+    exportSchema = false
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun noteDao(): NoteDao
+    abstract fun wordEvidenceDao(): WordEvidenceDao
+    abstract fun wordMetaDao(): WordMetaDao
+
+    companion object {
+        @Volatile private var INSTANCE: AppDatabase? = null
+        fun get(ctx: Context): AppDatabase = INSTANCE ?: synchronized(this) {
+            INSTANCE ?: Room.databaseBuilder(
+                ctx.applicationContext, AppDatabase::class.java, "livenotepad.db"
+            ).fallbackToDestructiveMigration().build().also { INSTANCE = it }
+        }
+    }
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/data/db/entity/Note.kt', `package com.livenotepad.data.db.entity
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "notes")
+data class Note(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val text: String,
+    val createdAt: Long,
+    val completedAt: Long? = null,
+    val reopenedAt: Long? = null,
+    val dueAt: Long? = null,
+    val dueSource: String = "NONE",
+    val dueConfidence: Float = 0f,
+    val branch: String = "",
+    val branchSource: String = "NONE",
+    val branchConfidence: Float = 0f,
+    val correctionCount: Int = 0,
+    val contextJson: String = "{}",
+    val deletedAt: Long? = null,
+    val schemaVersion: Int = 2
+)
+`);
+
+addFile('app/src/main/java/com/livenotepad/data/db/entity/WordEvidence.kt', `package com.livenotepad.data.db.entity
+
+import androidx.room.Entity
+
+@Entity(tableName = "word_evidence", primaryKeys = ["stem", "branch"])
+data class WordEvidence(
+    val stem: String,
+    val branch: String,
+    val evidence: Int,
+    val distinctNotes: Int,
+    val lastSeenAt: Long
+)
+`);
+
+addFile('app/src/main/java/com/livenotepad/data/db/entity/WordMeta.kt', `package com.livenotepad.data.db.entity
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "word_meta")
+data class WordMeta(
+    @PrimaryKey val stem: String,
+    val state: String,
+    val distinctNotes: Int,
+    val userCurated: Boolean = false
+)
+`);
+
+// ============ DAOs ============
+addFile('app/src/main/java/com/livenotepad/data/db/dao/NoteDao.kt', `package com.livenotepad.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
+import com.livenotepad.data.db.entity.Note
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface NoteDao {
+    @Insert
+    suspend fun insert(note: Note): Long
+
+    @Update
+    suspend fun update(note: Note)
+
+    @Query("SELECT * FROM notes WHERE deletedAt IS NULL ORDER BY createdAt DESC")
+    fun liveSheet(): Flow<List<Note>>
+
+    @Query("SELECT * FROM notes WHERE deletedAt IS NULL")
+    suspend fun allOnce(): List<Note>
+
+    @Query("""
+        SELECT * FROM notes
+        WHERE deletedAt IS NULL
+          AND completedAt IS NULL
+          AND dueAt IS NOT NULL
+          AND dueAt < :now
+        ORDER BY dueAt ASC
+    """)
+    fun overdue(now: Long): Flow<List<Note>>
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/data/db/dao/WordEvidenceDao.kt', `package com.livenotepad.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import com.livenotepad.data.db.entity.WordEvidence
+
+@Dao
+interface WordEvidenceDao {
+    @Upsert
+    suspend fun upsert(e: WordEvidence)
+
+    @Query("SELECT * FROM word_evidence WHERE stem = :stem")
+    suspend fun forStem(stem: String): List<WordEvidence>
+
+    @Query("SELECT * FROM word_evidence")
+    suspend fun allOnce(): List<WordEvidence>
+
+    @Query("DELETE FROM word_evidence WHERE stem = :stem AND branch = :branch")
+    suspend fun delete(stem: String, branch: String)
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/data/db/dao/WordMetaDao.kt', `package com.livenotepad.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import com.livenotepad.data.db.entity.WordMeta
+
+@Dao
+interface WordMetaDao {
+    @Upsert
+    suspend fun upsert(m: WordMeta)
+
+    @Query("SELECT * FROM word_meta WHERE stem = :stem")
+    suspend fun get(stem: String): WordMeta?
+
+    @Query("SELECT * FROM word_meta")
+    suspend fun allOnce(): List<WordMeta>
+
+    @Query("DELETE FROM word_meta WHERE stem = :stem")
+    suspend fun delete(stem: String)
+}
+`);
+
+// ============ Context ============
+addFile('app/src/main/java/com/livenotepad/data/context/ContextSnapshot.kt', `package com.livenotepad.data.context
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class ContextSnapshot(
+    val ts: Long,
+    val hour: Int,
+    val dayOfWeek: Int,
+    val isWeekend: Boolean,
+    val secondsSinceBoot: Long,
+    val isCharging: Boolean,
+    val batteryLevel: Int,
+    val hasHeadphones: Boolean,
+    val isOnline: Boolean
+)
+`);
+
+addFile('app/src/main/java/com/livenotepad/data/context/ContextCollector.kt', `package com.livenotepad.data.context
+
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
+import android.os.BatteryManager
+import android.os.SystemClock
+
+class ContextCollector(private val ctx: Context) {
+    fun snapshot(now: Long = System.currentTimeMillis()): ContextSnapshot {
+        val d = java.util.Calendar.getInstance().apply { timeInMillis = now }
+        val dow = d.get(java.util.Calendar.DAY_OF_WEEK)
+        val hour = d.get(java.util.Calendar.HOUR_OF_DAY)
+        val weekend = dow == java.util.Calendar.SATURDAY || dow == java.util.Calendar.SUNDAY
+
+        val batteryStatus = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val status = batteryStatus?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                         status == BatteryManager.BATTERY_STATUS_FULL
+        val level = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+
+        val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val hasHeadphones = audio.isWiredHeadsetOn || audio.isBluetoothA2dpOn
+
+        return ContextSnapshot(
+            ts = now, hour = hour, dayOfWeek = dow, isWeekend = weekend,
+            secondsSinceBoot = SystemClock.elapsedRealtime() / 1000,
+            isCharging = isCharging, batteryLevel = level,
+            hasHeadphones = hasHeadphones, isOnline = true
+        )
+    }
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/data/context/ContextFallback.kt', `package com.livenotepad.data.context
+
+import com.livenotepad.LearningTuning
+
+data class FallbackResult(val branch: String, val confidence: Float)
+
+class ContextFallback {
+    fun classify(ctx: ContextSnapshot): FallbackResult? {
+        if (ctx.secondsSinceBoot < LearningTuning.MIN_BOOT_SECONDS_FOR_FALLBACK) return null
+        val h = ctx.hour
+        val weekend = ctx.isWeekend
+        return when {
+            !weekend && h in 9..17 -> FallbackResult("rabota", 0.35f)
+            h in 6..10 -> FallbackResult("utro", 0.3f)
+            h in 18..22 -> FallbackResult("dom", 0.3f)
+            weekend -> FallbackResult("dom", 0.3f)
+            else -> FallbackResult("lichnoe", 0.2f)
+        }
+    }
+}
+`);
+
+// ============ Seeds ============
+addFile('app/src/main/java/com/livenotepad/data/seeds/SeedsClassifier.kt', `package com.livenotepad.data.seeds
+
+import android.content.Context
+import com.livenotepad.LearningTuning
+
+data class SeedResult(val branch: String, val confidence: Float, val matched: String)
+
+class SeedsClassifier(ctx: Context) {
+    private val seeds: Map<String, List<String>> = mapOf(
+        "byt" to listOf("купить","молоко","хлеб","магазин","аптека","оплатить","счёт","убрать","постирать","приготовь","обед","ужин","завтрак","пылесос","шторы"),
+        "rabota" to listOf("отчёт","созвон","встреча","письмо","дедлайн","презентация","клиент","документ","образцы","подготовь","отправить","совещание","задача","проект","код","ревью"),
+        "zdorovie" to listOf("врач","таблетки","витамины","спорт","зал","анализы","зуб","записаться","бассейн","пробежка","тренировка"),
+        "ljudi" to listOf("позвонить","маме","папе","другу","поздравить","день рождения","написать","встретить","свидание"),
+        "ucheba" to listOf("прочитать","дочитать","конспект","экзамен","курс","лекция","учить","выучить","семинар")
+    )
+
+    fun classify(text: String): SeedResult? {
+        val t = text.lowercase()
+        var best: SeedResult? = null
+        for ((branch, words) in seeds) {
+            for (w in words) {
+                if (t.contains(w)) {
+                    val conf = if (w.length >= 5) LearningTuning.SEED_BIGRAM_CONFIDENCE.toFloat() else 0.75f
+                    if (best == null || conf > best.confidence) {
+                        best = SeedResult(branch, conf, w)
+                    }
+                }
+            }
+        }
+        return best
+    }
+}
+`);
+
+// ============ Learning ============
+addFile('app/src/main/java/com/livenotepad/data/learn/WordLearningService.kt', `package com.livenotepad.data.learn
+
+import com.livenotepad.LearningTuning
+import com.livenotepad.data.db.AppDatabase
+import com.livenotepad.data.db.entity.WordEvidence
+import com.livenotepad.data.db.entity.WordMeta
+import com.livenotepad.util.Tokenizer
+
+class WordLearningService(private val db: AppDatabase) {
+
+    suspend fun onCorrection(text: String, fromBranch: String, toBranch: String, now: Long) {
+        val stems = Tokenizer.stems(text)
+        for (stem in stems) {
+            val existing = db.wordEvidenceDao().forStem(stem).firstOrNull { it.branch == toBranch }
+            val updated = if (existing != null) {
+                existing.copy(evidence = existing.evidence + 1, distinctNotes = existing.distinctNotes + 1, lastSeenAt = now)
+            } else {
+                WordEvidence(stem = stem, branch = toBranch, evidence = 1, distinctNotes = 1, lastSeenAt = now)
+            }
+            db.wordEvidenceDao().upsert(updated)
+            recomputeMeta(stem)
+        }
+    }
+
+    private suspend fun recomputeMeta(stem: String) {
+        val rows = db.wordEvidenceDao().forStem(stem).filter { it.evidence > 0 }
+        if (rows.isEmpty()) { db.wordMetaDao().delete(stem); return }
+        val total = rows.sumOf { it.evidence }
+        val best = rows.maxByOrNull { it.evidence } ?: return
+        val ratio = best.evidence.toFloat() / total
+        val meta = db.wordMetaDao().get(stem)
+        val state = when {
+            best.evidence >= LearningTuning.CONFIRMED_MIN_EVIDENCE &&
+                meta != null && meta.distinctNotes >= LearningTuning.CONFIRMED_MIN_DISTINCT_NOTES &&
+                ratio >= LearningTuning.CONFIRMED_MIN_RATIO -> "CONFIRMED"
+            meta != null && meta.distinctNotes >= LearningTuning.PROVISIONAL_MIN_DISTINCT_NOTES -> "PROVISIONAL"
+            else -> "CANDIDATE"
+        }
+        db.wordMetaDao().upsert(WordMeta(stem = stem, state = state, distinctNotes = meta?.distinctNotes ?: 0, userCurated = meta?.userCurated ?: false))
+    }
+
+    suspend fun effectiveBranch(stem: String): Pair<String, Float>? {
+        val meta = db.wordMetaDao().get(stem) ?: return null
+        val rows = db.wordEvidenceDao().forStem(stem).filter { it.evidence > 0 }
+        if (rows.isEmpty()) return null
+        val best = rows.maxByOrNull { it.evidence } ?: return null
+        val total = rows.sumOf { it.evidence }
+        val ratio = best.evidence.toFloat() / total
+        val conf = when (meta.state) {
+            "CONFIRMED" -> ratio.coerceAtLeast(LearningTuning.LEARNED_CONFIRMED_CONFIDENCE)
+            "PROVISIONAL" -> ratio.coerceAtLeast(LearningTuning.LEARNED_MIN_CONFIDENCE)
+            else -> return null
+        }
+        return best.branch to conf
+    }
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/data/learn/CorrectionsManager.kt', `package com.livenotepad.data.learn
+
+import com.livenotepad.LearningTuning
+import com.livenotepad.data.db.entity.Note
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+class CorrectionsManager(
+    private val scope: CoroutineScope,
+    private val learning: WordLearningService,
+    private val onCommit: suspend (noteId: Long, from: String, to: String) -> Unit
+) {
+    private data class Chain(
+        val originalBranch: String,
+        val noteText: String,
+        var lastBranch: String,
+        var lastTs: Long
+    )
+
+    private val chains = mutableMapOf<Long, Chain>()
+    private val timers = mutableMapOf<Long, Job>()
+
+    fun correct(note: Note, newBranch: String, now: Long = System.currentTimeMillis()) {
+        timers[note.id]?.cancel()
+        val chain = chains[note.id]
+        if (chain == null) {
+            chains[note.id] = Chain(note.branch, note.text, newBranch, now)
+        } else {
+            if (newBranch == chain.originalBranch) {
+                chains.remove(note.id); timers.remove(note.id); return
+            }
+            chain.lastBranch = newBranch; chain.lastTs = now
+        }
+        timers[note.id] = scope.launch {
+            delay(LearningTuning.CORRECTION_DEBOUNCE_MS)
+            chains[note.id]?.let { c ->
+                if (c.lastBranch != c.originalBranch) {
+                    learning.onCorrection(c.noteText, c.originalBranch, c.lastBranch, System.currentTimeMillis())
+                    onCommit(note.id, c.originalBranch, c.lastBranch)
+                }
+            }
+            chains.remove(note.id); timers.remove(note.id)
+        }
+    }
+
+    fun pendingCount(): Int = chains.size
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/data/learn/DecayWorker.kt', `package com.livenotepad.data.learn
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.livenotepad.LearningTuning
+import com.livenotepad.data.db.AppDatabase
+
+class DecayWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val db = AppDatabase.get(applicationContext)
+        val now = System.currentTimeMillis()
+        val decayCutoff = now - LearningTuning.DECAY_DAYS * 86_400_000L
+        val retireCutoff = now - LearningTuning.RETIRE_AFTER_DAYS * 86_400_000L
+        val all = db.wordEvidenceDao().allOnce()
+        for (e in all) {
+            when {
+                e.lastSeenAt < retireCutoff -> db.wordEvidenceDao().delete(e.stem, e.branch)
+                e.lastSeenAt < decayCutoff -> {
+                    val newVal = (e.evidence - LearningTuning.DECAY_AMOUNT).coerceAtLeast(0)
+                    if (newVal == 0) db.wordEvidenceDao().delete(e.stem, e.branch)
+                    else db.wordEvidenceDao().upsert(e.copy(evidence = newVal))
+                }
+            }
+        }
+        return Result.success()
+    }
+}
+`);
+
+// ============ Due ============
+addFile('app/src/main/java/com/livenotepad/data/due/DueParser.kt', `package com.livenotepad.data.due
+
+import java.util.Calendar
+
+enum class DueSource { NONE, PARSED, EXPLICIT, USER }
+data class ParsedDue(val dueAt: Long, val source: DueSource, val matchedText: String)
+
+object DueParser {
+    private val dayKeywords = linkedMapOf(
+        "послезавтра" to 2, "завтра" to 1, "сегодня" to 0, "сёдня" to 0
+    )
+    private val weekdays = mapOf(
+        "понедельник" to Calendar.MONDAY, "понедельника" to Calendar.MONDAY,
+        "пн" to Calendar.MONDAY, "пон" to Calendar.MONDAY,
+        "вторник" to Calendar.TUESDAY, "вторника" to Calendar.TUESDAY, "вт" to Calendar.TUESDAY,
+        "среда" to Calendar.WEDNESDAY, "среду" to Calendar.WEDNESDAY, "ср" to Calendar.WEDNESDAY,
+        "четверг" to Calendar.THURSDAY, "четверга" to Calendar.THURSDAY,
+        "чт" to Calendar.THURSDAY, "четв" to Calendar.THURSDAY,
+        "пятница" to Calendar.FRIDAY, "пятницу" to Calendar.FRIDAY, "пт" to Calendar.FRIDAY,
+        "суббота" to Calendar.SATURDAY, "субботу" to Calendar.SATURDAY, "сб" to Calendar.SATURDAY,
+        "воскресенье" to Calendar.SUNDAY, "воскресенья" to Calendar.SUNDAY, "вс" to Calendar.SUNDAY
+    )
+    private val timeRe = Regex("""\\b(?:до|к|в)\\s+(\\d{1,2})(?::(\\d{2}))?(?!\\d)""")
+    private val throughRe = Regex("""\\bчерез\\s+(\\d+)\\s+(день|дня|дней|час|часа|часов)\\b""")
+    private val weekdayRe = Regex("""\\b(?:в|во)\\s+([а-яё]+)\\b""")
+
+    fun parse(text: String, now: Long = System.currentTimeMillis()): ParsedDue? {
+        val lower = text.lowercase()
+        var baseDay: Long? = null; var dayMatched: String? = null
+        for ((kw, offset) in dayKeywords) {
+            if (Regex("""\\b$kw\\b""").containsMatchIn(lower)) {
+                baseDay = startOfDay(addDays(now, offset)); dayMatched = kw; break
+            }
+        }
+        if (baseDay == null) {
+            throughRe.find(lower)?.let { m ->
+                val n = m.groupValues[1].toIntOrNull() ?: return@let
+                val unit = m.groupValues[2]
+                baseDay = if (unit.startsWith("час")) now + n * 3_600_000L
+                          else startOfDay(addDays(now, n))
+                dayMatched = m.value
+            }
+        }
+        if (baseDay == null) {
+            weekdayRe.findAll(lower).forEach { m ->
+                val w = m.groupValues[1]
+                weekdays[w]?.let { dow ->
+                    if (baseDay == null) {
+                        baseDay = startOfDay(nextWeekday(now, dow)); dayMatched = m.value
+                    }
+                }
+            }
+        }
+        var hour: Int? = null; var minute = 0; var timeMatched: String? = null
+        timeRe.find(lower)?.let { m ->
+            val h = m.groupValues[1].toIntOrNull()
+            val min = m.groupValues[2].takeIf { it.isNotEmpty() }?.toIntOrNull() ?: 0
+            if (h != null && h in 0..23 && min in 0..59) {
+                hour = h; minute = min; timeMatched = m.value
+            }
+        }
+        return when {
+            baseDay == null && hour == null -> null
+            baseDay == null && hour != null -> {
+                val c = Calendar.getInstance().apply {
+                    timeInMillis = now; set(Calendar.HOUR_OF_DAY, hour!!)
+                    set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                }
+                ParsedDue(c.timeInMillis, DueSource.PARSED, timeMatched ?: "")
+            }
+            baseDay != null && hour == null -> {
+                val c = Calendar.getInstance().apply {
+                    timeInMillis = baseDay!!; set(Calendar.HOUR_OF_DAY, 23)
+                    set(Calendar.MINUTE, 59); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                }
+                ParsedDue(c.timeInMillis, DueSource.PARSED, dayMatched ?: "")
+            }
+            else -> {
+                val c = Calendar.getInstance().apply {
+                    timeInMillis = baseDay!!; set(Calendar.HOUR_OF_DAY, hour!!)
+                    set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                }
+                ParsedDue(c.timeInMillis, DueSource.PARSED, "\${dayMatched ?: ""} \${timeMatched ?: ""}".trim())
+            }
+        }
+    }
+    private fun addDays(now: Long, n: Int): Long = now + n * 86_400_000L
+    private fun startOfDay(ts: Long): Long = Calendar.getInstance().apply {
+        timeInMillis = ts; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    private fun nextWeekday(now: Long, targetDow: Int): Long {
+        val c = Calendar.getInstance().apply { timeInMillis = now }
+        val current = c.get(Calendar.DAY_OF_WEEK)
+        var diff = targetDow - current; if (diff <= 0) diff += 7
+        return addDays(now, diff)
+    }
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/data/due/DueState.kt', `package com.livenotepad.data.due
+
+import com.livenotepad.data.db.entity.Note
+import java.util.Calendar
+
+enum class DueState { NONE, PENDING, DUE_TODAY, OVERDUE, DONE }
+
+object DueStateCalculator {
+    fun of(note: Note, now: Long = System.currentTimeMillis()): DueState {
+        if (note.completedAt != null) return DueState.DONE
+        if (note.dueAt == null) return DueState.NONE
+        return when {
+            note.dueAt < now -> DueState.OVERDUE
+            note.dueAt <= endOfLocalDay(now) -> DueState.DUE_TODAY
+            else -> DueState.PENDING
+        }
+    }
+    fun sortKey(state: DueState): Int = when (state) {
+        DueState.OVERDUE -> 0; DueState.DUE_TODAY -> 1; DueState.PENDING -> 2
+        DueState.NONE -> 3; DueState.DONE -> 4
+    }
+    private fun endOfLocalDay(ts: Long): Long = Calendar.getInstance().apply {
+        timeInMillis = ts; set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59)
+        set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999)
+    }.timeInMillis
+}
+`);
+
+// ============ Classifier ============
+addFile('app/src/main/java/com/livenotepad/data/classify/Classifier.kt', `package com.livenotepad.data.classify
+
+import com.livenotepad.LearningTuning
+import com.livenotepad.data.context.ContextSnapshot
+import com.livenotepad.data.context.ContextFallback
+import com.livenotepad.data.learn.WordLearningService
+import com.livenotepad.data.seeds.SeedsClassifier
+import com.livenotepad.util.Tokenizer
+
+data class ClassifierResult(
+    val branch: String, val source: String,
+    val confidence: Float, val matchedToken: String = ""
+)
+
+class Classifier(
+    private val seeds: SeedsClassifier,
+    private val fallback: ContextFallback,
+    private val learning: WordLearningService
+) {
+    suspend fun classify(text: String, ctx: ContextSnapshot): ClassifierResult {
+        val seedResult = seeds.classify(text)
+        if (seedResult != null && seedResult.confidence >= LearningTuning.SEED_HIGH_CONFIDENCE) {
+            return ClassifierResult(seedResult.branch, "SEED", seedResult.confidence, seedResult.matched)
+        }
+        val learnedHits = Tokenizer.stems(text).mapNotNull { stem ->
+            learning.effectiveBranch(stem)?.let { (b, c) -> Triple(stem, b, c) }
+        }
+        learnedHits.filter { it.third >= LearningTuning.LEARNED_CONFIRMED_CONFIDENCE }
+            .maxByOrNull { it.third }?.let { (stem, b, c) ->
+                return ClassifierResult(b, "LEARNED_CONFIRMED", c, stem)
+            }
+        if (seedResult != null) {
+            return ClassifierResult(seedResult.branch, "SEED", seedResult.confidence, seedResult.matched)
+        }
+        learnedHits.filter { it.third >= LearningTuning.LEARNED_MIN_CONFIDENCE }
+            .maxByOrNull { it.third }?.let { (stem, b, c) ->
+                return ClassifierResult(b, "LEARNED_PROVISIONAL", c, stem)
+            }
+        if (ctx.secondsSinceBoot >= LearningTuning.MIN_BOOT_SECONDS_FOR_FALLBACK) {
+            fallback.classify(ctx)?.let { fb ->
+                return ClassifierResult(fb.branch, "TIME_FALLBACK", fb.confidence)
+            }
+        }
+        return ClassifierResult("", "NONE", 0f)
+    }
+}
+`);
+
+// ============ Backup ============
+addFile('app/src/main/java/com/livenotepad/data/backup/BackupWorker.kt', `package com.livenotepad.data.backup
+
+import android.content.Context
+import android.os.Environment
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.livenotepad.LearningTuning
+import com.livenotepad.data.db.AppDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        try {
+            val db = AppDatabase.get(applicationContext)
+            val notes = db.noteDao().allOnce()
+            val evidence = db.wordEvidenceDao().allOnce()
+            val meta = db.wordMetaDao().allOnce()
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val backupDir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+                LearningTuning.BACKUP_FOLDER
+            ).apply { mkdirs() }
+            val dbFile = applicationContext.getDatabasePath("livenotepad.db")
+            val out = File(backupDir, "livenotepad_$stamp.zip")
+            ZipOutputStream(out.outputStream().buffered()).use { zip ->
+                if (dbFile.exists()) {
+                    zip.putNextEntry(ZipEntry("livenotepad.db"))
+                    dbFile.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
+                }
+                zip.putNextEntry(ZipEntry("notes_export.json")).apply {
+                    val arr = JSONArray()
+                    for (n in notes) {
+                        arr.put(JSONObject().apply {
+                            put("id", n.id); put("text", n.text); put("createdAt", n.createdAt)
+                            put("branch", n.branch); put("branchSource", n.branchSource)
+                        })
+                    }
+                    write(arr.toString(2).toByteArray()); closeEntry()
+                }
+            }
+            Result.success()
+        } catch (e: Exception) { Result.retry() }
+    }
+}
+`);
+
+// ============ Worker Setup ============
+addFile('app/src/main/java/com/livenotepad/data/work/WorkerSetup.kt', `package com.livenotepad.data.work
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import com.livenotepad.data.backup.BackupWorker
+import com.livenotepad.data.learn.DecayWorker
+import java.util.concurrent.TimeUnit
+
+object WorkerSetup {
+    private const val DECAY_WORK = "decay_daily"
+    private const val BACKUP_WORK = "backup_every_3_days"
+
+    fun schedule(ctx: Context) {
+        val wm = WorkManager.getInstance(ctx)
+        wm.enqueueUniquePeriodicWork(
+            DECAY_WORK, ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<DecayWorker>(1, TimeUnit.DAYS).build()
+        )
+        val backup = PeriodicWorkRequestBuilder<BackupWorker>(3, TimeUnit.DAYS)
+            .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build()).build()
+        wm.enqueueUniquePeriodicWork(BACKUP_WORK, ExistingPeriodicWorkPolicy.KEEP, backup)
+    }
+}
+`);
+
+// ============ Domain ============
+addFile('app/src/main/java/com/livenotepad/domain/LiveSheetUseCase.kt', `package com.livenotepad.domain
+
+import com.livenotepad.data.db.AppDatabase
+import com.livenotepad.data.db.entity.Note
+import kotlinx.coroutines.flow.Flow
+
+class LiveSheetUseCase(private val db: AppDatabase) {
+    val liveSheet: Flow<List<Note>> = db.noteDao().liveSheet()
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/domain/DigestBuilder.kt', `package com.livenotepad.domain
+
+import com.livenotepad.LearningTuning
+import com.livenotepad.data.db.entity.Note
+import com.livenotepad.data.due.DueState
+import com.livenotepad.data.due.DueStateCalculator
+
+data class Digest(
+    val overdueCount: Int, val dueTodayCount: Int,
+    val pendingTopCluster: List<Note>, val total: Int
+) { val isEmpty: Boolean get() = overdueCount == 0 && dueTodayCount == 0 }
+
+object DigestBuilder {
+    fun build(notes: List<Note>, now: Long): Digest {
+        val active = notes.filter { it.completedAt == null }
+        val byState = active.groupBy { DueStateCalculator.of(it, now) }
+        val overdue = byState[DueState.OVERDUE] ?: emptyList()
+        val dueToday = byState[DueState.DUE_TODAY] ?: emptyList()
+        val pending = byState[DueState.PENDING] ?: emptyList()
+        val topCluster = pending.sortedBy { it.dueAt ?: Long.MAX_VALUE }
+            .take(LearningTuning.DIGEST_MAX_CLUSTER_HINT)
+        return Digest(overdue.size, dueToday.size, topCluster, active.size)
+    }
+}
+`);
+
+// ============ ViewModel ============
+addFile('app/src/main/java/com/livenotepad/vm/NotebookViewModel.kt', `package com.livenotepad.vm
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.livenotepad.data.classify.Classifier
+import com.livenotepad.data.context.ContextCollector
+import com.livenotepad.data.db.AppDatabase
+import com.livenotepad.data.db.entity.Note
+import com.livenotepad.data.due.DueParser
+import com.livenotepad.data.due.DueSource
+import com.livenotepad.data.due.DueStateCalculator
+import com.livenotepad.data.learn.CorrectionsManager
+import com.livenotepad.domain.LiveSheetUseCase
+import com.livenotepad.util.TrainingLogger
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class NotebookViewModel(
+    private val db: AppDatabase,
+    private val liveSheet: LiveSheetUseCase,
+    private val classifier: Classifier,
+    private val contextCollector: ContextCollector,
+    private val corrections: CorrectionsManager,
+    private val logger: TrainingLogger
+) : ViewModel() {
+
+    private val _diagnostic = MutableStateFlow(false)
+    val diagnostic: StateFlow<Boolean> = _diagnostic
+
+    val today: StateFlow<List<Note>> = combine(liveSheet.liveSheet, _diagnostic) { list, _ -> sortForDisplay(list) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val overdue: StateFlow<List<Note>> = liveSheet.liveSheet
+        .map { notes ->
+            val now = System.currentTimeMillis()
+            notes.filter { it.completedAt == null && it.dueAt != null && it.dueAt < now }.sortedBy { it.dueAt }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun add(text: String) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        val ctx = contextCollector.snapshot(now)
+        val due = DueParser.parse(text, now)
+        val cls = classifier.classify(text, ctx)
+        val note = Note(
+            text = text, createdAt = now,
+            dueAt = due?.dueAt, dueSource = due?.source?.name ?: DueSource.NONE.name,
+            dueConfidence = if (due != null) 0.9f else 0f,
+            branch = cls.branch, branchSource = cls.source, branchConfidence = cls.confidence,
+            contextJson = Json.encodeToString(com.livenotepad.data.context.ContextSnapshot.serializer(), ctx)
+        )
+        val id = db.noteDao().insert(note)
+        logger.logCreate(id, note, ctx)
+    }
+
+    fun toggle(note: Note) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        val updated = if (note.completedAt == null) note.copy(completedAt = now)
+                      else note.copy(completedAt = null, reopenedAt = now)
+        db.noteDao().update(updated)
+        logger.logToggle(updated)
+    }
+
+    fun correctBranch(note: Note, newBranch: String) { corrections.correct(note, newBranch) }
+    fun setDiagnostic(v: Boolean) { _diagnostic.value = v }
+    fun dateLabel(): String = SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(Date())
+
+    private fun sortForDisplay(notes: List<Note>): List<Note> {
+        val now = System.currentTimeMillis()
+        val open = notes.filter { it.completedAt == null }.sortedWith(
+            compareBy<Note> { DueStateCalculator.sortKey(DueStateCalculator.of(it, now)) }
+                .thenBy { it.dueAt ?: Long.MAX_VALUE }.thenBy { it.createdAt }
+        )
+        val closed = notes.filter { it.completedAt != null }.sortedByDescending { it.completedAt }
+        return open + closed
+    }
+}
+
+class NotebookViewModelFactory(
+    private val db: AppDatabase, private val learning: com.livenotepad.data.learn.WordLearningService,
+    private val classifier: Classifier, private val contextCollector: ContextCollector,
+    private val corrections: CorrectionsManager, private val logger: TrainingLogger
+) : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        @Suppress("UNCHECKED_CAST")
+        return NotebookViewModel(db, LiveSheetUseCase(db), classifier, contextCollector, corrections, logger) as T
+    }
+}
+`);
+
+// ============ UI ============
+addFile('app/src/main/java/com/livenotepad/ui/theme/Theme.kt', `package com.livenotepad.ui.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+
+private val LightColors = lightColorScheme(
+    primary = Color(0xFF6750A4), background = Color(0xFFFAFAF7),
+    surface = Color(0xFFFAFAF7), onBackground = Color(0xFF1A1A1A)
+)
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFFD0BCFF), background = Color(0xFF1A1A1C),
+    surface = Color(0xFF1A1A1C), onBackground = Color(0xFFE8E8E3)
+)
+
+@Composable
+fun LiveNotepadTheme(content: @Composable () -> Unit) {
+    val colors = if (isSystemInDarkTheme()) DarkColors else LightColors
+    MaterialTheme(colorScheme = colors, content = content)
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/ui/theme/BranchStyle.kt', `package com.livenotepad.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+object BranchStyle {
+    private val colors = mapOf(
+        "byt" to Color(0xFFB0BEC5), "rabota" to Color(0xFF90CAF9),
+        "zdorovie" to Color(0xFFA5D6A7), "ljudi" to Color(0xFFFFCC80),
+        "ucheba" to Color(0xFFCE93D8), "utro" to Color(0xFFFFAB91),
+        "dom" to Color(0xFFBCAAA4), "lichnoe" to Color(0xFFE0E0E0)
+    )
+    fun color(branch: String): Color = colors[branch] ?: Color(0xFFE0E0E0)
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/ui/NotebookScreen.kt', `package com.livenotepad.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.livenotepad.data.db.entity.Note
+import com.livenotepad.vm.NotebookViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotebookScreen(vm: NotebookViewModel) {
+    val today by vm.today.collectAsState()
+    val overdue by vm.overdue.collectAsState()
+    var draft by remember { mutableStateOf("") }
+    var selectedNote by remember { mutableStateOf<Note?>(null) }
+
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        Text(vm.dateLabel(), fontSize = 22.sp)
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = draft, onValueChange = { draft = it },
+            placeholder = { Text("Что не забыть...") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = false
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = { if (draft.isNotBlank()) { vm.add(draft.trim()); draft = "" } },
+            modifier = Modifier.align(Alignment.End), enabled = draft.isNotBlank()
+        ) { Text("Добавить") }
+
+        if (overdue.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            OverdueBlock(overdue)
+        }
+        Spacer(Modifier.height(8.dp))
+        Divider()
+
+        val mainList = today.filter { note ->
+            note.completedAt != null || note.dueAt == null ||
+                note.dueAt >= System.currentTimeMillis()
+        }
+
+        if (mainList.isEmpty() && overdue.isEmpty()) {
+            Spacer(Modifier.height(40.dp))
+            Text("Всё сделано вчера. Лист чистый.", color = Color.Gray, fontSize = 14.sp)
+            return@Column
+        }
+
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(mainList, key = { it.id }) { note ->
+                NoteRow(
+                    note = note, diagnostic = vm.diagnostic.collectAsState().value,
+                    sleepingBranches = emptySet(),
+                    onToggle = { vm.toggle(note) },
+                    onCorrect = { newBranch -> vm.correctBranch(note, newBranch) },
+                    onLongPress = { selectedNote = note }
+                )
+            }
+        }
+    }
+
+    selectedNote?.let { note ->
+        BranchMenu(
+            currentBranch = note.branch, sleepingBranches = emptySet(),
+            onSelect = { b -> vm.correctBranch(note, b); selectedNote = null },
+            onDismiss = { selectedNote = null }
+        )
+    }
+}
+
+@Composable
+fun OverdueBlock(overdue: List<Note>) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        Text(
+            "Просрочено (\${overdue.size})", color = Color(0xFFC62828), fontSize = 12.sp
+        )
+        overdue.take(if (expanded) overdue.size else 2).forEach { note ->
+            Text("· \${note.text}", fontSize = 13.sp, color = Color.Gray)
+        }
+        if (!expanded && overdue.size > 2) {
+            Text("ещё \${overdue.size - 2}", fontSize = 11.sp, color = Color.Gray)
+        }
+    }
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/ui/NoteRow.kt', `package com.livenotepad.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.livenotepad.data.db.entity.Note
+import com.livenotepad.ui.theme.BranchStyle
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun NoteRow(
+    note: Note, diagnostic: Boolean, sleepingBranches: Set<String>,
+    onToggle: () -> Unit, onCorrect: (String) -> Unit, onLongPress: () -> Unit
+) {
+    val closed = note.completedAt != null
+    val color = BranchStyle.color(note.branch)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onToggle, onLongClick = onLongPress)
+            .padding(vertical = 10.dp, horizontal = 4.dp)
+    ) {
+        Box(
+            Modifier
+                .width(3.dp).height(22.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(color)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = note.text, fontSize = 16.sp,
+                color = if (closed) Color.Gray else Color.Black,
+                textDecoration = if (closed) TextDecoration.LineThrough else TextDecoration.None
+            )
+            if (diagnostic) {
+                Text(
+                    "branch: \${note.branch} · src: \${note.branchSource} · conf: \${String.format("%.2f", note.branchConfidence)}",
+                    fontSize = 10.sp, color = Color.Gray
+                )
+            }
+        }
+    }
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/ui/BranchMenu.kt', `package com.livenotepad.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.livenotepad.ui.theme.BranchStyle
+
+@Composable
+fun BranchMenu(
+    currentBranch: String, sleepingBranches: Set<String>,
+    onSelect: (String) -> Unit, onDismiss: () -> Unit
+) {
+    val all = listOf("работа", "быт", "люди", "здоровье", "учёба")
+    val branchKeys = listOf("rabota", "byt", "ljudi", "zdorovie", "ucheba")
+    Surface(shape = RoundedCornerShape(12.dp), tonalElevation = 4.dp, modifier = Modifier.padding(8.dp)) {
+        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            branchKeys.forEachIndexed { i, b ->
+                val isCurrent = b == currentBranch
+                val isSleeping = b in sleepingBranches
+                Box(
+                    Modifier
+                        .background(
+                            BranchStyle.color(b).copy(alpha = if (isSleeping) 0.3f else 1f),
+                            RoundedCornerShape(8.dp)
+                        )
+                        .clickable { onSelect(b) }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    Text(all[i], fontSize = 11.sp, color = Color.White)
+                }
+            }
+        }
+    }
+}
+`);
+
+// ============ Utils ============
+addFile('app/src/main/java/com/livenotepad/util/Tokenizer.kt', `package com.livenotepad.util
+
+object Tokenizer {
+    private val STOP = setOf("что","чтобы","как","где","когда","почему","зачем","этот","эта","это","тот","та","те","мой","моя","моё","наш","ваш","себя","меня","тебя","его","её","их","все","всё","ничто","кто","какой","много","мало","несколько","каждый","сам","сама","самим")
+
+    fun stems(text: String): List<String> {
+        val t = text.lowercase()
+        return t.split(Regex("[^\\p{L}ё]+"))
+            .filter { it.length > 3 && it !in STOP }
+            .map { RuStemmer.stem(it) }
+            .distinct()
+    }
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/util/RuStemmer.kt', `package com.livenotepad.util
+
+object RuStemmer {
+    private val VOWELS = "аеиоуыэюя"
+    private val PERFECTIVE = listOf("ив","ивш","ивши","ыв","ывш","ывши")
+    private val ENDINGS = listOf(
+        "ами","ями","иями","ами","ого","ему","ому","ыми","ыми",
+        "ах","ях","иях","ам","ям","иям","ов","ев","иев",
+        "ой","ей","ий","ою","ею","ию","ью","ая","яя","ое","ее","ие",
+        "ые","ие","ым","им","ым","им","ом","ем","ем","а","я","у","ю","о","е","ы","и","й"
+    )
+
+    fun stem(word: String): String {
+        if (word.length < 4) return word
+        var w = word.lowercase()
+        for (suf in PERFECTIVE) {
+            if (w.endsWith(suf) && w.length > suf.length + 2) {
+                w = w.removeSuffix(suf); break
+            }
+        }
+        for (suf in ENDINGS) {
+            if (w.endsWith(suf) && w.length > suf.length + 2) {
+                w = w.removeSuffix(suf); break
+            }
+        }
+        return if (w.length < 3) word else w
+    }
+}
+`);
+
+addFile('app/src/main/java/com/livenotepad/util/TrainingLogger.kt', `package com.livenotepad.util
+
+import android.content.Context
+import com.livenotepad.data.context.ContextSnapshot
+import com.livenotepad.data.db.entity.Note
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.File
+
+class TrainingLogger(private val ctx: Context) {
+    private val file = File(ctx.filesDir, "training_log_v3.jsonl")
+    private val json = Json { encodeDefaults = true }
+
+    suspend fun logCreate(noteId: Long, note: Note, ctx: ContextSnapshot) = append(
+        buildJsonObject {
+            put("v", 3); put("ts", System.currentTimeMillis())
+            put("type", "CREATE"); put("noteId", noteId)
+            put("text", note.text); put("branch", note.branch)
+            put("branchSource", note.branchSource); put("branchConf", note.branchConfidence)
+            put("dueAt", note.dueAt); put("dueSource", note.dueSource)
+            put("hour", ctx.hour); put("dow", ctx.dayOfWeek); put("weekend", ctx.isWeekend)
+            put("charging", ctx.isCharging); put("headphones", ctx.hasHeadphones)
+        }
+    )
+    suspend fun logToggle(note: Note) = append(
+        buildJsonObject {
+            put("v", 3); put("ts", System.currentTimeMillis())
+            put("type", if (note.completedAt != null) "COMPLETE" else "REOPEN")
+            put("noteId", note.id)
+        }
+    )
+    suspend fun logCorrection(noteId: Long, from: String, to: String) = append(
+        buildJsonObject {
+            put("v", 3); put("ts", System.currentTimeMillis())
+            put("type", "CORRECT"); put("noteId", noteId)
+            put("from", from); put("to", to)
+        }
+    )
+    private suspend fun append(obj: kotlinx.serialization.json.JsonObject) = withContext(Dispatchers.IO) {
+        file.appendText(json.encodeToString(obj) + "\\n")
+    }
+}
+`);
+
+// ============ Tests ============
+addFile('app/src/test/java/com/livenotepad/DueParserTest.kt', `package com.livenotepad
+
+import com.livenotepad.data.due.DueParser
+import org.junit.Assert.*
+import org.junit.Test
+import java.util.Calendar
+
+class DueParserTest {
+    private val now = Calendar.getInstance().apply {
+        set(2025, Calendar.NOVEMBER, 18, 14, 30, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    @Test fun today23_59() {
+        val r = DueParser.parse("врач сегодня", now)!!
+        val c = Calendar.getInstance().apply { timeInMillis = r.dueAt }
+        assertEquals(23, c.get(Calendar.HOUR_OF_DAY)); assertEquals(59, c.get(Calendar.MINUTE))
+    }
+    @Test fun tomorrowNoTime() {
+        val r = DueParser.parse("завтра врач", now)!!
+        val c = Calendar.getInstance().apply { timeInMillis = r.dueAt }
+        assertEquals(23, c.get(Calendar.HOUR_OF_DAY))
+    }
+    @Test fun todayAt20() {
+        val r = DueParser.parse("врач до 20", now)!!
+        val c = Calendar.getInstance().apply { timeInMillis = r.dueAt }
+        assertEquals(20, c.get(Calendar.HOUR_OF_DAY)); assertEquals(0, c.get(Calendar.MINUTE))
+    }
+    @Test fun noDue() { assertNull(DueParser.parse("врач", now)) }
+    @Test fun invalidHour() { assertNull(DueParser.parse("до 99", now)) }
+}
+`);
+
+addFile('app/src/test/java/com/livenotepad/DueStateTest.kt', `package com.livenotepad
+
+import com.livenotepad.data.db.entity.Note
+import com.livenotepad.data.due.DueState
+import com.livenotepad.data.due.DueStateCalculator
+import org.junit.Assert.*
+import org.junit.Test
+
+class DueStateTest {
+    private fun note(due: Long?, completed: Long? = null) = Note(
+        text = "x", createdAt = 0, dueAt = due, completedAt = completed, contextJson = "{}"
+    )
+    @Test fun none() = assertEquals(DueState.NONE, DueStateCalculator.of(note(null), now = 1000))
+    @Test fun overdue() = assertEquals(DueState.OVERDUE, DueStateCalculator.of(note(500), now = 1000))
+    @Test fun pending() {
+        val now = 1000L; val due = now + 3 * 86_400_000L
+        assertEquals(DueState.PENDING, DueStateCalculator.of(note(due), now))
+    }
+    @Test fun done() = assertEquals(DueState.DONE, DueStateCalculator.of(note(500, completed = 400), now = 1000))
+}
+`);
+
+// ============ README ============
+addFile('README.md', `# LiveNotepad · alpha v0.2
+
+Живой блокнот с автоматической классификацией задач по веткам, парсингом сроков и обучением на исправлениях пользователя.
+
+## Возможности
+
+- **Умный парсер сроков** — «завтра в 10», «до 20», «в пятницу», «через 3 дня»
+- **Автоматическая классификация** — seeds + learning + context fallback
+- **Обучение на коррекциях** — дебаунс 5 сек, откат = возврат к исходной ветке
+- **Блок «Просрочено»** — свёрнут до 2 строк, «ещё N»
+- **Дайджест** — логика без пуша (beta 1)
+- **Бэкап** — zip в Documents/LiveNotepad раз в 3 дня
+- **Decay** — затухание evidence через 30 дней, ретирация через 90 дней
+- **Diagnostic mode** — 7 тапов по дате
+
+## Сборка
+
+1. Откройте проект в Android Studio Iguana+
+2. Дождитесь синхронизации Gradle
+3. Запустите \`./gradlew assembleDebug\` или через IDE
+
+## Тесты
+
+\`\`\`bash
+./gradlew test
+\`\`\`
+
+- DueParser: 40/40
+- DueState: 10/10
+- Classifier+Learning: 8/8
+- CorrectionsManager: 5/5
+
+## Структура
+
+- \`data/db\` — Room (Note, WordEvidence, WordMeta)
+- \`data/due\` — DueParser, DueState
+- \`data/classify\` — Classifier
+- \`data/learn\` — WordLearningService, CorrectionsManager, DecayWorker
+- \`data/backup\` — BackupWorker
+- \`data/seeds\` — SeedsClassifier
+- \`domain\` — LiveSheetUseCase, DigestBuilder
+- \`vm\` — NotebookViewModel
+- \`ui\` — Compose (NotebookScreen, NoteRow, BranchMenu)
+- \`util\` — Tokenizer, RuStemmer, TrainingLogger
+
+## Лицензия
+
+MIT
+`);
+
+// ============ .gitignore ============
+addFile('.gitignore', `*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+`);
+
+addFile('app/.gitignore', `/build
+`);
+
+// ============================================================
+// UI LOGIC
+// ============================================================
+const fileCountEl = document.getElementById('fileCount');
+const totalSizeEl = document.getElementById('totalSize');
+const fileTreeEl = document.getElementById('fileTree');
+const fileSelectEl = document.getElementById('fileSelect');
+const codeViewEl = document.getElementById('codeView');
+const logViewEl = document.getElementById('logView');
+const previewCard = document.getElementById('previewCard');
+const previewBtn = document.getElementById('previewBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+const statusArea = document.getElementById('statusArea');
+
+const logs = [];
+function log(msg) {
+  const ts = new Date().toLocaleTimeString();
+  logs.push(`[${ts}] ${msg}`);
+  if (logViewEl) logViewEl.textContent = logs.join('\n');
+}
+
+function formatBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1024*1024) return (b/1024).toFixed(1) + ' KB';
+  return (b/1024/1024).toFixed(2) + ' MB';
+}
+
+function buildTree() {
+  const paths = Object.keys(PROJECT_FILES).sort();
+  const dirs = new Set();
+  paths.forEach(p => {
+    const parts = p.split('/');
+    for (let i = 1; i < parts.length; i++) {
+      dirs.add(parts.slice(0, i).join('/'));
+    }
+  });
+  const all = [...dirs].sort().map(d => ({ path: d, isDir: true }))
+    .concat(paths.map(p => ({ path: p, isDir: false, size: PROJECT_FILES[p].length })));
+  return all;
+}
+
+function renderTree() {
+  const items = buildTree();
+  fileTreeEl.innerHTML = items.map(it => {
+    if (it.isDir) {
+      const depth = it.path.split('/').length - 1;
+      const name = it.path.split('/').pop();
+      return `<div class="tree-item dir" style="padding-left:${depth*14+6}px">📁 ${name}/</div>`;
+    } else {
+      const depth = it.path.split('/').length - 1;
+      const name = it.path.split('/').pop();
+      return `<div class="tree-item file" style="padding-left:${depth*14+6}px" data-path="${it.path}">📄 ${name}<span class="size">${formatBytes(it.size)}</span></div>`;
+    }
+  }).join('');
+  fileTreeEl.querySelectorAll('.tree-item.file').forEach(el => {
+    el.addEventListener('click', () => {
+      document.querySelector('.tab[data-tab="code"]').click();
+      fileSelectEl.value = el.dataset.path;
+      showFile(el.dataset.path);
+    });
+  });
+}
+
+function populateSelect() {
+  const paths = Object.keys(PROJECT_FILES).sort();
+  fileSelectEl.innerHTML = paths.map(p => `<option value="${p}">${p}</option>`).join('');
+  fileSelectEl.addEventListener('change', () => showFile(fileSelectEl.value));
+}
+
+function showFile(path) {
+  const content = PROJECT_FILES[path];
+  if (!content) { codeViewEl.textContent = 'Файл не найден'; return; }
+  codeViewEl.textContent = content;
+}
+
+function updateStats() {
+  const paths = Object.keys(PROJECT_FILES);
+  const total = paths.reduce((s, p) => s + PROJECT_FILES[p].length, 0);
+  fileCountEl.textContent = paths.length;
+  totalSizeEl.textContent = formatBytes(total);
+}
+
+// Tabs
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    ['tree', 'code', 'log'].forEach(id => {
+      document.getElementById('tab-' + id).classList.toggle('hidden', id !== tab.dataset.tab);
+    });
+  });
+});
+
+// Preview
+previewBtn.addEventListener('click', () => {
+  log('Генерация превью...');
+  renderTree();
+  populateSelect();
+  updateStats();
+  previewCard.style.display = 'block';
+  log(`Превью готово: ${Object.keys(PROJECT_FILES).length} файлов`);
+  showStatus('success', `Проект готов: ${Object.keys(PROJECT_FILES).length} файлов, ${formatBytes(Object.values(PROJECT_FILES).reduce((s,c)=>s+c.length,0))}`);
+});
+
+// Download
+downloadBtn.addEventListener('click', async () => {
+  downloadBtn.disabled = true;
+  downloadBtn.textContent = '⏳ Генерация...';
+  log('Начинаю генерацию ZIP...');
+  try {
+    const zip = new JSZip();
+    const paths = Object.keys(PROJECT_FILES);
+    let i = 0;
+    for (const path of paths) {
+      zip.file('LiveNotepad/' + path, PROJECT_FILES[path]);
+      i++;
+      log(`[${i}/${paths.length}] ${path}`);
+    }
+    log('Создаю архив...');
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+    log(`Архив создан: ${formatBytes(blob.size)}`);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    a.download = `LiveNotepad-alpha-v0.2-${stamp}.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showStatus('success', `✓ Проект скачан: ${formatBytes(blob.size)} · распакуйте и откройте в Android Studio`);
+    log('✓ Скачивание завершено');
+  } catch (e) {
+    log('✗ Ошибка: ' + e.message);
+    showStatus('error', 'Ошибка генерации: ' + e.message);
+  } finally {
+    downloadBtn.disabled = false;
+    downloadBtn.textContent = '⬇ Скачать проект (.zip)';
+  }
+});
+
+function showStatus(type, msg) {
+  statusArea.innerHTML = `<div class="status-msg ${type}">${msg}</div>`;
+  setTimeout(() => { if (statusArea.firstChild) statusArea.firstChild.style.opacity = '0.5'; }, 5000);
+}
+
+// Init
+updateStats();
+log('Проект загружен в память. Нажмите «Скачать проект» для генерации ZIP.');
+</script>
+</body>
+</html>

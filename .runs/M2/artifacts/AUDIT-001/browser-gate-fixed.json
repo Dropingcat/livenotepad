@@ -1,0 +1,103 @@
+{
+  "url": "http://localhost:8080",
+  "ts": "2026-11-23T21:17:32.317Z",
+  "appFile": "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\index.html",
+  "appHash": "sha256:fd4df2d9bfcc1fcd3c4a6662764b90b09a8034fca9dbdbe84036b78f46cdd008",
+  "stepCount": 10,
+  "passCount": 10,
+  "expressionFile": "gate-audit-001-expr.js",
+  "ok": true,
+  "error": null,
+  "exception": null,
+  "result": {
+    "steps": [
+      {
+        "name": "app-loaded",
+        "pass": true,
+        "detail": {
+          "readyState": "complete"
+        }
+      },
+      {
+        "name": "app-start-logged",
+        "pass": true,
+        "detail": {
+          "count": 3,
+          "last": {
+            "sessionId": "1510f9ec-eb0d-4d02-b2d5-d0c13002834b",
+            "deviceId": "028b976f-b80d-4886-a8fa-344ad4a04b0b",
+            "appVersion": "alpha v0.3"
+          }
+        }
+      },
+      {
+        "name": "window-error-captured",
+        "pass": true,
+        "detail": {
+          "contexts": [
+            "window",
+            "promise"
+          ]
+        }
+      },
+      {
+        "name": "promise-error-captured",
+        "pass": true,
+        "detail": {
+          "contexts": [
+            "window",
+            "promise"
+          ]
+        }
+      },
+      {
+        "name": "audit-buttons",
+        "pass": true,
+        "detail": null
+      },
+      {
+        "name": "audit-export-valid",
+        "pass": true,
+        "detail": {
+          "format": "livenotepad-audit",
+          "version": 1,
+          "events": 20,
+          "counts": {
+            "events": 20,
+            "errors": 4,
+            "failed": 4
+          },
+          "hasMeta": true
+        }
+      },
+      {
+        "name": "audit-export-has-errors",
+        "pass": true,
+        "detail": null
+      },
+      {
+        "name": "audit-export-has-appstart",
+        "pass": true,
+        "detail": null
+      },
+      {
+        "name": "export-audit-logged",
+        "pass": true,
+        "detail": {
+          "count": 2
+        }
+      },
+      {
+        "name": "no-audit-internal-errors",
+        "pass": true,
+        "detail": {
+          "count": 0,
+          "messages": []
+        }
+      }
+    ],
+    "errors": [],
+    "pass": true
+  },
+  "consoleErrors": []
+}

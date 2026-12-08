@@ -1,0 +1,62 @@
+{
+  "url": "https://dropingcat.github.io/livenotepad/",
+  "ts": "2026-11-23T21:52:11.889Z",
+  "appFile": "C:\\Users\\Arhys\\Desktop\\приложение блокнот\\www\\index.html",
+  "appHash": "sha256:f767cf23b681251e4d47e586fdb7e1373d2e37aeb9b2cc3639819dc08e8eecfa",
+  "stepCount": 6,
+  "passCount": 6,
+  "steps": [
+    {
+      "name": "app-loaded",
+      "pass": true,
+      "detail": {
+        "ready": "complete",
+        "hasMonitor": true,
+        "notes": 5
+      }
+    },
+    {
+      "name": "sw-ready",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "scope": "https://dropingcat.github.io/livenotepad/",
+        "controller": false
+      }
+    },
+    {
+      "name": "sw-controller",
+      "pass": true,
+      "detail": {
+        "controller": true
+      }
+    },
+    {
+      "name": "offline-reload-app",
+      "pass": true,
+      "detail": {
+        "online": false,
+        "hasMonitor": true,
+        "title": "Живой блокнот · alpha v0.3",
+        "notes": 5,
+        "ready": "complete"
+      }
+    },
+    {
+      "name": "offline-data-present",
+      "pass": true,
+      "detail": {
+        "notes": 5
+      }
+    },
+    {
+      "name": "offline-detected",
+      "pass": true,
+      "detail": {
+        "online": false
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "ok": true
+}

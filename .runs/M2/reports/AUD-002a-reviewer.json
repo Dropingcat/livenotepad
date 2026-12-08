@@ -1,0 +1,294 @@
+{
+  "role": "reviewer",
+  "card_id": "M2-AUD-002a",
+  "verdict": "REQUEST_CHANGES",
+  "comments": [
+    {
+      "file": "www/js/import.js",
+      "line": 246,
+      "problem": "computeMetaFromEvidence выбирает лучшую ветку через >= (первая при равенстве), а WordLearningService.recomputeMeta (www/index.html:336) — через > (последняя в порядке getAll()). При равном evidence и разных distinctNotes расходятся state/distinctNotes, а значит и effectiveBranch (CANDIDATE -> null). Докстринг функции обещает повторение recomputeMeta, дизайн §7.6 требует пересчёта по recomputeMeta, тест test/import.test.js:525 паритет на равных evidence не проверяет. Max-слияние повышает частоту равенств.",
+      "suggestion": "Сделать tie-break явным и совпадающим с рантаймом (отсортировать positive по branch и брать последний максимум, как getAll() + >), либо ввести одно документированное правило для обоих мест; добавить тест на равные evidence. WordLearningService вне скоупа 002a — синхронизацию зафиксировать тестом/комментарием.",
+      "falsification": "Скормить computeMetaFromEvidence {branch:'byt',evidence:5,distinctNotes:1} и {branch:'rabota',evidence:5,distinctNotes:3}: если state одинаков — замечание снято. Факт: импорт CANDIDATE/1, recomputeMeta PROVISIONAL/3."
+    },
+    {
+      "file": "test/import.test.js",
+      "line": 1,
+      "problem": "Нет негативных тестов атомарности, прямо требуемых DoD карты (docs/superpowers/plans/2026-11-23-m2-plan.md:48): sync DataError/DataCloneError -> abort; {notes:[]} -> resolve 0. В test/ нет ни одного упоминания mergeAll/abort/DataError/DataCloneError/indexedDB/promTx; браузерный гейт не проверяет синхронное исключение в середине транзакции. Гарантия 'сбой в середине ничего не меняет' держится на коде index.html:294-310 и внешнем эксперименте, а не на тестах проекта.",
+      "suggestion": "Вынести mergeAll в тестируемый модуль с инъекцией IDBFactory (или добавить fake-indexeddb в devDependencies) и покрыть: sync DataError/DataCloneError в середине -> abort вызван и данные целы; пустой notes -> resolve(0); promTx при ошибке реджектит не-null. Если тест отложен — оформить отказ по 09 явно.",
+      "falsification": "Удалить tx.abort() из index.html:308 и прогнать npm test; если появится FAIL — тесты есть. Факт: 153/153 PASS, тестов нет."
+    },
+    {
+      "file": "www/js/import.js",
+      "line": 238,
+      "problem": "userCurated приводится через Boolean(meta.userCurated): строка 'false' (а также '0', 'no', непустой объект) становится true. validateImport тип word_meta.userCurated не проверяет. Метка липкая (ИЛИ, дизайн §7.6), поэтому битый файл навсегда помечает слово как user и вкладка «Обучение» (www/index.html:1059) рисует ложный тег.",
+      "suggestion": "Принимать только meta.userCurated === true либо валидировать boolean и давать warning при не-boolean.",
+      "falsification": "validateImport({word_meta:[{stem:'x',userCurated:'false'}]}) -> errors [], затем planImport -> userCurated:true. Если false — замечание снято."
+    },
+    {
+      "file": "www/js/import.js",
+      "line": 199,
+      "problem": "training_log[] валидируется только как объект и по id; ts/type не проверяются. Числовой text/branch/from/to (truthy, но не строка) роняет поиск по логам на .toLowerCase is not a function (www/index.html:1106-1109); renderTab ловит исключение и показывает «Ошибка» вместо списка. Невалидный ts даёт «Invalid Date», type — неверный тег. БД не портится, приложение не падает, но вкладка «Логи» деградирует.",
+      "suggestion": "Валидировать/нормализовать ts (конечное число) и type (непустая строка) как warning или коэрсить в planImport; в 002c добавить typeof-гарды в renderLogs. До 002c — зафиксировать в TD.",
+      "falsification": "Импортировать {training_log:[{id:1,ts:'x',type:5,text:7}]}, открыть «Логи», ввести символ в поиск: если нет «Ошибка: ...toLowerCase...» — замечание снято."
+    },
+    {
+      "file": "test/import.test.js",
+      "line": 126,
+      "problem": "Тест «branch \"\" валиден и не даёт warning» проверяет только отсутствие подстроки branchSource; предупреждение «неизвестный branch: » он пропустит.",
+      "suggestion": "assert.ok(!result.warnings.some(w => w.includes('branch'))) или assert.deepEqual(result.warnings, []).",
+      "falsification": "Добавить в validateImport безусловный warnings.push('неизвестный branch: '); если тест остаётся зелёным — замечание верно."
+    }
+  ],
+  "checks": [
+    {
+      "id": 1,
+      "check": "Тесты проекта",
+      "command": "npm test",
+      "expected": "# fail 0",
+      "actual": "# tests 153, # pass 153, # fail 0, duration 479.7 ms",
+      "status": "PASS"
+    },
+    {
+      "id": 2,
+      "check": "Синтаксис модуля импорта",
+      "command": "node --check www/js/import.js",
+      "expected": "exit 0",
+      "actual": "exit 0",
+      "status": "PASS"
+    },
+    {
+      "id": 3,
+      "check": "Синтаксис inline-модуля по маркерам",
+      "command": "python extract <script type=\"module\">...</script> -> C:\\Temp\\opencode\\review-002a.mjs; node --check",
+      "expected": "exit 0",
+      "actual": "57326 байт, exit 0",
+      "status": "PASS"
+    },
+    {
+      "id": 4,
+      "check": "clearAll не вызывается в importAll",
+      "command": "regex 'clearAll' по www/index.html",
+      "expected": "только def 281 и resetToDefault 1268",
+      "actual": "281 (def), 1268 (resetToDefault); в importAll 1194-1263 нет",
+      "status": "PASS"
+    },
+    {
+      "id": 5,
+      "check": "Нет await внутри mergeAll",
+      "command": "regex 'await' в извлечённом модуле (регион mergeAll)",
+      "expected": "нет",
+      "actual": "contains await in mergeAll region: False",
+      "status": "PASS"
+    },
+    {
+      "id": 6,
+      "check": "Скоуп изменений",
+      "command": "python difflib .runs/M2/before/AUD-002a/index.html vs www/index.html",
+      "expected": "только importAll, DB.promTx, DB.mergeAll, импорт функций",
+      "actual": "9 opcode-блоков, все в этих местах: импорт функций, promTx (2 строки), mergeAll, остальное — тело importAll; CSS/renderNote/renderTab/resetToDefault/clearAll/WordLearningService не тронуты",
+      "status": "PASS"
+    },
+    {
+      "id": 7,
+      "check": "mergeAll: одна readwrite на 4 store, синхронные циклы, count последним",
+      "command": "чтение www/index.html:290-312",
+      "expected": "да",
+      "actual": "одна транзакция по 4 store; count создан после циклов; resolve(result) без falsy-проверки",
+      "status": "PASS"
+    },
+    {
+      "id": 8,
+      "check": "promTx реджектит не-null",
+      "command": "чтение www/index.html:239-248",
+      "expected": "req.error || tx.error || Error; tx.error || Error",
+      "actual": "строки 243-246 соответствуют",
+      "status": "PASS"
+    },
+    {
+      "id": 9,
+      "check": "tx.abort() синхронно в catch, до любого await",
+      "command": "чтение www/index.html:294-311",
+      "expected": "да",
+      "actual": "catch { tx.abort(); throw e; }, await в методе отсутствует",
+      "status": "PASS"
+    },
+    {
+      "id": 10,
+      "check": "Порядок importAll",
+      "command": "чтение www/index.html:1203-1250",
+      "expected": "parse -> validate -> errors/return -> warnings/confirm -> read -> plan -> confirm -> IMPORT -> mergeAll -> loadNotes/render/renderTab",
+      "actual": "соответствует",
+      "status": "PASS"
+    },
+    {
+      "id": 11,
+      "check": "BRANCH_SOURCES",
+      "command": "чтение www/js/constants.js",
+      "expected": "ровно 6 значений",
+      "actual": "строки 47-54, 6 значений",
+      "status": "PASS"
+    },
+    {
+      "id": 12,
+      "check": "F1: branchConfidence строкой -> error",
+      "command": "импорт/чтение import.js:139-141 + test/import.test.js:111",
+      "expected": "error",
+      "actual": "isFiniteNumber -> error; тест есть",
+      "status": "PASS"
+    },
+    {
+      "id": 13,
+      "check": "59 новых тестов и их содержание",
+      "command": "regex '^test\\(' по test/import.test.js",
+      "expected": "59, есть идемпотентность/max/userCurated/stateChanges/дедуп логов",
+      "actual": "59; блоки 30/2/6/6/6/5/4; все перечисленные типы тестов присутствуют; в отчёте кодера разбивка по блокам неточная (29/8/7), сумма 59 верна",
+      "status": "PASS"
+    },
+    {
+      "id": 14,
+      "check": "Негативные тесты атомарности из DoD",
+      "command": "regex 'mergeAll|abort|DataError|DataCloneError|indexedDB|promTx' по test/*.js",
+      "expected": "есть",
+      "actual": "0 совпадений",
+      "status": "FAIL"
+    },
+    {
+      "id": 15,
+      "check": "Паритет computeMetaFromEvidence с recomputeMeta на равных evidence",
+      "command": "node C:\\Temp\\opencode\\review-002a-tie.mjs",
+      "expected": "одинаковые state/distinctNotes",
+      "actual": "импорт CANDIDATE/1, recomputeMeta PROVISIONAL/3",
+      "status": "FAIL"
+    },
+    {
+      "id": 16,
+      "check": "Браузерный артефакт существует и согласуется с кодом (не перезапускался)",
+      "command": "чтение .runs/M2/artifacts/AUD-002a/browser-gate.json",
+      "expected": "9/9 PASS, consoleErrors [], утверждения совпадают с кодом",
+      "actual": "9 steps pass:true, consoleErrors []; тосты и поля IMPORT-лога совпадают с index.html:1214/1244/1249; counts сходятся (5 seed + 3 IMPORT = 8 логов); appHash отсутствует",
+      "status": "PASS"
+    },
+    {
+      "id": 17,
+      "check": "userCurated:'false' не становится true",
+      "command": "node C:\\Temp\\opencode\\review-002a-misc.mjs",
+      "expected": "false или warning",
+      "actual": "validateImport: errors [], planImport: userCurated true",
+      "status": "FAIL"
+    },
+    {
+      "id": 18,
+      "check": "Битый лог не ломает монитор",
+      "command": "чтение www/index.html:1106-1122 + семантика JS",
+      "expected": "список логов остаётся рабочим",
+      "actual": "числовой text -> TypeError .toLowerCase, ловится renderTab -> вкладка «Ошибка»; невалидный ts -> Invalid Date",
+      "status": "FAIL"
+    }
+  ],
+  "tds": [
+    {
+      "id": "TD-1",
+      "what": "Негативные тесты атомарности и тестируемость mergeAll (см. C-2).",
+      "why": "Если оркестратор согласует перенос за пределы 002a — зафиксировать отказ по 09; иначе ключевая гарантия карты не защищена регрессией."
+    },
+    {
+      "id": "TD-2",
+      "what": "planImport/mergeAll переписывают все строки, а не дельту: O(n) и узкое окно lost update.",
+      "why": "Между чтением и merge уже запущенная readwrite (отложенная коррекция) может закоммититься; put устаревшей строки откатит инкремент. Окно узкое, потеря мала."
+    },
+    {
+      "id": "TD-3",
+      "what": "stats.legacyEvidence считает уникальные ключи всех входящих evidence, а не строки, слитые по max без провенанса (дизайн §7.6 details.legacy).",
+      "why": "Имя/семантика вводят в заблуждение в журнале; на слияние не влияет."
+    },
+    {
+      "id": "TD-4",
+      "what": "Одновременные logs + training_log: training_log выигрывает, logs теряется с общим warning «logs -> training_log».",
+      "why": "Приемлемо для legacy-алиаса, но нужен явный warning о потере logs и тест в 002b."
+    },
+    {
+      "id": "TD-5",
+      "what": "tx.abort() не защищён от собственного исключения (InvalidStateError на завершённой транзакции).",
+      "why": "Теоретически затрёт исходную ошибку и пропустит throw e; в текущем синхронном пути не воспроизводится."
+    },
+    {
+      "id": "TD-6",
+      "what": "IMPORT result:error пишется и при сбое после успешного коммита (loadNotes/render в catch).",
+      "why": "Возможен журнал «error» при уже изменённых данных; пост-обработку надо ловить отдельно."
+    },
+    {
+      "id": "TD-7",
+      "what": "counts события IMPORT = весь plan.stats; details.learningStateChanges/legacy/userCuratedAdded не выделены.",
+      "why": "Дизайн §7.6 ожидает отдельные поля; карта 002c."
+    },
+    {
+      "id": "TD-8",
+      "what": "stateChanges без reason и без фиксации появления новых meta-строк.",
+      "why": "Известная находка кодера L3-2; 002c/дизайн."
+    },
+    {
+      "id": "TD-9",
+      "what": "Браузерный артефакт без appHash.",
+      "why": "Ресерчер Q5 просил привязку к ревизии; аудитору труднее связать артефакт с проверенным index.html (sha256 e0e3bc00b06b4a95...)."
+    },
+    {
+      "id": "TD-10",
+      "what": "Неточности отчёта кодера: разбивка тестов по блокам (29/8/7 вместо 30/6/6 при верной сумме 59), размеры файлов +1 строка.",
+      "why": "На выводы не влияет, но снижает доверие к таблицам отчёта."
+    }
+  ],
+  "findings": [
+    {
+      "id": "L2-1",
+      "level": 2,
+      "what": "Tie-break computeMetaFromEvidence (>=) не совпадает с WordLearningService.recomputeMeta (>): при равном evidence расходятся state/distinctNotes/effectiveBranch. Воспроизведено.",
+      "where": "www/js/import.js:246; www/index.html:336; test/import.test.js:525",
+      "action": "Явный tie-break, совпадающий с рантаймом (или общее правило), + тест на равные evidence. Блокирует APPROVE."
+    },
+    {
+      "id": "L2-2",
+      "level": 2,
+      "what": "Отсутствуют негативные тесты атомарности из DoD: sync DataError/DataCloneError -> abort; {notes:[]} -> resolve 0. Удаление tx.abort() не роняет npm test.",
+      "where": "test/import.test.js; www/index.html:290-312; план 2026-11-23-m2-plan.md:48",
+      "action": "Тестируемый mergeAll (инъекция IDBFactory / fake-indexeddb) + негативные тесты либо явный отказ по 09. Блокирует APPROVE."
+    },
+    {
+      "id": "L3-1",
+      "level": 3,
+      "what": "userCurated через Boolean(...): строка 'false' становится true; метка липкая, ложный тег в мониторе.",
+      "where": "www/js/import.js:238",
+      "action": "Принимать только === true либо валидировать boolean."
+    },
+    {
+      "id": "L3-2",
+      "level": 3,
+      "what": "training_log без проверки ts/type: числовые поля ломают поиск во вкладке «Логи» (исключение ловится, вкладка показывает ошибку), даты — «Invalid Date».",
+      "where": "www/js/import.js:199-207; www/index.html:1106-1122",
+      "action": "Warning/коэрция в валидаторе или typeof-гарды в renderLogs (002c)."
+    },
+    {
+      "id": "L3-3",
+      "level": 3,
+      "what": "stats.legacyEvidence считает не то, что обещает имя/дизайн (§7.6 details.legacy).",
+      "where": "www/js/import.js:310",
+      "action": "Переименовать или считать фактическое легаси-пересечение."
+    },
+    {
+      "id": "L3-4",
+      "level": 3,
+      "what": "Одновременные logs + training_log: logs теряется, только общий warning.",
+      "where": "www/js/import.js:79-80,92",
+      "action": "Явный warning о потере logs и тест в 002b."
+    }
+  ],
+  "written_by": "general",
+  "verified_by_commands": [
+    "npm test (153 pass, 0 fail)",
+    "node --check www/js/import.js",
+    "python extract inline <script type=\"module\"> -> C:\\Temp\\opencode\\review-002a.mjs; node --check (57326 bytes, exit 0)",
+    "python difflib .runs/M2/before/AUD-002a/index.html vs www/index.html",
+    "python regex clearAll / DB.clearAll / await / test( / mergeAll|abort|DataError|DataCloneError|indexedDB|promTx",
+    "node C:\\Temp\\opencode\\review-002a-tie.mjs (tie-break divergence reproduced)",
+    "node C:\\Temp\\opencode\\review-002a-misc.mjs (userCurated 'false' -> true; legacyEvidence on empty DB = 1)"
+  ]
+}
