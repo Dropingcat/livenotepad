@@ -1,5 +1,12 @@
 # Изменения
 
+## 2026-12-08 — feat(ml-state-model): этап 1 (чистые функции ядра)
+- `www/js/adaptive-state.js` (новый): `clip01`, `sigmoid`, `updateSStruct` (холодный старт = `prior`, EMA после `minEvents` с `decay`), `computeCTension`, `computeSalience`.
+- `test/adaptive-state.test.js` (новый): 11 тестов; `npm test` 417/417.
+- Правка по факту теста: ветка `< minEvents` возвращает `prior` (контракт «холодный старт держит prior», `DEFAULTS.decay` остаётся 1 = без забывания на warm-пути).
+- `www/sw.js`: ASSETS + `adaptive-state.js` (тест покрытия модулей).
+- Коммит `18d9890` на `feat/ml-state-model` → ff-merge `main` → push `origin/main`.
+
 ## 2026-12-08 — Рамка «Что мы делаем» (CLAUDE.md)
 - Зафиксирована рамка: продукт = «Живой блокнот» (`www/js/`, `sheets.js`, `adaptive-state.js`, `context-mood.js`, CSS-переменные, UI-аккордеон, капсулы, палитра).
 - Текст про поиск решений = методология (линза: инварианты → эвристики → ландшафт → тупик → переключение), НЕ ТЗ отдельного плагина и НЕ код для встраивания.

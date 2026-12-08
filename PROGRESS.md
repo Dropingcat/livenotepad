@@ -98,6 +98,14 @@
 
 `npm test` 406 тестов, все зелёные. P1/P2 отложены.
 
+## ML-1 — ml-state-model (этап 1, 2026-12-08)
+
+- `www/js/adaptive-state.js`: чистые функции ядра — `clip01`, `sigmoid`, `updateSStruct` (холодный старт держит `prior` ровно; после `minEvents` EMA с `decay`), `computeCTension` (сигмоида взвешенных due/action/entropy), `computeSalience` (срочность/рекентность/pin). Без DOM/IDB/UI.
+- `test/adaptive-state.test.js`: 11 тестов. `npm test` 417/417.
+- Контракт теста «холодный старт держит prior» = 0.5: ветка `< minEvents` возвращает `prior` (текущее S ненадёжно); decay-призменение остаётся на warm-пути (правка по факту теста, не строки кода).
+- `www/sw.js`: ASSETS + `adaptive-state.js` (тест покрытия модулей).
+- Коммит `18d9890` на `feat/ml-state-model` → fast-forward `main` → push `origin/main`.
+
 ## Рамка «Что мы делаем» — 2026-12-08
 
 Зафиксировано в `CLAUDE.md` (не в коде): продукт = «Живой блокнот»; текст про поиск решений — методология-линза (инварианты → эвристики → ландшафт → тупик → переключение), не ТЗ плагина и не зависимость; `dom-memory-plugin`/`search_kernel` — не продукт. Этапы: `feat/ml-state-model` → `feat/branch-capsules` → `feat/oklch-markers` → `chore/ui-polish-and-hide-debug`.
