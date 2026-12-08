@@ -29,6 +29,7 @@ const ASSETS = [
   './js/action-log.js',
   './js/backup.js',
   './js/add-queue.js',
+  './js/adaptive-state.js',
   './js/learning-service.js',
   './js/capacitor.js',
   './icons/icon-192.png',
