@@ -97,3 +97,7 @@
 - [x] `docs/superpowers/specs/2026-11-28-m3-learn-design.md` — спека
 
 `npm test` 406 тестов, все зелёные. P1/P2 отложены.
+
+## Рамка «Что мы делаем» — 2026-12-08
+
+Зафиксировано в `CLAUDE.md` (не в коде): продукт = «Живой блокнот»; текст про поиск решений — методология-линза (инварианты → эвристики → ландшафт → тупик → переключение), не ТЗ плагина и не зависимость; `dom-memory-plugin`/`search_kernel` — не продукт. Этапы: `feat/ml-state-model` → `feat/branch-capsules` → `feat/oklch-markers` → `chore/ui-polish-and-hide-debug`.
