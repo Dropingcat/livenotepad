@@ -1,5 +1,20 @@
 # Изменения
 
+## 2026-12-08 — chore(ui-polish-and-hide-debug): этап 4 (капсула-аккордеон, 7 тапов, v0.42)
+- `www/js/capsule-ui.js` (новый): чистое состояние аккордеона (toggleCapsule,
+  closeCapsuleOnSheetChange, trackCapsuleAppearance, shouldEmitUndo 30с).
+- `test/capsule-ui.test.js` (11); `npm test` 459/459.
+- `www/index.html`: капсула-аккордеон в render() (`.capsule/.capsule-head/.capsule-body`),
+  toggle → `UNDO_AUTO_COLLAPSE` в окне 30с через applyAuditEventTo; switchSheetTo
+  closeCapsuleOnSheetChange; «Версия приложения» в настройках — 7 тапов → state.diagMode
+  (монитор открыт/скрыт); state init capsuleUi; `APP_VERSION 'v0.42'`.
+- `www/sw.js`: ASSETS + capsule-ui.js.
+- CSS: .capsule (oklch-border-left + transition), chev.open rotate 90°, .capsule-body/note,
+  @supports not oklch → var(--muted).
+- package.json 0.4.1 → 0.4.2. Коммит `df79e88` → ff-merge `main` → push.
+- Вне этапа: IGNORE_CAPSULE (нет тоста сворачивания), ползунок moodBias (UI позже),
+  renderNoteRow-хелпер капсулы, сервисный монитор-вкладка.
+
 ## 2026-12-08 — feat(oklch-markers): этап 3 (настроение листа → oklch-маркеры)
 - `www/js/context-mood.js` (новый): чистые функции — tokenize, computeFeatures (f_due/f_action/f_entropy), hashString (FNV-1a), stableHueShift (детерминированный тон по branchKey), moodToOKLCH (поток→фокус: hue 145→195, хрома 0.04..0.07, lightness 0.72), cssVarsForMood, computeMood (композиция).
 - `test/context-mood.test.js` (10); `npm test` 448/448.

@@ -106,6 +106,40 @@
 - `www/sw.js`: ASSETS + `adaptive-state.js` (тест покрытия модулей).
 - Коммит `18d9890` на `feat/ml-state-model` → fast-forward `main` → push `origin/main`.
 
+## ML-4 — ui-polish-and-hide-debug (этап 4.1–4.3, 2026-12-08)
+
+- `www/js/capsule-ui.js` (новый): чистое состояние аккордеона капсулы —
+  `initialCapsuleState`, `toggleCapsule` (открытие сбрасывает `appearedAt`,
+  повторное разворачивание не стреляет UNDO_AUTO_COLLAPSE повторно),
+  `closeCapsuleOnSheetChange`, `trackCapsuleAppearance` (момент первого появления
+  капсулы → окно UNDO), `shouldEmitUndo` (окно 30с, `appearedAt == null → false`).
+- `test/capsule-ui.test.js` (11): initial, toggle открыть/закрыть ту же ветку,
+  смена ветки, сброс appearedAt при открытии, закрытие при смене листа,
+  не трогает при том же листе, trackAppearance появление/пропажа/повторное
+  появление, shouldEmitUndo в окне/вне окна/без капсулы.
+- `npm test` 459/459 (448 + 11).
+- `www/sw.js`: ASSETS + `capsule-ui.js`.
+- `www/index.html`: import capsule-ui; `state.capsuleUi = initialCapsuleState()`;
+  `render()` после `partitionNotes` — `trackCapsuleAppearance(state.capsuleUi, !!capsule, activeKey, now)`;
+  капсула рендерится `.capsule`/`.capsule-head[data-action="toggle-capsule"]` (chev поворот 90° при открытии) +
+  `.capsule-body` с `.capsule-note` по `capsule.notes` при открытии; toggle-обработчик —
+  `shouldEmitUndo` → `UNDO_AUTO_COLLAPSE` через `makeEvent`+`applyAuditEventTo`
+  (мутация полей `state.S_struct/eventsCount/lastReward`); `switchSheetTo` перед
+  `render()` — `closeCapsuleOnSheetChange`.
+- 7 тапов по «Версия приложения» в настройках (`id="appVersion"`, onclick
+  `window.handleVersionTap`): `state.diagMode = !state.diagMode` + toast
+  «Монитор открыт/скрыт» + class diag-on при выключении снимается.
+- CSS: `.capsule` (oklch-border левая 3px + transition 1.5s), `.capsule-head`,
+  `.chev.open` rotate 90deg, `.capsule-body` (border-top `var(--border, …)`),
+  `.capsule-note`; `@supports not oklch` → `var(--muted)` (закрывающая скобка
+  второго @supports добавлена — иначе правила после него проваливались внутрь
+  @supports и `#app` терял свои объявления).
+- Версия: `APP_VERSION 'v0.42'`, package.json 0.4.1 → 0.4.2. Коммит `df79e88`
+  на `chore/ui-polish-and-hide-debug` → ff-merge `main` → push `origin/main`.
+- Вне этапа (явно): `IGNORE_CAPSULE` (нет тоста «капсула свёрнута»),
+  ползунок moodBias (читается, UI позже), `renderNoteRow`-helper для капсулы,
+  сервисный монитор как отдельная вкладка (только флаг diagMode).
+
 ## ML-3 — oklch-markers (этап 3, 2026-12-08)
 
 - `www/js/context-mood.js` (новый): чистые функции настроения листа — `tokenize`, `computeFeatures` (`f_due`/`f_action`/`f_entropy`, горизонт 24ч, ACTION_VERBS), `hashString` (FNV-1a), `stableHueShift(branchKey, range)` — детерминированный сдвиг тона по хэшу ветки (граф M5/IDF не нужен для MVP), `moodToOKLCH` (поток→фокус: hue 145→195, хрома 0.04..0.07, lightness 0.72), `cssVarsForMood`, `computeMood` (композиция: features → C_tension → deltaH → oklch).
