@@ -1,5 +1,14 @@
 # Изменения
 
+## 2026-12-08 — feat(contextual-bandits): DL-002 ignore-capsule-toast + DL-006 bandit/synthetic/training, v0.48 (8f076f1)
+- Совместный залив двух паст (index.html/sw.js/ml-config.js/DEVELOPER_LOG пересекаются — одна запись истории, журнал DL-006; ветка feat/contextual-bandits → ff main → push main + ветка).
+- DL-002: capsule-ui.js shouldEmitIgnore/markIgnoreEmitted/ignoreEmitted (toggleCapsule не сбрасывает appearedBranchKey — видимость≠открытие; trackCapsuleAppearance сбрасывает ignoreEmitted); ml-config.js capsule.ignoreWindowMs 30000 [5000,120000]; index.html showCapsuleToast («Свернул в капсулу · N»/«Развернуть» → UNDO_AUTO_COLLAPSE; таймер windowMs+500 → IGNORE_CAPSULE, markIgnoreEmitted), render() — тост только при переходе «нет→есть», capsule===null чистит таймер; state.capsuleIgnoreTimer. +7 тестов (capsule-ui.test.js).
+- DL-006: bandit-policy.js (UCB1 arms [0.02..0.2], cold/warm/hot, load/saveBandit, 12 тестов); synthetic-events.js (mulberry32 + 4 распределения + runSyntheticBandit, 10 тестов; холодный 'warm' засевается n=1/рука — отклонение от пасты §3, журнал DL-006: sentinel Infinity только при ctx.total===0, иначе n=0-руки не исследовались бы после первого шага и сходимость asymmetric не достигалась); training-audit.js (append-only журнал, кап 5000, summarizeTraining/exportTrainingLog, 10 тестов); ml-config.js bandit.minEvents 100 [50,500], bandit.exploration 0.5 [0.1,2], training.maxRecords 5000 [100,20000]; index.html state.bandit + applyMlEvent (alpha из chooseArm при eventsCount>=100, иначе sStruct.alpha v0.47; журнал обучения S_before/S_after/config; saveBandit при reward≠0; калибровка DL-005 сохранена); renderLearningTab +4 строки; window.__exportTraining/__clearTraining (8.4). sw.js ASSETS +3 модуля.
+- audit.js: applyAuditEventTo принимает opts.alpha → updateSStruct (минимальная правка ядра в том же коммите; контракт v0.41 сохранён; без неё выбор бандита не доходил до EMA — молчаливый отказ контракта; в DEVELOPER_LOG DL-006 зафиксировано).
+- Версия: index.html v0.48, package.json 0.4.8 (sw.js без изменений).
+- `node --test` 583/583 (544 + 39; факт прогона). Браузерный путь (тост/applyMlEvent/сводка) node:test не исполняет — флаг честности: модули покрыты тестами пасты, интеграция wired по коду, runtime откроет v0.48.
+- DEVELOPER_LOG: DL-002→DONE(v0.48), DL-006→DONE(v0.48); дубли BACKLOG DL-002/DL-006 вычищены; DL-003/004a/b/004/005 не тронуты.
+
 ## 2026-12-08 — feat(android): папка android/ в репозиторий (c2ed446)
 - Явное решение пользователя («клади папку андроид в гит хаб»): корень `.gitignore`
   снимает `android/` → `android/.gradle/`, `android/.kotlin/`, `android/**/build/`

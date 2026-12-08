@@ -106,6 +106,48 @@
 - `www/sw.js`: ASSETS + `adaptive-state.js` (тест покрытия модулей).
 - Коммит `18d9890` на `feat/ml-state-model` → fast-forward `main` → push `origin/main`.
 
+## ML-11 — DL-002 ignore-capsule-toast + DL-006 contextual-bandits (совместный залив, 2026-12-08, v0.48)
+
+Пользователь: «дои нтегрируем и занимаемся сборкой и актуализацией апк и версии на
+сайте гита» — залиты обе пасты одним коммитом `8f076f1` (файлы index.html /
+sw.js / ml-config.js / DEVELOPER_LOG пересекаются — хирургия не применялась;
+одна запись истории, журнал DL-006; отклонение от двух веток паствы §8/§14 в
+пользу «одна запись истории», не выдуманное).
+
+- DL-002: www/js/capsule-ui.js — shouldEmitIgnore/markIgnoreEmitted/ignoreEmitted;
+  toggleCapsule не сбрасывает appearedBranchKey; trackCapsuleAppearance сбрасывает
+  ignoreEmitted при новом появлении; ml-config.js key capsule.ignoreWindowMs
+  30000 [5000,120000]; index.html showCapsuleToast (UNDO_AUTO_COLLAPSE action /
+  IGNORE_CAPSULE по таймеру windowMs+500, «Свернул в капсулу · N» с «Развернуть»),
+  render() — переход «нет→есть капсула» вызывает тост, capsule===null чистит таймер,
+  state.capsuleIgnoreTimer в init. 7 тестов (576→583: +7, +12 bandit, +10 synthetic,
+  +10 training).
+- DL-006: www/js/bandit-policy.js (UCB1 arms [0.02,0.05,0.08,0.12,0.2], контексты
+  cold/warm/hot по eventsCount, loadBandit/saveBandit, 12 тестов); www/js/synthetic-events.js
+  (mulberry32/uniform/normal/bernoulli/asymmetric/rewardForArm/runSyntheticBandit,
+  детерминизм по seed, сходимость asymmetric→bestArmIndex, 10 тестов); www/js/training-audit.js
+  (append-only журнал livenotepad.trainingLog кап 5000, summarizeTraining/exportTrainingLog,
+  10 тестов); ml-config.js bandit.minEvents 100 [50,500], bandit.exploration 0.5 [0.1,2],
+  training.maxRecords 5000 [100,20000]. index.html: state.bandit, applyMlEvent выбирает
+  alpha через chooseArm при eventsCount>=minEvents (иначе sStruct.alpha — v0.47),
+  запись в журнал обучения (S_before/S_after/config), saveBandit при reward≠0; вкладка
+  «Обучение» +4 строки (записи/средняя награда/средняя α/контекстов);
+  window.__exportTraining/__clearTraining (консоль браузера, 8.4); sw.js ASSETS +3 модуля.
+- audit.js минимальная правка ядра: applyAuditEventTo принимает opts.alpha →
+  updateSStruct (иначе выбор бандита не доходил до EMA — молчаливый отказ контракта;
+  контракт updateSStruct(opts.alpha) v0.41 сохранён). Записано в журнал как отклонение.
+- Версия: APP_VERSION 'v0.48', package.json 0.4.8 (sw.js не трогаем — мажорная строка
+  версии живёт в index.html).
+- Гейт `node --test` 583/583 (факт прогона; 576 + 7 capsule-ui DL-002 — патч теста
+  приложен в этом же коммите; 544-база + 39 новых).
+- Браузерный путь (showCapsuleToast/applyMlEvent/window-сводка) node:test не
+  исполняет — флаг честности тот же: модули покрыты тестами пасты, интеграция
+  wired по коду, runtime v0.48 откроет на странице.
+- DL-002 paste §2'тесты вложены в конец test/capsule-ui.test.js (импорт +7).
+- Не в этапе: DL-001..DL-005 (DONE v0.44-v0.47), DL-001-invariant (sheet байт-в-байт).
+- Далее (после пуша): актуализация версии на сайте (gh-pages overlay www до v0.48)
+  и APK-сборка — хост-возможность (Android SDK/gradle) проверяется отдельно.
+
 ## ML-10 — android/ в репо (решение пользователя, 2026-12-08, c2ed446)
 
 Пользователь явно: «клади папку андроид в гит хаб» (после моего отчёта 2026-12-08
