@@ -78,3 +78,19 @@ test('loadBandit: битый JSON → initial', () => {
 test('saveBandit: без storage не падает', () => {
   assert.doesNotThrow(() => saveBandit(null, initialBandit()));
 });
+
+test('chooseArm: холодная рука (n=0) в warm-контексте с данными исследуется конечным UCB', () => {
+  // Контекст с данными (total>0), руки: плохая обученная 0.02 (mean -1, n=5),
+  // холодная 0.08 (n=0). При exploration 0.5 счёт холодной 0.08:
+  // 0 + 0.5*sqrt(ln(6)/1) ≈ 0.66 > счёта обученной 0.02: -1+0.5*sqrt(ln(6)/5) ≈ -0.70.
+  // До фикса (sentinel -Infinity при ctx.total>0) выбиралась 0.02 — холодная не исследовалась.
+  const bandit = { version: 1, contexts: { warm: {
+    total: 6,
+    arms: [
+      { alpha: 0.02, n: 5, mean: -1 },
+      { alpha: 0.08, n: 0, mean: 0 },
+    ],
+  } } };
+  const r = chooseArm(bandit, 'warm', { exploration: 0.5 });
+  assert.equal(r.alpha, 0.08, `холодная 0.08 обязана быть исследуемой, получено ${r.alpha}`);
+});
