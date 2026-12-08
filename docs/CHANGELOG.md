@@ -1,5 +1,9 @@
 # Изменения
 
+## 2026-12-08 — chore(index): title сайта `Живой блокнот · v0.48` синхрон с APP_VERSION (66729e9)
+- Живая страница (Pages) отдавала `<title>v0.4` при `APP_VERSION='v0.48'` (плюс в живой served-сборке нет window.__exportTraining и #appVersion — проба шла по старому билду; Pages катит 793cb1b/66729e9 после пуша). Правило bump: <title> + const APP_VERSION + package.json — три места. gh-pages f85c191 title v0.48 проверен на origin.
+- Заливка gh-pages ранее (793cb1b): www-оболочка v0.48 + bandit cold-arm fix (DL-006) — дельта 1 файл (js/bandit-policy.js n-floor).
+
 ## 2026-12-08 — test(bandit-policy): холодная рука в warm-контексте исследуется (7a23c01, DL-006 красный→зелёный)
 - По правилу пользователя («сначала тест, потом фикс chooseArm, не „на всякий случай“»): добавлен тест (test/bandit-policy.test.js) — warm-контекст total>0, обученная 0.02 (mean -1, n=5), холодная 0.08 (n=0), exploration 0.5 → выбор 0.08; на прежнем sentinel красный (№97: выбиралась обученная 0.02, холодная не исследовалась).
 - Фикс www/js/bandit-policy.js chooseArm: n=0 → Infinity только при ctx.total===0 (первый шаг контекста обязан взять руку + без NaN log(1)/0); при total>0 конечный счёт с полом max(n,1) — холодная исследуема, но не перетирает обученный лучший (тесты 88/90/560 держатся; противоречие пасты §2 «Infinity sentinel» vs тест 90 разрешено в пользу обоих).
