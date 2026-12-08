@@ -11,6 +11,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <title>Живой блокнот · v0.4</title>
 <style>:root{--splash-background:#fafaf7}</style>
+<link rel="stylesheet" href="./css/platform.css">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 :root {
@@ -365,6 +366,7 @@ import { computeCollapseThreshold, partitionNotes } from './js/sheet-policy.js';
 import { computeSalience } from './js/adaptive-state.js';
 import { applyAuditEventTo } from './js/audit.js';
 import { computeMood, cssVarsForMood } from './js/context-mood.js';
+import { applyPlatformClass, hapticLight, shareText, safeAreaInsets } from './js/platform.js';
 import {
   initialCapsuleState, toggleCapsule, closeCapsuleOnSheetChange,
   trackCapsuleAppearance, shouldEmitUndo,
@@ -376,7 +378,7 @@ import {
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './js/action-log.js';
 import { UserOverrideService } from './js/learning-service.js';
 
-const APP_VERSION = 'v0.42';
+const APP_VERSION = 'v0.43';
 
 let diagTapCount = 0;
 let diagTapTimer = null;
@@ -933,10 +935,9 @@ async function addNote(text) {
 
 async function toggleNote(id) {
   const n = state.notes.find(x => x.id === id);
-  if (!n) return;
-  const hapticFn = window.__hapticLight;
-  if (hapticFn) hapticFn();
-  const now = Date.now();
+    if (!n) return;
+    hapticLight();
+    const now = Date.now();
   const completing = n.completedAt === null;
   n.completedAt = completing ? now : null;
   n.reopenedAt = completing ? null : now;
@@ -1109,9 +1110,8 @@ function switchSheetTo(key) {
     state.capsuleUi = closeCapsuleOnSheetChange(state.capsuleUi, key);
     render();
   document.getElementById('list').scrollTop = 0;
-  const fn = window.__hapticLight;
-  if (fn) fn();
-  Audit.log({ type: 'UI', source: 'ui', result: 'ok', details: { action: 'sheetSwitch', sheet: key ?? 'main' } });
+    hapticLight();
+    Audit.log({ type: 'UI', source: 'ui', result: 'ok', details: { action: 'sheetSwitch', sheet: key ?? 'main' } });
     if (key != null) {
       const ev = makeEvent({ type: 'OPEN_BRANCH_SHEET', source: 'ui', result: 'ok', details: { sheet: key } });
       const next = applyAuditEventTo(state, ev);
@@ -1571,11 +1571,10 @@ function openBranchMenu(noteId, x, y) {
         return;
       }
       if (item.dataset.action === 'share') {
-        menu.classList.remove('visible');
-        const fn = window.__shareNote;
-        if (fn) fn(note.text);
-        return;
-      }
+              menu.classList.remove('visible');
+              await shareText(note.text);
+              return;
+            }
       if (item.dataset.action === 'delete') {
         menu.classList.remove('visible');
         Audit.log({ type: 'UI', source: 'ui', result: 'ok', noteId: note.id, details: { action: 'menuDelete' } });
@@ -2817,8 +2816,12 @@ window.addEventListener('beforeunload', () => {
   try {
     console.log('[INIT] Starting initialization...');
     await DB.init();
-    console.log('[INIT] DB initialized');
-    await loadNotes();
+        console.log('[INIT] DB initialized');
+        applyPlatformClass();
+        const insets = safeAreaInsets();
+        document.documentElement.style.setProperty('--safe-area-top', insets.top + 'px');
+        document.documentElement.style.setProperty('--safe-area-bottom', insets.bottom + 'px');
+        await loadNotes();
     console.log('[INIT] Notes loaded:', state.notes.length);
     let startCounts = { notes: state.notes.length, evidence: 0, meta: 0, logs: 0 };
     try {
