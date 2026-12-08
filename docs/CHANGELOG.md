@@ -1,5 +1,15 @@
 # Изменения
 
+## 2026-12-08 — feat(oklch-markers): этап 3 (настроение листа → oklch-маркеры)
+- `www/js/context-mood.js` (новый): чистые функции — tokenize, computeFeatures (f_due/f_action/f_entropy), hashString (FNV-1a), stableHueShift (детерминированный тон по branchKey), moodToOKLCH (поток→фокус: hue 145→195, хрома 0.04..0.07, lightness 0.72), cssVarsForMood, computeMood (композиция).
+- `test/context-mood.test.js` (10); `npm test` 448/448.
+- Внедрение без математики: `index.html` render() — computeMood(sheet) → setProperty `--accent-h/c/l`; state.lastMood; init + moodBias/lastMood/capsuleCount.
+- CSS: `:root` fallback `--accent-h:145 --accent-c:0.04 --accent-l:0.72` (light/dark/force-dark); `.capsule-count { border-left: 3px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h)); transition: border-color 1.5s }`; `@supports not (color: oklch(0 0 0))` → `var(--muted)`.
+- `www/sw.js`: ASSETS + `context-mood.js`.
+- Версия: APP_VERSION 'v0.41', package.json 0.4.0 → 0.4.1.
+- Коммит `cfee0b8` на `feat/oklch-markers` → ff-merge `main` → push.
+- Вне этапа: аккордеон капсулы, ползунок moodBias, граф M5/IDF, монитор 7 тапов.
+
 ## 2026-12-08 — feat(branch-capsules): этап 2.1–2.3 (данные капсул + события аудита)
 - `www/js/sheet-policy.js` (новый): `computeCollapseThreshold`, `partitionNotes` (surfaced/hidden/capsule).
 - `www/js/audit-rewards.js` (новый): `REWARDS`, `rewardForEvent`, `shouldCountEvent`, `applyAuditEvent` (чистая композиция с `updateSStruct`).

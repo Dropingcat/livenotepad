@@ -106,6 +106,18 @@
 - `www/sw.js`: ASSETS + `adaptive-state.js` (тест покрытия модулей).
 - Коммит `18d9890` на `feat/ml-state-model` → fast-forward `main` → push `origin/main`.
 
+## ML-3 — oklch-markers (этап 3, 2026-12-08)
+
+- `www/js/context-mood.js` (новый): чистые функции настроения листа — `tokenize`, `computeFeatures` (`f_due`/`f_action`/`f_entropy`, горизонт 24ч, ACTION_VERBS), `hashString` (FNV-1a), `stableHueShift(branchKey, range)` — детерминированный сдвиг тона по хэшу ветки (граф M5/IDF не нужен для MVP), `moodToOKLCH` (поток→фокус: hue 145→195, хрома 0.04..0.07, lightness 0.72), `cssVarsForMood`, `computeMood` (композиция: features → C_tension → deltaH → oklch).
+- `test/context-mood.test.js` (10): токенизация, пустые фичи, f_due, f_action, хэш детерминирован, stableHueShift в диапазоне + пустой ключ = 0, OKLCH сдвиг фокус/хрома, клип C_tension, CSS-строки, стабильность по branchKey.
+- `npm test` 448/448.
+- Внедрение (применение, не математика): `index.html` — import `computeMood`/`cssVarsForMood`; `render()` после `filterBySheet` вычисляет mood по `sheet` и ставит `--accent-h/c/l` на documentElement; `state.lastMood = mood`; state init + `moodBias: 0, lastMood: null, capsuleCount: 0`.
+- CSS: `:root` fallback `--accent-h:145 --accent-c:0.04 --accent-l:0.72` (light/dark/force-dark); `.capsule-count` border-left через `oklch(var(--accent-l) var(--accent-c) var(--accent-h))` + transition 1.5s; `@supports not (color: oklch(0 0 0))` → `var(--muted)`.
+- `www/sw.js`: ASSETS + `context-mood.js`.
+- Версия: `APP_VERSION 'v0.41'`, package.json 0.4.0 → 0.4.1.
+- Коммит `cfee0b8` на `feat/oklch-markers` → ff-merge `main` → push `origin/main`.
+- Вне этапа (явно): UI-аккордеон капсулы, ползунок «Характер листа» (state.moodBias читается, UI позже), граф M5/IDF-центроиды, сервисный монитор под 7 тапов.
+
 ## ML-2 — branch-capsules (этап 2.1–2.3, 2026-12-08)
 
 - `www/js/sheet-policy.js` (новый): `computeCollapseThreshold` (`T_collapse = round(4+(1-S)*8)`), `partitionNotes` (surfaced/hidden/capsule по `salience > thetaSurface`).
