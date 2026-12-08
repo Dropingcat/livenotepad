@@ -37,6 +37,7 @@ const ASSETS = [
                 './js/ml-config.js',
                         './js/ml-calibration.js',
   './js/control.js',
+  './js/shortcuts.js',
   './js/bandit-policy.js',
   './js/synthetic-events.js',
   './js/training-audit.js',
