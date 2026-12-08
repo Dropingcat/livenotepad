@@ -127,4 +127,19 @@
   - Не доказательство прод-сходимости: засев warm n=1 в `runSyntheticBandit` — только чтобы холодный sentinel не убивал исследование в синтетике (детерминизм seed сохранён).
 - Зависимости: DL-004a (ml-config getConfigValue — ключи/generic-тесты), DL-005 (applyMlEvent калибровка сохранена), DL-002 (capsule: тост/IGNORE_CAPSULE в том же коммите), DL-000 (sw ASSETS протокол).
 - Инвариант: без бандита (eventsCount<100) S_struct считается как v0.47 — путь `applyAuditEventTo(state, ev, {alpha})` с alpha из конфига; training log не влияет на UI (только сводка читает журнал). `applyAuditEventTo` в www/js/audit.js принимает 3-й аргумент opts и передаёт `alpha` в `updateSStruct` (минимальная правка ядра в том же коммите — иначе выбор бандита не доходил бы до EMA; точечная, контракт updateSStruct(opts.alpha) из v0.41 сохранён).
-- Вне этапа: DL-001 (готов, v0.47), DL-003/004a/b/005 (DONE v0.44-v0.46), DL-001-invariant (sheet байт-в-байт) — не пересматривались.
+- Вне этапа: DL-001..DL-005 (DONE v0.44-v0.47), DL-001-invariant (sheet байт-в-байт) — не пересматривались.
+
+## DL-007 — control.js: система управления по платформам
+- Статус: DONE (v0.49)
+- Ветка: feat/control-system (совместно с номером версии: title v0.49 / const APP_VERSION v0.49 / package.json 0.4.9 — три места по правилу ML-13)
+- Platforms: WEB-M, WEB-D, APK, EXT (контракт, не `if(isAPK)`)
+- Контракт:
+  - `www/js/control.js` (+1 строка `PLATFORMS.EXT='extension'` в platform.js, хост передаёт `env.host='extension'` сам): `detectControlProfile(env)→{platform,input,navigation,lifecycle,viewport,contextAction}`, `installControlSystem(env,handlers)→{profile,uninstall}` — единственная точка платформенных listeners (APK backButton+popstate+visibility gated by profile), `getViewportMetrics(env)` (usableHeight = height-safeTop-safeBottom; источник вместо 100vh). 11 тестов тела пасты в `test/control.test.js` (заголовок пасты §4 говорит «14» — факт: в теле 11 блоков; гейт считает факт).
+  - `www/index.html`: импорты `installControlSystem/getViewportMetrics`; после `applyPlatformClass()` (после `const insets=safeAreaInsets()`) блок установки с onBack/onPause/onResume (капсула/diagMode по приоритету, сохранение config на pause) + `state.controlProfile=control.profile`; §5.4 инлайн-keydown Escape для `state.controlProfile.input==='pointer+keyboard'` (DL-008 заменит на installShortcuts, дубля обработчиков не будет — удаление блока при заливе DL-008 в журнал).
+  - §5.3 пасты («заменить isTouch/isMouse в openBranchMenu на contextAction»): буквальных гейтов `isTouch/isMouse` в index.html нет (grep 0) — замена не требовалась; `isCompatMouse` в openBranchMenu — слой жестов DL-003/контракт, не содержимое §5.3, не тронут (вне scope, честно не найдено ≠ молча).
+  - `sw.js` ASSETS + `./js/control.js`.
+- Инвариант: без `installControlSystem` приложение = v0.48 (ни одного платформенного listener не навешано); на touch платформах keydown-слой §5.4 мёртв (`input === 'pointer+keyboard'` фейлится), слушатель не навешывается.
+- Зависимости: DL-000 (platform.js detectPlatform/PLATFORMS), DL-002 (toggleCapsule/state.capsuleUi), DL-003 (moodBias/keys), DL-001 (render, monitor).
+- Тесты: 584 → 595 (факт `node --test`: 11 блоков control.test.js; паста §8 «583+12=595» дважды ошибочна: база 584 не 583, блоков 11 не 12 — сумма 595 совпадает случайно; задокументировано).
+- Браузерный путь: installControlSystem/keydown-слой node:test не исполняет (инлайн-обработчик в index.html) — флаг честности тот же: модули покрыты 11 тестами пасты, интеграция wired по коду; рантайм — живой сайт v0.49 после пересборки Pages (DL-002 регламент + §9 DL-007: Esc-меню/капсула, N-фокус, Ctrl+M — отдельная фаза browser_exec при слове).
+- Не в этапе: DL-008 (feat/control-shortcuts — в очереди пользователя, следующий, ставит installShortcuts вместо §5.4 инлайна; ветка feat/control-shortcuts; v0.50), chore/ui-polish, DL-007×APK-сборка (фоновый proc.

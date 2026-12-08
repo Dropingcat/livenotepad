@@ -5,6 +5,7 @@ export const PLATFORMS = Object.freeze({
   WEB_MOBILE: 'web-mobile',
   WEB_DESKTOP: 'web-desktop',
   APK: 'apk',
+  EXT: 'extension',   // хост передаёт env.host = 'extension'
 });
 
 function defaultEnv() {

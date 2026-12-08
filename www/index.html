@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<title>Живой блокнот · v0.48</title>
+<title>Живой блокнот · v0.49</title>
 <style>:root{--splash-background:#fafaf7}</style>
 <link rel="stylesheet" href="./css/platform.css">
 <style>
@@ -389,6 +389,7 @@ import { loadConfig, saveConfig, getConfigValue } from './js/ml-config.js';
 import { appendSalienceSample, shouldRecalibrate, computeCalibration } from './js/ml-calibration.js';
 import { renderNoteRow } from './js/render-note-row.js';
 import { pushHistory, buildMonitorData, buildSparklinePath } from './js/service-monitor.js';
+import { installControlSystem, getViewportMetrics } from './js/control.js';
 import { contextKey, chooseArm, updateArm, loadBandit, saveBandit } from './js/bandit-policy.js';
 import { appendTrainingRecord, summarizeTraining, readTrainingLog, exportTrainingLog, clearTrainingLog } from './js/training-audit.js';
 import {
@@ -403,7 +404,7 @@ import {
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './js/action-log.js';
 import { UserOverrideService } from './js/learning-service.js';
 
-const APP_VERSION = 'v0.48';
+const APP_VERSION = 'v0.49';
 
 let diagTapCount = 0;
 let diagTapTimer = null;
@@ -907,7 +908,7 @@ function collectContext(text) {
   };
 }
 
-const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage) };
+const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null };
 const addQueue = createSerialQueue();
 
 function liveSheet() { return filterLiveSheet(state.notes, Date.now()); }
@@ -3034,8 +3035,54 @@ window.addEventListener('beforeunload', () => {
     await DB.init();
         console.log('[INIT] DB initialized');
         applyPlatformClass();
-        const insets = safeAreaInsets();
-        document.documentElement.style.setProperty('--safe-area-top', insets.top + 'px');
+                const insets = safeAreaInsets();
+                document.documentElement.style.setProperty('--safe-area-top', insets.top + 'px');
+
+                // DL-007: единственная точка платформенных listeners (никаких if(isAPK) вне control.js).
+                const control = installControlSystem(
+                  {
+                    capacitor: window.Capacitor,
+                    host: window.__DOM_HOST__ ?? undefined, // EXT-хост выставляет флаг до импорта
+                    window,
+                    document,
+                    safeAreaTop: insets.top,
+                    safeAreaBottom: insets.bottom,
+                  },
+                  {
+                    onBack: () => {
+                      // APK: hardware back → закрыть монитор / капсулу / выйти
+                      if (state.diagMode) { state.diagMode = false; render(); return; }
+                      if (state.capsuleUi.open) {
+                        state.capsuleUi = toggleCapsule(state.capsuleUi, state.activeSheet, Date.now());
+                        render(); return;
+                      }
+                      // дальше — стандартное поведение (history.back или Capacitor exit)
+                    },
+                    onPause: () => {
+                      // APK: сохранить то, что дорого пересчитать (капсула, config). Заметки уже в IDB.
+                      if (state.capsuleUi.open) {
+                        saveConfig(window.localStorage, state.mlConfig);
+                      }
+                    },
+                    onResume: () => {
+                      render(); // пересчитать mood/капсулы после возврата
+                    },
+                  }
+                );
+                state.controlProfile = control.profile;
+
+                // DL-007 §5.4: WEB-D клавиатурный слой — инлайн, до feat/control-shortcuts (DL-008 расширит).
+                if (state.controlProfile.input === 'pointer+keyboard') {
+                  document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                      if (state.diagMode) { state.diagMode = false; render(); e.preventDefault(); }
+                      else if (state.capsuleUi.open) {
+                        state.capsuleUi = toggleCapsule(state.capsuleUi, state.activeSheet, Date.now());
+                        render(); e.preventDefault();
+                      }
+                    }
+                  });
+                }
         document.documentElement.style.setProperty('--safe-area-bottom', insets.bottom + 'px');
         await loadNotes();
     console.log('[INIT] Notes loaded:', state.notes.length);
