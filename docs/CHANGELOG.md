@@ -1,5 +1,36 @@
 # Изменения
 
+## 2026-12-08 — refactor(render-note-row): DL-001 извлечение строки заметки в helper, v0.47
+- `www/js/render-note-row.js` (новый, чистый, без DOM/IDB): `escapeHtml` (5 спецсимволов),
+  `renderNoteRow(note, opts)` — variant sheet/capsule/panel, бейджи branch/due/pin
+  (опции showBranch/showDue/showPin), compat-опции для байт-идентичного sheet-вывода
+  текущего `renderNote()` (classes.completed:'closed', swipeBg+swipeBgText, branch+
+  branchStyleFn, bodyWrap, dueHtml/diagHtml closure); капсула через variant:'capsule'
+  (class `capsule-note note--capsule`, showBranch/showDue/showPin=false).
+- `test/render-note-row.test.js` (16): escapeHtml 5 символов + null/undefined → '',
+  renderNoteRow null/undefined/'x' → '', базовый sheet (байт-эталон), completed-класс,
+  capsule/panel variant, экранирование текста, branch badge со style и null, due badge
+  и null, pinned, showPin=false, showCompleted=false, кастомные классы.
+- `www/index.html`: import { renderNoteRow }; `renderNote()` return → renderNoteRow(
+  {variant:'sheet', now, classes:{completed:'closed'}, swipeBg:true, branch:true,
+  branchStyleFn:branchStyle, bodyWrap:true, dueHtml:()=>dueHtml, diagHtml:()=>diagHtml});
+  капсульный цикл → renderNoteRow({variant:'capsule', now, classes:{base:'capsule-note',
+  capsule:'note--capsule'}, showBranch:false, showDue:false, showPin:false}).
+- CSS: `.note--capsule` (значения старого `.capsule-note`), `.note--panel` (заглушка);
+  `.capsule-note` правило сохранено алиасом.
+- `www/sw.js` ASSETS + `./js/render-note-row.js`.
+- `APP_VERSION 'v0.46'→'v0.47'`, package.json 0.4.6→0.4.7. `DEVELOPER_LOG.md`:
+  DL-001 DONE (v0.47, ветка refactor/render-note-row, 16 тестов, инвариант sheet-строки
+  WEB-M); DL-000 Platforms — Android: build outside repo (gitignored, 0 путей в
+  origin/main 2026-12-08, локальная папка вне истории).
+- `npm test` 544/544 (528 + 16). `git ls-tree origin/main | grep -cE '^www/'` = 42 (+1
+  render-note-row.js после пуша).
+- Коммит `17920cc` (`refactor/render-note-row`) → ff `main` → push `main` + ветка.
+- Вне этапа: capsule data-id CSS.escape→escapeHtml (реальные id идентичны), текст
+  капсулы экранируется (строгое улучшение; инвариант — sheet-строка); renderDeleted
+  не мигрировался (паста 3.3-3.4 scope); golden-сверка `.note` — ручной шаг, браузер
+  не исполнялся (не выдумываю); DL-002 (тост+IGNORE), DL-006 — BACKLOG.
+
 ## 2026-12-08 — feat(service-monitor): DL-004a ml-config + DL-004b монитор + DL-005 калибровка, v0.46
 - `www/js/ml-config.js` (новый): ML_DEFAULTS/ML_BOUNDS (10 ключей, version=1),
   clampConfigValue/resolveConfig/loadConfig/saveConfig/getConfigValue (STORAGE_KEY

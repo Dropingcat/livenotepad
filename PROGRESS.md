@@ -106,6 +106,35 @@
 - `www/sw.js`: ASSETS + `adaptive-state.js` (тест покрытия модулей).
 - Коммит `18d9890` на `feat/ml-state-model` → fast-forward `main` → push `origin/main`.
 
+## ML-9 — DL-001 render-note-row (refactor, 2026-12-08, v0.47)
+
+Рефактор, не фича: текущий sheet-шаблон `renderNote()` извлечён в чистый helper
+`www/js/render-note-row.js` (`escapeHtml`, `renderNoteRow(note, opts)`); default-опции
+дают базовую строку; sheet-строка перенесена побайтово через compat-опции
+(classes.completed:'closed', swipeBg, branch+branchStyleFn, bodyWrap, dueHtml/diagHtml
+closures из renderNote — рендер не менялся семантически, helper подстроен под текущий
+вид, не наоборот — инвариант DL-001). Капсула — тот же helper `variant:'capsule'`
+(class `capsule-note note--capsule`, CSS `.note--capsule` + алиас `.capsule-note`,
+`.note--panel` заглушка). `sw.js` ASSETS + render-note-row.js. `APP_VERSION 'v0.46'→
+'v0.47'`, package.json 0.4.6→0.4.7. `DEVELOPER_LOG.md`: DL-001 DONE (v0.47) + DL-000
+Platforms строка — Android: build outside repo (gitignored, 0 путей в origin/main,
+проверка 2026-12-08; локальная папка вне истории). `npm test` 544/544 (528 + 16).
+Коммит `17920cc` (`refactor/render-note-row`, ветка refactor/render-note-row) →
+ff `main` → push `origin main` + ветка.
+- Вне этапа (по факту прогона, не строки кода): отклонения от буквы пасты, каждая
+  сохраняет инвариант/гейт: (1) compat-опции helper'а добавлены сверх пасты §1 —
+  чтобы sheet-вывод renderNote() был байт-в-байт текущего (паста §3.2 «helper
+  подстраивается под текущий вид»); дефолт completed-класс оставлен 'completed'
+  (тест пасты №5), реальный sheet передаёт classes:{completed:'closed'} — в
+  sheet-строки 'completed' не попадает. (2) Капсула: data-id CSS.escape→escapeHtml
+  (для реальных id `uuid`/`id-*` вывод идентичен; экранирование текста — строгое
+  улучшение, паста §3.4 явно ведёт капсулу через helper). (3) `renderDeleted()`
+  НЕ мигрировался — паста §3.3/3.4/3.8 покрывает только sheet-строку и капсулу;
+  `.note.deleted`/data-deleted-id не менялись (3.5/3.6: обработчики не трогаем).
+  (4) `node:test` не исполняет index.html — golden-сверка `.note` outerHTML в
+  браузере остаётся ручным шагом пользователя (паста §3.1/§9), скриншот не выдуман.
+- Журнал: DL-001 DONE; DL-002 (тост+IGNORE, ждёт DL-001), DL-006 — BACKLOG.
+
 ## ML-8 — ml-config + service-monitor refresh + ml-calibration (DL-004a/b + DL-005, 2026-12-08, v0.46)
 
 Заход 1 (DL-004a+DL-004b, один пакет — конфиг нужен монитору для порогов) и Заход 2
