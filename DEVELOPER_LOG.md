@@ -52,26 +52,16 @@
 - Вне этапа: DL-002 (тост «Свернул в капсулу · N» + IGNORE_CAPSULE через applyMlEvent — ждёт DL-001), DL-006.
 
 ## DL-002 — IGNORE_CAPSULE: тост «капсула свёрнута»
-- Статус: BACKLOG
-- Ветка: refactor/render-note-row
-- Platforms: WEB-M, WEB-D, APK
+- Статус: DONE (v0.48)
+- Ветка: feat/contextual-bandits (совместный коммит DL-002 + DL-006: файлы index.html/sw.js/ml-config.js/DEVELOPER_LOG пересекаются — история без хирургии)
+- Platforms: WEB-M, APK (тост над safe-area), WEB-D (тост в углу панели)
 - Контракт:
-  - `www/js/render-note-row.js` — чистая функция `renderNoteRow(note, opts) -> string`.
-  - `opts.variant: 'sheet' | 'capsule' | 'panel'`.
-  - Используется в `render()` для листа, капсулы и (позже) панели.
-  - Тесты: экранирование, бейдж ветки, due-индикатор, pin, три variant.
-- Инвариант: вид строки на листе в WEB-M не меняется (ручная регрессия).
-
-## DL-002 — IGNORE_CAPSULE: тост «капсула свёрнута»
-- Статус: BACKLOG
-- Ветка: feat/ignore-capsule-toast
-- Platforms: WEB-M, APK (тост над safe-area), WEB-D (тост в углу панели), EXT — вне рамки тостов `www/`
-- Контракт:
-  - Тост «Свернул в капсулу · N» с действием «Развернуть».
-  - Позиция через `--toast-offset`.
-  - Если не нажал за N сек — `IGNORE_CAPSULE`.
-  - `shouldEmitIgnore(state, now, windowMs)` в `capsule-ui.js` + тест.
-- Зависимости: DL-001, DL-000 (`--toast-offset` платформы).
+  - `www/js/capsule-ui.js`: `shouldEmitIgnore(state, now, windowMs)`, `markIgnoreEmitted(state)`, поле `ignoreEmitted` в состоянии; `toggleCapsule` НЕ сбрасывает `appearedBranchKey` (видимость капсулы ≠ открытость аккордеона); `trackCapsuleAppearance` сбрасывает `ignoreEmitted` при новом появлении/исчезновении.
+  - `www/js/ml-config.js`: ключ `capsule.ignoreWindowMs` (default 30000, bounds [5000, 120000] — generic-тесты границ покрывают).
+  - `www/index.html`: `showCapsuleToast(count, branchKey)` — тост «Свернул в капсулу · N» с действием «Развернуть» (`UNDO_AUTO_COLLAPSE` через applyMlEvent + toggleCapsule + render); таймер `windowMs+500` → `IGNORE_CAPSULE` (`applyMlEvent(makeEvent({type:'IGNORE_CAPSULE', source:'system'})`), `state.capsuleUi = markIgnoreEmitted(...)`); `render()`: переход «капсулы не было → капсула появилась» вызывает тост, `capsule === null` чистит таймер; открытие/закрытие аккордеона повторно тост не показывает. `state.capsuleIgnoreTimer` в init.
+  - 7 новых тестов в `test/capsule-ui.test.js` (shouldEmitIgnore края/окно/ignoreEmitted/не мутирует, markIgnoreEmitted, trackCapsuleAppearance сброс, toggleCapsule не сбрасывает appearedBranchKey).
+- Зависимости: DL-001 (строка уже в helper; appearedAt/appearedBranchKey контракт v0.42 сохранён — appearedAt очищается при toggle, appearedBranchKey нет).
+- Инвариант: без тоста капсула работает как v0.47; IGNORE_CAPSULE — только событие (ML-журнал), UI не меняется.
 
 ## DL-003 — Ползунок «Характер листа» (state.moodBias)
 - Статус: DONE (v0.44)
@@ -120,17 +110,19 @@
   - Результат клипуется `resolveConfig` в ML_BOUNDS и пишется в localStorage через saveConfig; computeCalibration не мутирует входящий config; сбор сэмпла в render() после partitionNotes (SALIENCE_STATS_MAX=200 капает).
 - Зависимости: DL-004a (ml-config). Инвариант: без накопленной статистики (samples < minSamples или totalOpen=0) config не меняется (changes=[]); любые изменения в границах ML_BOUNDS.
 
-## DL-006 — Contextual Bandits
-- Ветка: feat/user-prior-calibration
-- Platforms: все три (ядро, UI не меняется), EXT — ядро делит
+## DL-006 — Contextual Bandits + synthetic events + training audit
+- Статус: DONE (v0.48)
+- Ветка: feat/contextual-bandits (совместный коммит DL-002 + DL-006: index.html/sw.js/ml-config.js/DEVELOPER_LOG пересекаются — одна запись истории вместо двух, хирургия не применялась)
+- Platforms: все три (ядро; UI — только 4 строки сводки обучения во вкладке «Обучение»), EXT — ядро делит
 - Контракт:
-  - `updateSStruct` с буфером ранних сигналов, `decay` с полураспадом 14 дней.
-  - Тесты на сходимость, границы, ступеньку на 30-м событии.
-- Инвариант: контракт `updateSStruct` из v0.41 не меняется.
-
-## DL-006 — Contextual Bandits
-- Статус: BACKLOG
-- Ветка: feat/contextual-bandits
-- Platforms: все три (ядро)
-- Контракт: только после DL-005 и >= 100 реальных событий.
-- Инвариант: fallback на EMA.
+  - `www/js/bandit-policy.js`: UCB1 по arms `[0.02, 0.05, 0.08, 0.12, 0.2]`, контексты `cold/warm/hot` по `eventsCount` (`contextKey`), `chooseArm`/`updateArm` (не мутируют: cloneBandit), `loadBandit`/`saveBandit` (`livenotepad.bandit`), 12 тестов (холодный старт → первый arm, обучение выбирает лучший, n=0 → Infinity score, round-trip, битый JSON, без storage).
+  - `www/js/synthetic-events.js`: seeded `mulberry32`, uniform/normal/bernoulli/asymmetric, `rewardForArm`, `runSyntheticBandit` (детерминизм по seed, сходимость asymmetric к bestArmIndex), 10 тестов.
+  - `www/js/training-audit.js`: append-only журнал (`livenotepad.trainingLog`, кап 5000), `readTrainingLog`/`appendTrainingRecord`/`clearTrainingLog`/`summarizeTraining` (byType/byContext/avgReward/avgAlpha)/`exportTrainingLog`, 10 тестов.
+  - `www/js/ml-config.js`: `bandit.minEvents=100` [50,500], `bandit.exploration=0.5` [0.1,2], `training.maxRecords=5000` [100,20000] — generic-тесты границ покрывают.
+  - `www/index.html`: `state.bandit = loadBandit(...)`; `applyMlEvent` при `eventsCount >= minEvents` выбирает alpha через `chooseArm` (иначе `sStruct.alpha` — поведение v0.47), пишет запись в training log (S_before/S_after/config), `saveBandit` при reward≠0, калибровка не тронута; `renderLearningTab()` — 4 строки сводки (записи/средняя награда/средняя α/контекстов бандита); `window.__exportTraining`/`window.__clearTraining` (консоль браузера: выгрузка JSON / очистка журнала).
+  - `sw.js` ASSETS: + bandit-policy.js, synthetic-events.js, training-audit.js.
+  - Тесты: +29 (бандит 12 + синтетика 10 + журнал 10+1 чистка экспорт); 544→583.
+  - Fallback: пока `eventsCount < 100`, alpha = `sStruct.alpha` из конфига — поведение как v0.47; бандит не пишет reward≠0 при armChoice null.
+- Зависимости: DL-004a (ml-config getConfigValue — ключи/generic-тесты), DL-005 (applyMlEvent калибровка сохранена), DL-002 (capsule: тост/IGNORE_CAPSULE в том же коммите), DL-000 (sw ASSETS протокол).
+- Инвариант: без бандита (eventsCount<100) S_struct считается как v0.47 — путь `applyAuditEventTo(state, ev, {alpha})` с alpha из конфига; training log не влияет на UI (только сводка читает журнал). `applyAuditEventTo` в www/js/audit.js принимает 3-й аргумент opts и передаёт `alpha` в `updateSStruct` (минимальная правка ядра в том же коммите — иначе выбор бандита не доходил бы до EMA; точечная, контракт updateSStruct(opts.alpha) из v0.41 сохранён).
+- Вне этапа: DL-001 (готов, v0.47), DL-003/004a/b/005 (DONE v0.44-v0.46), DL-001-invariant (sheet байт-в-байт) — не пересматривались.

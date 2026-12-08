@@ -6,8 +6,9 @@ export function initialCapsuleState() {
     open: false,
     branchKey: null,
     openedAt: null,
-    appearedAt: null,        // когда капсула впервые появилась (для UNDO_AUTO_COLLAPSE)
+    appearedAt: null,
     appearedBranchKey: null,
+    ignoreEmitted: false,
   };
 }
 
@@ -15,15 +16,15 @@ export function toggleCapsule(state, branchKey, now = Date.now()) {
   if (state.open && state.branchKey === branchKey) {
     return { ...state, open: false, branchKey: null, openedAt: null };
   }
-  // Открытие сбрасывает appearedAt: повторное «развернуть» не должно
-  // снова стрелять UNDO_AUTO_COLLAPSE.
   return {
     ...state,
     open: true,
     branchKey,
     openedAt: now,
     appearedAt: null,
-    appearedBranchKey: null,
+    // appearedBranchKey НЕ очищаем: он отслеживает видимость капсулы,
+    // а не открытость аккордеона. Иначе следующий render посчитает это
+    // новым появлением и снова покажет тост.
   };
 }
 
@@ -39,10 +40,15 @@ export function trackCapsuleAppearance(state, hasCapsule, branchKey, now = Date.
   const isVisible = hasCapsule === true;
 
   if (!wasVisible && isVisible) {
-    return { ...state, appearedAt: now, appearedBranchKey: branchKey ?? null };
+    return {
+      ...state,
+      appearedAt: now,
+      appearedBranchKey: branchKey ?? null,
+      ignoreEmitted: false,
+    };
   }
   if (!isVisible) {
-    return { ...state, appearedAt: null, appearedBranchKey: null };
+    return { ...state, appearedAt: null, appearedBranchKey: null, ignoreEmitted: false };
   }
   return state;
 }
@@ -50,4 +56,14 @@ export function trackCapsuleAppearance(state, hasCapsule, branchKey, now = Date.
 export function shouldEmitUndo(state, now = Date.now(), windowMs = 30000) {
   if (state.appearedAt == null) return false;
   return (now - state.appearedAt) <= windowMs;
+}
+
+export function shouldEmitIgnore(state, now = Date.now(), windowMs = 30000) {
+  if (state.appearedAt == null) return false;
+  if (state.ignoreEmitted) return false;
+  return (now - state.appearedAt) > windowMs;
+}
+
+export function markIgnoreEmitted(state) {
+  return { ...state, ignoreEmitted: true };
 }

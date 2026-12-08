@@ -13,7 +13,11 @@ export const ML_DEFAULTS = Object.freeze({
   'sStruct.decay': 1,
   'calibration.minSamples': 20,
   'calibration.intervalEvents': 20,
-});
+    'capsule.ignoreWindowMs': 30000,
+    'bandit.minEvents': 100,
+    'bandit.exploration': 0.5,
+    'training.maxRecords': 5000,
+  });
 
 export const ML_BOUNDS = Object.freeze({
   'moodBias.labelThreshold': [0.3, 0.9],
@@ -26,7 +30,11 @@ export const ML_BOUNDS = Object.freeze({
   'sStruct.decay': [0.5, 1],
   'calibration.minSamples': [5, 100],
   'calibration.intervalEvents': [5, 200],
-});
+    'capsule.ignoreWindowMs': [5000, 120000],
+    'bandit.minEvents': [50, 500],
+    'bandit.exploration': [0.1, 2],
+    'training.maxRecords': [100, 20000],
+  });
 
 const STORAGE_KEY = 'livenotepad.mlConfig';
 

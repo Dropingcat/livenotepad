@@ -389,9 +389,12 @@ import { loadConfig, saveConfig, getConfigValue } from './js/ml-config.js';
 import { appendSalienceSample, shouldRecalibrate, computeCalibration } from './js/ml-calibration.js';
 import { renderNoteRow } from './js/render-note-row.js';
 import { pushHistory, buildMonitorData, buildSparklinePath } from './js/service-monitor.js';
+import { contextKey, chooseArm, updateArm, loadBandit, saveBandit } from './js/bandit-policy.js';
+import { appendTrainingRecord, summarizeTraining, readTrainingLog, exportTrainingLog, clearTrainingLog } from './js/training-audit.js';
 import {
   initialCapsuleState, toggleCapsule, closeCapsuleOnSheetChange,
   trackCapsuleAppearance, shouldEmitUndo,
+  shouldEmitIgnore, markIgnoreEmitted,
 } from './js/capsule-ui.js';
 import {
   makeEvent, errorEvent, createSessionId, getOrCreateDeviceId,
@@ -400,7 +403,7 @@ import {
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './js/action-log.js';
 import { UserOverrideService } from './js/learning-service.js';
 
-const APP_VERSION = 'v0.47';
+const APP_VERSION = 'v0.48';
 
 let diagTapCount = 0;
 let diagTapTimer = null;
@@ -904,16 +907,54 @@ function collectContext(text) {
   };
 }
 
-const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null };
+const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage) };
 const addQueue = createSerialQueue();
 
 function liveSheet() { return filterLiveSheet(state.notes, Date.now()); }
 
 function applyMlEvent(ev) {
-  const next = applyAuditEventTo(state, ev);
+  const beforeS = state.S_struct;
+  const context = contextKey(state);
+  const minEvents = getConfigValue(state.mlConfig, 'bandit.minEvents');
+
+  let alpha = getConfigValue(state.mlConfig, 'sStruct.alpha');
+  let armChoice = null;
+  if (state.eventsCount >= minEvents) {
+    armChoice = chooseArm(state.bandit, context, {
+      exploration: getConfigValue(state.mlConfig, 'bandit.exploration'),
+    });
+    alpha = armChoice.alpha;
+  }
+
+  const next = applyAuditEventTo(state, ev, { alpha });
+  const reward = next.lastReward ?? 0;
+
+  if (armChoice && reward !== 0) {
+    state.bandit = updateArm(state.bandit, context, armChoice.alpha, reward);
+    saveBandit(window.localStorage, state.bandit);
+  }
+
   state.S_struct = next.S_struct;
   state.eventsCount = next.eventsCount;
   state.lastReward = next.lastReward;
+
+  appendTrainingRecord(
+    window.localStorage,
+    {
+      type: ev?.type ?? 'UNKNOWN',
+      context,
+      alpha,
+      reward,
+      S_before: beforeS,
+      S_after: state.S_struct,
+      eventsCount: state.eventsCount,
+      config: {
+        thetaSurface: getConfigValue(state.mlConfig, 'salience.thetaSurface'),
+        alphaDefault: getConfigValue(state.mlConfig, 'sStruct.alpha'),
+      },
+    },
+    getConfigValue(state.mlConfig, 'training.maxRecords')
+  );
 
   const interval = getConfigValue(state.mlConfig, 'calibration.intervalEvents');
   if (shouldRecalibrate(state.eventsCount, state.lastCalibrationAtEvents, interval)) {
@@ -922,6 +963,41 @@ function applyMlEvent(ev) {
     state.lastCalibrationAtEvents = state.eventsCount;
     saveConfig(window.localStorage, state.mlConfig);
   }
+}
+
+function showCapsuleToast(count, branchKey) {
+  clearTimeout(state.capsuleIgnoreTimer);
+  const windowMs = getConfigValue(state.mlConfig, 'capsule.ignoreWindowMs');
+
+  toast(`Свернул в капсулу · ${count}`, {
+    actionLabel: 'Развернуть',
+    duration: windowMs,
+    onAction: () => {
+      clearTimeout(state.capsuleIgnoreTimer);
+      state.capsuleIgnoreTimer = null;
+      state.capsuleUi = toggleCapsule(state.capsuleUi, branchKey, Date.now());
+      applyMlEvent(makeEvent({
+        type: 'UNDO_AUTO_COLLAPSE',
+        source: 'ui',
+        result: 'ok',
+        details: { sheet: branchKey, count },
+      }));
+      render();
+    },
+  });
+
+  state.capsuleIgnoreTimer = setTimeout(() => {
+    if (shouldEmitIgnore(state.capsuleUi, Date.now(), windowMs)) {
+      applyMlEvent(makeEvent({
+        type: 'IGNORE_CAPSULE',
+        source: 'system',
+        result: 'ok',
+        details: { sheet: branchKey, count },
+      }));
+      state.capsuleUi = markIgnoreEmitted(state.capsuleUi);
+    }
+    state.capsuleIgnoreTimer = null;
+  }, windowMs + 500);
 }
 
 function generateId() {
@@ -1225,10 +1301,18 @@ async function render() {
     open.length = 0;
         open.push(...surfaced);
         state.capsuleCount = capsule ? capsule.count : 0;
-                if (openCountBefore > 0) {
-                  state.salienceStats = appendSalienceSample(state.salienceStats, { openCount: openCountBefore, surfacedCount: surfaced.length, t: now });
-                }
-                state.capsuleUi = trackCapsuleAppearance(state.capsuleUi, !!capsule, activeKey, now);
+                const hadCapsuleBefore = state.capsuleUi.appearedBranchKey !== null;
+                        if (openCountBefore > 0) {
+                          state.salienceStats = appendSalienceSample(state.salienceStats, { openCount: openCountBefore, surfacedCount: surfaced.length, t: now });
+                        }
+                        state.capsuleUi = trackCapsuleAppearance(state.capsuleUi, !!capsule, activeKey, now);
+
+                        if (!capsule) {
+                          clearTimeout(state.capsuleIgnoreTimer);
+                          state.capsuleIgnoreTimer = null;
+                        } else if (!hadCapsuleBefore) {
+                          showCapsuleToast(capsule.count, activeKey);
+                        }
   open.sort((a,b) => {
     const sa = DueStateCalculator.sortKey(DueStateCalculator.of(a, now));
     const sb = DueStateCalculator.sortKey(DueStateCalculator.of(b, now));
@@ -1905,8 +1989,10 @@ const Monitor = (() => {
 
           const cal = computeCalibration(state, { config: state.mlConfig });
           const calCount = cal.changes.length;
+                const train = summarizeTraining(readTrainingLog(window.localStorage));
+                const banditCtx = Object.keys(state.bandit?.contexts ?? {}).length;
 
-          return `
+                return `
         <div class="ml-panel">
           <div class="ml-row"><span>S_struct</span><b>${fmt(data.S_struct)}</b></div>
           <div class="ml-row"><span>C_tension</span><b>${fmt(data.C_tension)}</b></div>
@@ -1918,6 +2004,10 @@ const Monitor = (() => {
           <div class="ml-row"><span>θ surface</span><b>${fmt(data.config.thetaSurface, 2)}</b></div>
           <div class="ml-row"><span>α</span><b>${fmt(data.config.alpha, 2)}</b></div>
         <div class="ml-row"><span>Калибровка</span><b>${calCount === 0 ? 'без изменений' : `${calCount} правк.`}</b></div>
+          <div class="ml-row"><span>Обучение · записей</span><b>${train.total}</b></div>
+          <div class="ml-row"><span>Средняя награда</span><b>${train.avgReward.toFixed(3)}</b></div>
+          <div class="ml-row"><span>Средняя α</span><b>${train.avgAlpha.toFixed(3)}</b></div>
+          <div class="ml-row"><span>Контекстов бандита</span><b>${banditCtx}</b></div>
           <div class="ml-spark">
             <svg viewBox="0 0 240 40" width="100%" height="40" preserveAspectRatio="none">
               <path d="${spark}" fill="none" stroke="currentColor" stroke-width="1.5"/>
@@ -3017,6 +3107,10 @@ window.addEventListener('beforeunload', () => {
     }
   }
 })();
+
+// DL-006: экспорт/очистка журнала обучения (консоль браузера).
+window.__exportTraining = () => exportTrainingLog(window.localStorage);
+window.__clearTraining = () => { clearTrainingLog(window.localStorage); };
 
 // Регистрация service worker: app shell в кэше, офлайн-перезапуск.
 // После определения Audit, чтобы не было TDZ.
