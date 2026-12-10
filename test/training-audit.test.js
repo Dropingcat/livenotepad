@@ -77,3 +77,19 @@ test('без storage не падает', () => {
   assert.doesNotThrow(() => appendTrainingRecord(null, { type: 'A' }));
   assert.deepEqual(summarizeTraining(null).total, 0);
 });
+
+test('appendTrainingRecord: не мутирует record', () => {
+  const rec = { type: 'A', reward: 0.4 };
+  const before = JSON.stringify(rec);
+  const s = fakeStorage();
+  appendTrainingRecord(s, rec);
+  assert.equal(JSON.stringify(rec), before);
+});
+
+test('readTrainingLog: возвращает свежий массив', () => {
+  const s = fakeStorage();
+  appendTrainingRecord(s, { type: 'A' });
+  const log = readTrainingLog(s);
+  log.push({ type: 'B' });
+  assert.equal(readTrainingLog(s).length, 1);
+});

@@ -53,6 +53,17 @@ test('chooseArm: n=0 даёт Infinity score', () => {
   assert.equal(r.score, Infinity);
 });
 
+test('chooseArm: после updateArm на cold-руке score конечный, не sentinel', () => {
+  // updateArm один раз на cold-контексте/руке: ctx.total>=1, сентинел
+  // (Infinity при n=0 && total=0) не срабатывает. chooseArm обязан вернуть
+  // конечный UCB-счёт, а не NaN/Infinity/0, когда рука несёт награду.
+  const bandit = updateArm(initialBandit(), 'cold', 0.02, 1);
+  const r = chooseArm(bandit, 'cold');
+  assert.equal(Number.isFinite(r.score), true, `score конечный, получено ${r.score}`);
+  assert.notEqual(r.score, Infinity);
+  assert.ok(r.score > 0, `score не нулевой sentinel при награде 1, получено ${r.score}`);
+});
+
 test('chooseArm: не мутирует исходный bandit', () => {
   const b = initialBandit();
   chooseArm(b, 'warm');
@@ -93,4 +104,24 @@ test('chooseArm: холодная рука (n=0) в warm-контексте с �
   } } };
   const r = chooseArm(bandit, 'warm', { exploration: 0.5 });
   assert.equal(r.alpha, 0.08, `холодная 0.08 обязана быть исследуемой, получено ${r.alpha}`);
+});
+
+test('updateArm: не мутирует исходный bandit', () => {
+  const b = initialBandit();
+  const ctx = b.contexts;
+  const before = JSON.stringify(b);
+  updateArm(b, 'warm', 0.08, 1);
+  assert.deepEqual(b, initialBandit());
+  assert.equal(JSON.stringify(b), before);
+  assert.equal(b.contexts, ctx);
+});
+
+test('updateArm: неизвестный arm и неконечный reward не мутируют исходный bandit', () => {
+  const b = updateArm(initialBandit(), 'warm', 0.08, 1);
+  const id = b.contexts.warm.arms[0];
+  const before = JSON.stringify(b);
+  updateArm(b, 'warm', 0.99, 1);
+  updateArm(b, 'warm', 0.08, NaN);
+  assert.deepEqual(b, JSON.parse(before));
+  assert.equal(b.contexts.warm.arms[0], id);
 });
