@@ -1,6 +1,8 @@
 // www/js/synthetic-events.js
 // Синтетические распределения наград для тестов и обучения. Без DOM.
 
+import { initialBandit } from './bandit-policy.js';
+
 export function mulberry32(seed) {
   let a = seed >>> 0;
   return function () {
@@ -38,25 +40,24 @@ export function rewardForArm(dist, rng, armIndex, opts = {}) {
   }
 }
 
-export function runSyntheticBandit({ trials = 200, dist = 'uniform', seed = 1, bestArmIndex = 2, exploration = 0.5, arms, chooseArm, updateArm }) {
+export function runSyntheticBandit({ trials = 200, dist = 'uniform', seed = 1, bestArmIndex = 2, exploration = 0.5, arms, chooseArm, updateArm, cold = false }) {
   const rng = mulberry32(seed);
-  // Холодный контекст с нулевой статистикой не даёт исследованию идти:
-  // n=0 руки получают -Infinity при ctx.total>0 (правило холодной руки UCB —
-  // см. журнал DL-006: sentinel Infinity только при total===0). Предварительно
-  // засеваем 'warm' по 1 наблюдению на руку — чистый UCB с первого шага,
-  // детерминизм по seed сохранён (порядок рук фиксирован ALPHA_ARMS).
-  let bandit = {
-    version: 1,
-    contexts: {
-      warm: {
-        total: arms.length,
-        arms: arms.map(alpha => ({ alpha, n: 1, mean: 0 })),
-      },
-    },
-  };
+  // Холодный старт без pre-seed: ctx.total===0 даёт всем рукам Infinity на первом
+  // шаге (правило холодной руки UCB, журнал DL-006); порядок рук фиксирован ALPHA_ARMS.
+  const context = cold ? 'cold' : 'warm';
+  let bandit = cold
+    ? initialBandit()
+    : {
+        version: 1,
+        contexts: {
+          warm: {
+            total: arms.length,
+            arms: arms.map(alpha => ({ alpha, n: 1, mean: 0 })),
+          },
+        },
+      };
   const history = [];
   for (let i = 0; i < trials; i++) {
-    const context = 'warm';
     const choice = chooseArm(bandit, context, { exploration });
     const armIndex = arms.indexOf(choice.alpha);
     const reward = rewardForArm(dist, rng, armIndex, { bestArmIndex });
