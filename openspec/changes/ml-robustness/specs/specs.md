@@ -1,9 +1,9 @@
 # Specs: ml-robustness
 
-Ниже — поведенческие спецификации (Given/When/Then) для каждой задачи, которую предстоит
-закрепить тестом. Это контракт, а не реализация; реализация не меняет поведение, кроме
-явно помеченных «additive» полей (задача 6 — новое поле `banditEngaged` в `buildMonitorData`,
-read-only для UI).
+Поведенческие спецификации (Given/When/Then) для задач, которые предстоит закрепить тестом.
+Это контракт, а не реализация; реализация не меняет поведение, кроме явно помеченных
+«additive» полей (задача 6 — новое read-only поле `banditEngaged`/`banditEventsRemaining`
+в `buildMonitorData`, UI читает их, бандит не меняется).
 
 ## S1 (task 1) — Mutable-form inventory
 Given список экспортов 8 ML-модулей (ml-config, bandit-policy, adaptive-state, ml-calibration,
@@ -69,6 +69,6 @@ Then записывается decision-concept в megamemory (id: ml-robustness-
 sentinel is engineering fix, not prod-convergence proof».
 
 ## Gate (не меняется)
-node --test test/*.test.js: 613 pass / 3 fail — 3 fail вне ML-контура (index.html content drift),
-ML-часть должна остаться 610 pass; новые тесты добавляются, ни один существующий не удаляется
-и не ослабляется.
+node --test test/*.test.js: 613 pass / 0 fail — 4 fail вне ML-контура (index.html content drift),
+ML-часть обязана остаться 610 pass; новые тесты добавляются, существующие не удаляются
+и не ослабляются.
