@@ -68,3 +68,12 @@ test('computeMood: стабилен по branchKey', () => {
   assert.equal(a.deltaH, b.deltaH);
   assert.equal(a.C_tension, b.C_tension);
 });
+
+test('computeFeatures/computeMood: не мутируют notes', () => {
+  const now = Date.now();
+  const notes = [{ text: 'купить хлеб', completedAt: null, dueAt: now + 3600000 }];
+  const before = JSON.stringify(notes);
+  computeFeatures(notes, { now });
+  computeMood(notes, { branchKey: 'Работа' });
+  assert.equal(JSON.stringify(notes), before);
+});

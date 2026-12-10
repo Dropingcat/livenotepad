@@ -136,3 +136,57 @@ test('computeCalibration: не мутирует исходный config', () => 
   );
   assert.deepEqual(cfg, before);
 });
+
+test('appendSalienceSample: не мутирует входной stats', () => {
+  const src = [goodSample(10, 3), goodSample(12, 4)];
+  const before = JSON.stringify(src);
+  const out = appendSalienceSample(src, goodSample(8, 2));
+  assert.notEqual(out, src);
+  assert.equal(src.length, 2);
+  assert.equal(JSON.stringify(src), before);
+});
+
+test('appendSalienceSample: не мутирует sample', () => {
+  const sample = goodSample(10, 3);
+  const before = JSON.stringify(sample);
+  appendSalienceSample([], sample);
+  assert.equal(JSON.stringify(sample), before);
+});
+
+test('computeCalibration: не мутирует opts.salienceStats и opts.history', () => {
+  const cfg = resolveConfig({ 'salience.thetaSurface': 1.5, 'sStruct.alpha': 0.08 });
+  const stats = Array.from({ length: 30 }, () => goodSample(10, 9));
+  const history = Array.from({ length: 30 }, () => ({ S: 0.5 }));
+  const statsBefore = JSON.stringify(stats);
+  const historyBefore = JSON.stringify(history);
+  computeCalibration({ mlConfig: cfg, salienceStats: stats, mlHistory: history }, { config: cfg });
+  assert.equal(JSON.stringify(stats), statsBefore);
+  assert.equal(JSON.stringify(history), historyBefore);
+});
+
+test('calibrateThetaSurface/calibrateAlpha: не мутируют stats/history (deepEqual до/после)', () => {
+  const stats = Array.from({ length: 30 }, (_, i) => ({ openCount: 10, surfacedCount: 9, t: i, meta: { tag: 's' + i } }));
+  const history = Array.from({ length: 30 }, (_, i) => ({ S: i % 2 ? 0.9 : 0.1, meta: { tag: 'h' + i } }));
+  const statsBefore = JSON.parse(JSON.stringify(stats));
+  const historyBefore = JSON.parse(JSON.stringify(history));
+  calibrateThetaSurface(stats, 1.5, { minSamples: 20, targetRatio: 0.3, step: 0.1 });
+  calibrateAlpha(history, 0.08, { minSamples: 20, targetStdDev: 0.03, step: 0.01 });
+  assert.deepEqual(stats, statsBefore);
+  assert.deepEqual(history, historyBefore);
+});
+
+test('computeCalibration: opts.salienceStats/opts.history и state не мутируются (deepEqual до/после)', () => {
+  const cfg = resolveConfig({ 'salience.thetaSurface': 1.5, 'sStruct.alpha': 0.08 });
+  const stats = Array.from({ length: 30 }, () => ({ openCount: 10, surfacedCount: 9, t: 1, meta: { tag: 'stat' } }));
+  const history = Array.from({ length: 30 }, () => ({ S: 0.5, meta: { tag: 'hist' } }));
+  const cfgBefore = JSON.parse(JSON.stringify(cfg));
+  const statsBefore = JSON.parse(JSON.stringify(stats));
+  const historyBefore = JSON.parse(JSON.stringify(history));
+  computeCalibration(
+    { mlConfig: cfg, salienceStats: stats, mlHistory: history },
+    { config: cfg, salienceStats: stats, history: history }
+  );
+  assert.deepEqual(cfg, cfgBefore);
+  assert.deepEqual(stats, statsBefore);
+  assert.deepEqual(history, historyBefore);
+});
