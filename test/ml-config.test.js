@@ -98,3 +98,48 @@ test('getConfigValue: fallback на дефолт', () => {
   assert.equal(getConfigValue({}, 'sStruct.alpha'), 0.08);
   assert.equal(getConfigValue(null, 'sStruct.alpha'), 0.08);
 });
+
+test('ML_DEFAULTS и ML_BOUNDS: заморожены', () => {
+  assert.ok(Object.isFrozen(ML_DEFAULTS));
+  assert.ok(Object.isFrozen(ML_BOUNDS));
+});
+
+test('loadConfig: thetaSurface 9.9 клипанется в 3.0 на load', () => {
+  const s = fakeStorage({ 'livenotepad.mlConfig': JSON.stringify({ 'salience.thetaSurface': 9.9 }) });
+  assert.equal(loadConfig(s)['salience.thetaSurface'], 3.0);
+});
+
+test('loadConfig: thetaSurface 0.05 клипанется в 0.5 (нижняя граница)', () => {
+  const s = fakeStorage({ 'livenotepad.mlConfig': JSON.stringify({ 'salience.thetaSurface': 0.05 }) });
+  assert.equal(loadConfig(s)['salience.thetaSurface'], 0.5);
+});
+
+test('loadConfig: bypassClamp возвращает сырое 9.9', () => {
+  const s = fakeStorage({ 'livenotepad.mlConfig': JSON.stringify({ 'salience.thetaSurface': 9.9 }) });
+  assert.equal(loadConfig(s, { bypassClamp: true })['salience.thetaSurface'], 9.9);
+});
+
+test('getConfigValue: thetaSurface 9.9 клипанется в 3.0 на read', () => {
+  const c = { 'salience.thetaSurface': 9.9 };
+  assert.equal(getConfigValue(c, 'salience.thetaSurface'), 3.0);
+});
+
+test('getConfigValue: thetaSurface 0.05 клипанется в 0.5 на read', () => {
+  const c = { 'salience.thetaSurface': 0.05 };
+  assert.equal(getConfigValue(c, 'salience.thetaSurface'), 0.5);
+});
+
+test('resolveConfig: bypassClamp возвращает сырое 9.9', () => {
+  const c = resolveConfig({ 'salience.thetaSurface': 9.9 }, { bypassClamp: true });
+  assert.equal(c['salience.thetaSurface'], 9.9);
+});
+
+test('resolveConfig: без bypassClamp клипанет 9.9 в 3.0', () => {
+  const c = resolveConfig({ 'salience.thetaSurface': 9.9 });
+  assert.equal(c['salience.thetaSurface'], 3.0);
+});
+
+test('loadConfig: bypassClamp по умолчанию OFF', () => {
+  const s = fakeStorage({ 'livenotepad.mlConfig': JSON.stringify({ 'salience.thetaSurface': 9.9 }) });
+  assert.equal(loadConfig(s)['salience.thetaSurface'], 3.0);
+});
