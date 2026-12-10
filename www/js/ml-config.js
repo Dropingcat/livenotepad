@@ -47,25 +47,25 @@ export function clampConfigValue(key, value) {
   return Math.min(bounds[1], Math.max(bounds[0], n));
 }
 
-export function resolveConfig(overrides = {}) {
+export function resolveConfig(overrides = {}, opts = {}) {
   const out = { ...ML_DEFAULTS };
   for (const key of Object.keys(ML_DEFAULTS)) {
     if (key === 'version') continue;
     if (overrides && Object.prototype.hasOwnProperty.call(overrides, key)) {
-      out[key] = clampConfigValue(key, overrides[key]);
+      out[key] = opts.bypassClamp ? Number(overrides[key]) : clampConfigValue(key, overrides[key]);
     }
   }
   return out;
 }
 
-export function loadConfig(storage) {
-  if (!storage || typeof storage.getItem !== 'function') return resolveConfig();
+export function loadConfig(storage, opts = {}) {
+  if (!storage || typeof storage.getItem !== 'function') return resolveConfig({}, opts);
   try {
     const raw = storage.getItem(STORAGE_KEY);
-    if (!raw) return resolveConfig();
-    return resolveConfig(JSON.parse(raw));
+    if (!raw) return resolveConfig({}, opts);
+    return resolveConfig(JSON.parse(raw), opts);
   } catch {
-    return resolveConfig();
+    return resolveConfig({}, opts);
   }
 }
 
@@ -75,5 +75,6 @@ export function saveConfig(storage, config) {
 }
 
 export function getConfigValue(config, key) {
-  return config && Number.isFinite(config[key]) ? config[key] : ML_DEFAULTS[key];
+  const raw = config && Number.isFinite(config[key]) ? config[key] : ML_DEFAULTS[key];
+  return clampConfigValue(key, raw);
 }
