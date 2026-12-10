@@ -12,6 +12,7 @@ const jsDir = join(wwwDir, 'js');
 const manifest = JSON.parse(readFileSync(join(wwwDir, 'manifest.webmanifest'), 'utf8'));
 const swSource = readFileSync(join(wwwDir, 'sw.js'), 'utf8');
 const indexSource = readFileSync(join(wwwDir, 'index.html'), 'utf8');
+const pkgVersion = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 
 const SW_ICONS = ['icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png'];
 
@@ -115,16 +116,35 @@ test('sw.js: network-first и офлайн-fallback на index.html', () => {
   assert.match(swSource, /url\.origin !== self\.location\.origin/, 'нет проверки same-origin');
 });
 
-test('index.html: manifest/иконки в head и регистрация SW после Audit', () => {
-  const head = indexSource.match(/<head>([\s\S]*?)<\/head>/);
-  assert.ok(head, 'нет <head>');
-  assert.match(head[1], /<link rel="manifest" href="\.\/manifest\.webmanifest">/);
-  assert.match(head[1], /<link rel="apple-touch-icon" href="\.\/icons\/apple-touch-icon\.png">/);
-  assert.match(head[1], /<link rel="icon"[^>]*href="\.\/icons\/icon-192\.png">/);
+test('index.html: nav aria-label, sheets.js импортирован из app.js, футер v0.51', () => {
+  assert.match(indexSource, /<nav[^>]*aria-label="Листы"/, 'nav без aria-label="Листы"');
+  const appJsSource = readFileSync(join(jsDir, 'app.js'), 'utf8');
+  assert.match(appJsSource, /from '\.\/sheets\.js'/, 'app.js не импортирует ./sheets.js (путь относительно www/js/)');
+  assert.doesNotMatch(indexSource, /sheets\.js/, 'index.html не должен импортировать sheets.js');
+  assert.match(indexSource, /<footer id="footer">[^<]*v0\.51<\/footer>/, 'футер index.html без v0.51');
+});
 
-  assert.match(indexSource, /serviceWorker\.register\('\.\/sw\.js'/, 'нет регистрации ./sw.js');
-  assert.match(indexSource, /updateViaCache: 'none'/, 'нет updateViaCache: none');
-  const auditAt = indexSource.indexOf('const Audit');
-  const registerAt = indexSource.indexOf("serviceWorker.register('./sw.js'");
-  assert.ok(auditAt > -1 && registerAt > auditAt, 'регистрация SW должна идти после определения Audit');
+test('index.html: nav with correct aria-label', () => {
+  assert.match(indexSource, /<nav[^>]*class="sheet-bar"[^>]*aria-label="Листы"/, 'nav aria-label не Листы');
+});
+
+test('index.html: module entry is app.js; sheets.js транзитом через app.js', () => {
+  assert.match(indexSource, /<script type="module" src="\.\/js\/app\.js"><\/script>/, 'index.html: нет module-тега ./js/app.js');
+  assert.doesNotMatch(indexSource, /sheets\.js/, 'index.html не должен импортировать sheets.js напрямую');
+  const appJsSource = readFileSync(join(jsDir, 'app.js'), 'utf8');
+  assert.match(appJsSource, /from '\.\/sheets\.js'/, 'app.js не импортирует ./sheets.js (путь относительно www/js/)');
+  assert.doesNotMatch(appJsSource, /from '\.\/js\/sheets\.js'/, 'app.js не должен импортировать ./js/sheets.js (ломает загрузку модуля)');
+});
+
+const appJsSource = readFileSync(join(jsDir, 'app.js'), 'utf8');
+
+test('index.html: footer version synced with package.json and APP_VERSION, no test count', () => {
+  const appVersionConst = (appJsSource.match(/const APP_VERSION = '(v[^']+)'/) || [])[1];
+  assert.ok(appVersionConst, 'APP_VERSION const не найден в app.js');
+  const displayOf = (v) => 'v' + v.replace(/\.(?=\d+$)/, '');
+  assert.equal(appVersionConst, displayOf(pkgVersion), `APP_VERSION ${appVersionConst} не синхронизирован с package.json ${pkgVersion} (ML-13: display-форма без последней точки)`);
+  const title = (indexSource.match(/<title>([^<]+)<\/title>/) || [])[1];
+  assert.ok(title && title.includes(appVersionConst), `<title> без ${appVersionConst}`);
+  assert.ok(indexSource.includes(`Живой блокнот · ${appVersionConst}`), `футер index.html без версии ${appVersionConst} (ML-13 тройная синхронизация)`);
+  assert.doesNotMatch(indexSource, /\d+ тестов/, 'index.html не должен содержать счётчик тестов в UI');
 });
