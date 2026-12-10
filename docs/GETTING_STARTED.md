@@ -32,7 +32,7 @@
 ```bash
 npm install      # один раз
 npm run dev      # http://localhost:8080
-npm test         # 390 тестов
+npm test         # 622 теста
 ```
 
 `localhost` — тоже защищённый контекст, поэтому установка PWA и полный функционал доступны и там.
