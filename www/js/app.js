@@ -1,53 +1,55 @@
 ﻿
-import { TUNING, BRANCHES, BRANCH_KEYS } from './js/constants.js';
-import { Tokenizer } from './js/stemmer.js';
-import { SeedsClassifier, fallbackGuard } from './js/classifier.js';
-import { DueParser } from './js/due-parser.js';
-import { DueState, DueStateCalculator, isOverdue } from './js/due-state.js';
-import { filterLiveSheet, filterDeletedToday } from './js/live-sheet.js';
-import { branchStatuses } from './js/branches.js';
-import { nextMidnight, startOfDay } from './js/time.js';
-import { applyTextEdit } from './js/note-edit.js';
-import { GESTURE, resolveTouchAction, resolveMouseAction, placeMenu } from './js/gestures.js';
-import { isDuplicateAdd } from './js/dedup.js';
-import { createSerialQueue } from './js/add-queue.js';
-import { validateImport, planImport } from './js/import.js';
-import { buildExport, validateExport, computeFileHash } from './js/export-format.js';
-import { promTx, applyMergePlan, readSnapshot, applyDecay } from './js/idb.js';
-import { extractEntities, computeCooccurrence, clusterNotes } from './js/entities.js';
-import { computeSheets, overflowKeys, filterBySheet, resolveActiveSheet, shiftSheet, sheetTitle } from './js/sheets.js';
-import { computeCollapseThreshold, partitionNotes } from './js/sheet-policy.js';
-import { computeSalience } from './js/adaptive-state.js';
-import { applyAuditEventTo } from './js/audit.js';
-import { computeMood, cssVarsForMood } from './js/context-mood.js';
-import { applyPlatformClass, hapticLight, shareText, safeAreaInsets } from './js/platform.js';
-import { loadBias, saveBias, biasToLabel, biasToAriaValueText } from './js/mood-bias.js';
-import { loadConfig, saveConfig, getConfigValue } from './js/ml-config.js';
-import { appendSalienceSample, shouldRecalibrate, computeCalibration } from './js/ml-calibration.js';
-import { renderNoteRow } from './js/render-note-row.js';
-import { pushHistory, buildMonitorData, buildSparklinePath } from './js/service-monitor.js';
-import { installControlSystem, getViewportMetrics } from './js/control.js';
-import { SHORTCUT_ACTIONS, installShortcuts } from './js/shortcuts.js';
-import { contextKey, chooseArm, updateArm, loadBandit, saveBandit } from './js/bandit-policy.js';
-import { appendTrainingRecord, summarizeTraining, readTrainingLog, exportTrainingLog, clearTrainingLog } from './js/training-audit.js';
+import { TUNING, BRANCHES, BRANCH_KEYS } from './constants.js';
+import { Tokenizer } from './stemmer.js';
+import { SeedsClassifier, fallbackGuard } from './classifier.js';
+import { DueParser } from './due-parser.js';
+import { DueState, DueStateCalculator, isOverdue } from './due-state.js';
+import { filterLiveSheet, filterDeletedToday } from './live-sheet.js';
+import { branchStatuses } from './branches.js';
+import { nextMidnight, startOfDay } from './time.js';
+import { applyTextEdit } from './note-edit.js';
+import { GESTURE, resolveTouchAction, resolveMouseAction, placeMenu } from './gestures.js';
+import { isDuplicateAdd } from './dedup.js';
+import { createSerialQueue } from './add-queue.js';
+import { validateImport, planImport } from './import.js';
+import { buildExport, validateExport, computeFileHash } from './export-format.js';
+import { promTx, applyMergePlan, readSnapshot, applyDecay } from './idb.js';
+import { extractEntities, computeCooccurrence, clusterNotes } from './entities.js';
+import { computeSheets, overflowKeys, filterBySheet, resolveActiveSheet, shiftSheet, sheetTitle } from './sheets.js';
+import { computeCollapseThreshold, partitionNotes } from './sheet-policy.js';
+import { computeSalience } from './adaptive-state.js';
+import { applyAuditEventTo } from './audit.js';
+import { computeMood, cssVarsForMood } from './context-mood.js';
+import { applyPlatformClass, hapticLight, shareText, safeAreaInsets } from './platform.js';
+import { loadBias, saveBias, biasToLabel, biasToAriaValueText } from './mood-bias.js';
+import { loadConfig, saveConfig, getConfigValue } from './ml-config.js';
+import { appendSalienceSample, shouldRecalibrate, computeCalibration } from './ml-calibration.js';
+import { renderNoteRow } from './render-note-row.js';
+import { pushHistory, buildMonitorData, buildSparklinePath } from './service-monitor.js';
+import { installControlSystem, getViewportMetrics } from './control.js';
+import { SHORTCUT_ACTIONS, installShortcuts } from './shortcuts.js';
+import { contextKey, chooseArm, updateArm, loadBandit, saveBandit } from './bandit-policy.js';
+import { appendTrainingRecord, summarizeTraining, readTrainingLog, exportTrainingLog, clearTrainingLog } from './training-audit.js';
 import {
   initialCapsuleState, toggleCapsule, closeCapsuleOnSheetChange,
   trackCapsuleAppearance, shouldEmitUndo,
   shouldEmitIgnore, markIgnoreEmitted,
-} from './js/capsule-ui.js';
+} from './capsule-ui.js';
 import {
   makeEvent, errorEvent, createSessionId, getOrCreateDeviceId,
   truncateText, buildAuditExport, createFallbackQueue, flushAuditQueue, readAuditLogs, DEFAULT_FALLBACK_KEY
-} from './js/audit.js';
-import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './js/action-log.js';
-import { UserOverrideService } from './js/learning-service.js';
+} from './audit.js';
+import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './action-log.js';
+import { UserOverrideService } from './learning-service.js';
 
-const APP_VERSION = 'v0.50';
+const APP_VERSION = 'v0.51';
+
+export { APP_VERSION };
 
 let diagTapCount = 0;
 let diagTapTimer = null;
 
-window.handleVersionTap = function handleVersionTap() {
+if (typeof window !== 'undefined') { window.handleVersionTap = function handleVersionTap() {
   diagTapCount++;
   clearTimeout(diagTapTimer);
   diagTapTimer = setTimeout(() => { diagTapCount = 0; }, 1500);
@@ -59,6 +61,7 @@ window.handleVersionTap = function handleVersionTap() {
     render();
   }
 };
+}
 
 const DB = (() => {
   let db = null;
@@ -546,7 +549,7 @@ function collectContext(text) {
   };
 }
 
-const state = { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null, shortcutsActive: false };
+const state = typeof window !== 'undefined' ? { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null, shortcutsActive: false } : null;
 const addQueue = createSerialQueue();
 
 function liveSheet() { return filterLiveSheet(state.notes, Date.now()); }
@@ -1420,7 +1423,7 @@ function startEdit(id) {
   ta.addEventListener('blur', () => finish(true));
 }
 
-document.addEventListener('click', e => {
+typeof document !== 'undefined' && document.addEventListener('click', e => {
   const menu = document.getElementById('branchMenu');
   if (!menu.classList.contains('visible')) return;
   // Р“Р°СЃРёРј С‚РѕР»СЊРєРѕ click-С…РІРѕСЃС‚ РѕС‚РєСЂС‹РІР°СЋС‰РµРіРѕ Р¶РµСЃС‚Р° (СЃРёРЅС‚РµС‚РёС‡РµСЃРєРёР№ click РїРѕСЃР»Рµ
@@ -1449,9 +1452,9 @@ function hideGirl() {
 }
 
 let inputDebounce = null;
-const draft = document.getElementById('draft');
-const hint = document.getElementById('inputHint');
-draft.addEventListener('input', () => {
+const draft = typeof document !== 'undefined' ? document.getElementById('draft') : null;
+const hint = typeof document !== 'undefined' ? document.getElementById('inputHint') : null;
+typeof draft !== 'undefined' && draft !== null && draft.addEventListener('input', () => {
   draft.style.height = 'auto';
   draft.style.height = draft.scrollHeight + 'px';
   clearTimeout(inputDebounce);
@@ -1469,7 +1472,7 @@ draft.addEventListener('input', () => {
     } catch (e) { console.error('input hint error:', e); Audit.error('note', e, { action: 'inputHint' }); }
   }, 200);
 });
-draft.addEventListener('keydown', e => {
+typeof draft !== 'undefined' && draft !== null && draft.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
     const text = draft.value.trim();
@@ -1494,7 +1497,7 @@ draft.addEventListener('keydown', e => {
   }
 });
 
-document.getElementById('settingsBtn').addEventListener('click', () => {
+typeof document !== 'undefined' && document.getElementById('settingsBtn').addEventListener('click', () => {
   state.diagTapCount++;
   if (state.diagTapCount >= TUNING.DIAGNOSTIC_TAPS_REQUIRED) {
     state.diagMode = !state.diagMode;
@@ -1508,8 +1511,8 @@ document.getElementById('settingsBtn').addEventListener('click', () => {
   }
 });
 
-document.getElementById('girlUndo').addEventListener('click', undoDelete);
-document.getElementById('girl').addEventListener('click', e => { if (e.target.id !== 'girlUndo') undoDelete(); });
+typeof document !== 'undefined' && document.getElementById('girlUndo').addEventListener('click', undoDelete);
+typeof document !== 'undefined' && document.getElementById('girl').addEventListener('click', e => { if (e.target.id !== 'girlUndo') undoDelete(); });
 
 let toastTimer = null;
 let overrideUndo = null;
@@ -1647,6 +1650,8 @@ const Monitor = (() => {
           <div class="ml-row"><span>РЎСЂРµРґРЅСЏСЏ РЅР°РіСЂР°РґР°</span><b>${train.avgReward.toFixed(3)}</b></div>
           <div class="ml-row"><span>РЎСЂРµРґРЅСЏСЏ О±</span><b>${train.avgAlpha.toFixed(3)}</b></div>
           <div class="ml-row"><span>РљРѕРЅС‚РµРєСЃС‚РѕРІ Р±Р°РЅРґРёС‚Р°</span><b>${banditCtx}</b></div>
+          <div class="ml-row"><span>Р‘Р°РЅРґРёС‚ РІРєР»СЋС‡С‘РЅ</span><b>${data.banditEngaged ? 'да' : 'нет'}</b></div>
+          <div class="ml-row"><span>РЎРѕР±С‹С‚РёР№ РґРѕ РІРєР»СЋС‡РµРЅРёСЏ</span><b>${data.banditEventsRemaining}</b></div>
           <div class="ml-spark">
             <svg viewBox="0 0 240 40" width="100%" height="40" preserveAspectRatio="none">
               <path d="${spark}" fill="none" stroke="currentColor" stroke-width="1.5"/>
@@ -2063,7 +2068,7 @@ const Monitor = (() => {
             return;
           }
           // Р’Р°Р»РёРґР°С†РёСЏ СЃ РїРѕРјРѕС‰СЊСЋ import-РјРѕРґСѓР»СЏ
-          const { validateImport, validateExport } = await import('./js/import.js');
+          const { validateImport, validateExport } = await import('./import.js');
           let importContent, importCounts;
           const manifestValidation = validateExport(data);
           if (manifestValidation.errors.length > 0) {
@@ -2527,12 +2532,12 @@ const Monitor = (() => {
       return { open, close, setTab, renderTab };
 })();
 
-document.getElementById('monitorBtn').addEventListener('click', () => Monitor.open());
-document.getElementById('monitorClose').addEventListener('click', () => Monitor.close());
-document.getElementById('monitorBackdrop').addEventListener('click', (e) => {
+typeof document !== 'undefined' && document.getElementById('monitorBtn').addEventListener('click', () => Monitor.open());
+typeof document !== 'undefined' && document.getElementById('monitorClose').addEventListener('click', () => Monitor.close());
+typeof document !== 'undefined' && document.getElementById('monitorBackdrop').addEventListener('click', (e) => {
   if (e.target.id === 'monitorBackdrop') Monitor.close();
 });
-document.querySelectorAll('.monitor-tab').forEach(tab => {
+typeof document !== 'undefined' && document.querySelectorAll('.monitor-tab').forEach(tab => {
   tab.addEventListener('click', () => {
     Monitor.setTab(tab.dataset.tab);
   });
@@ -2563,14 +2568,14 @@ function scheduleMidnight() {
     finally { scheduleMidnight(); }
   }, delay);
 }
-scheduleMidnight();
+typeof window !== 'undefined' && scheduleMidnight();
 
-const intervalId = setInterval(async () => {
+const intervalId = typeof window !== 'undefined' ? setInterval(async () => {
   try {
     const rolled = await onDayRollover(false);
     if (!rolled) await render();
   } catch (e) { console.error('render tick:', e); Audit.error('render', e, { action: 'renderTick' }); }
-}, 60000);
+}, 60000) : null;
 
 async function onResume() {
   try {
@@ -2580,7 +2585,7 @@ async function onResume() {
   } catch (e) { console.error('resume:', e); Audit.error('window', e, { action: 'resume' }); }
 }
 
-document.addEventListener('visibilitychange', () => {
+typeof document !== 'undefined' && document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     Audit.log({ type: 'APP_HIDDEN', source: 'system', result: 'ok' });
   } else {
@@ -2588,14 +2593,14 @@ document.addEventListener('visibilitychange', () => {
     onResume();
   }
 });
-window.addEventListener('pageshow', e => {
+typeof window !== 'undefined' && window.addEventListener('pageshow', e => {
   Audit.log({ type: 'APP_RESUME', source: 'system', result: 'ok', details: { via: 'pageshow', persisted: !!(e && e.persisted) } });
   if (e.persisted) onResume();
 });
-window.addEventListener('focus', onResume);
+typeof window !== 'undefined' && window.addEventListener('focus', onResume);
 
 // РљР»Р°РІРёР°С‚СѓСЂР°: РїРµСЂРµРєР»СЋС‡РµРЅРёРµ Р»РёСЃС‚РѕРІ
-document.addEventListener('keydown', e => {
+typeof document !== 'undefined' && document.addEventListener('keydown', e => {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const t = e.target;
@@ -2609,7 +2614,7 @@ document.addEventListener('keydown', e => {
 });
 
 // РџРѕР»РѕСЃРєР° Р»РёСЃС‚РѕРІ: Р¶РµСЃС‚С‹ Рё РєР»РёРєРё
-{
+if (typeof document !== 'undefined') {
   const bar = document.getElementById('sheetBar');
   let barStart = null, barMoved = false;
   let suppressSheetClick = 0;
@@ -2654,19 +2659,20 @@ document.addEventListener('keydown', e => {
 }
 
 // Р“Р»РѕР±Р°Р»СЊРЅС‹Р№ РїРµСЂРµС…РІР°С‚: runtime-РѕС€РёР±РєРё Рё РЅРµРѕР±СЂР°Р±РѕС‚Р°РЅРЅС‹Рµ РїСЂРѕРјРёСЃС‹.
-window.addEventListener('error', e => {
+typeof window !== 'undefined' && window.addEventListener('error', e => {
   const err = e && (e.error || e.message);
   Audit.error('window', err, { action: 'windowError', file: e && e.filename, line: e && e.lineno, column: e && e.colno });
 });
-window.addEventListener('unhandledrejection', e => {
+typeof window !== 'undefined' && window.addEventListener('unhandledrejection', e => {
   Audit.error('promise', e && e.reason, { action: 'unhandledrejection' });
 });
 
-window.addEventListener('beforeunload', () => {
+typeof window !== 'undefined' && window.addEventListener('beforeunload', () => {
   clearInterval(intervalId);
   clearTimeout(midnightTimer);
 });
 
+if (typeof window !== 'undefined') {
 (async () => {
   try {
     console.log('[INIT] Starting initialization...');
@@ -2813,7 +2819,7 @@ window.addEventListener('beforeunload', () => {
     console.log('[INIT] Initialization complete');
     // Capacitor native init (РЅРµ Р±Р»РѕРєРёСЂСѓРµС‚, С‚РёС…Рѕ РїР°РґР°РµС‚ РµСЃР»Рё РЅРµ РЅР°С‚РёРІРЅРѕРµ РѕРєРЅРѕ)
     try {
-      const { initCapacitor, shareNote, isNative, hapticLight, hapticSuccess, scheduleOverdueCheck } = await import('./js/capacitor.js');
+      const { initCapacitor, shareNote, isNative, hapticLight, hapticSuccess, scheduleOverdueCheck } = await import('./capacitor.js');
       window.__shareNote = shareNote;
       window.__hapticLight = hapticLight;
       window.__hapticSuccess = hapticSuccess;
@@ -2839,14 +2845,17 @@ window.addEventListener('beforeunload', () => {
     }
   }
 })();
+}
 
 // DL-006: СЌРєСЃРїРѕСЂС‚/РѕС‡РёСЃС‚РєР° Р¶СѓСЂРЅР°Р»Р° РѕР±СѓС‡РµРЅРёСЏ (РєРѕРЅСЃРѕР»СЊ Р±СЂР°СѓР·РµСЂР°).
+if (typeof window !== 'undefined') {
 window.__exportTraining = () => exportTrainingLog(window.localStorage);
 window.__clearTraining = () => { clearTrainingLog(window.localStorage); };
+}
 
 // Р РµРіРёСЃС‚СЂР°С†РёСЏ service worker: app shell РІ РєСЌС€Рµ, РѕС„Р»Р°Р№РЅ-РїРµСЂРµР·Р°РїСѓСЃРє.
 // РџРѕСЃР»Рµ РѕРїСЂРµРґРµР»РµРЅРёСЏ Audit, С‡С‚РѕР±С‹ РЅРµ Р±С‹Р»Рѕ TDZ.
-if ('serviceWorker' in navigator) {
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   const register = () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
     .catch(err => { try { Audit.error('pwa', err, { action: 'registerSW' }); } catch (_) {} });
   if (document.readyState === 'complete') register();
