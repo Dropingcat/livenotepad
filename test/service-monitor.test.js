@@ -89,3 +89,45 @@ test('sparkline: кастомный min/max', () => {
   assert.ok(p.startsWith('M 0.00 20.00'));
   assert.ok(p.includes('L 100.00 0.00'));
 });
+
+test('buildMonitorData: bandit absent → banditEngaged false, banditEventsRemaining 0', () => {
+  const d = buildMonitorData({});
+  assert.equal(d.banditEngaged, false);
+  assert.equal(d.banditEventsRemaining, 0);
+});
+
+test('buildMonitorData: bandit cold (below minEvents) → banditEngaged false, remaining positive', () => {
+  const d = buildMonitorData({ bandit: { version: 1, contexts: { cold: { total: 10, arms: [] } } } }, { banditMinEvents: 100 });
+  assert.equal(d.banditEngaged, false);
+  assert.equal(d.banditEventsRemaining, 90);
+});
+
+test('buildMonitorData: bandit warm (at minEvents) → banditEngaged true, remaining 0', () => {
+  const d = buildMonitorData({ bandit: { version: 1, contexts: { warm: { total: 100, arms: [] } } } }, { banditMinEvents: 100 });
+  assert.equal(d.banditEngaged, true);
+  assert.equal(d.banditEventsRemaining, 0);
+});
+
+test('buildMonitorData: bandit total across contexts sums for engagement', () => {
+  const d = buildMonitorData({ bandit: { version: 1, contexts: { cold: { total: 40, arms: [] }, warm: { total: 60, arms: [] } } } }, { banditMinEvents: 100 });
+  assert.equal(d.banditEngaged, true);
+  assert.equal(d.banditEventsRemaining, 0);
+});
+
+test('buildMonitorData: bandit malformed → banditEngaged false, remaining 0', () => {
+  const d = buildMonitorData({ bandit: 'corrupt' });
+  assert.equal(d.banditEngaged, false);
+  assert.equal(d.banditEventsRemaining, 0);
+});
+
+test('buildMonitorData: не мутирует state и opts.history', () => {
+  const state = { S_struct: 0.7, eventsCount: 40, lastReward: 0.4, moodBias: -0.3, capsuleCount: 9 };
+  const stateBefore = JSON.stringify(state);
+  const history = [{ t: 1 }];
+  const historyBefore = JSON.stringify(history);
+  buildMonitorData(state, { history });
+  buildMonitorData(state, { history, capsuleCount: 5 });
+  assert.equal(JSON.stringify(state), stateBefore);
+  assert.equal(JSON.stringify(history), historyBefore);
+  assert.equal(history.length, 1);
+});
