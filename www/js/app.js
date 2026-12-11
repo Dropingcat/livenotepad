@@ -42,7 +42,7 @@ import {
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './action-log.js';
 import { UserOverrideService } from './learning-service.js';
 
-const APP_VERSION = 'v0.51';
+const APP_VERSION = 'v0.52';
 
 export { APP_VERSION };
 

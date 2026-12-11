@@ -10,7 +10,7 @@ const lfGuard = "e.key === 'Enter' || e.key === '" + bs + "n') && !e.shiftKey";
 test('app.js: module imports without a DOM', async () => {
   const mod = await import(new URL('www/js/app.js', new URL('..', import.meta.url)).href);
   assert.ok(mod, 'app.js module namespace resolves');
-  assert.equal(mod.APP_VERSION, 'v0.51');
+  assert.equal(mod.APP_VERSION, 'v0.52');
 });
 
 test('app.js: both keydown guards accept LF as Enter (single spot, no isPlatform)', () => {
