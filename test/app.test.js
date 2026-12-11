@@ -21,3 +21,29 @@ test('app.js: both keydown guards accept LF as Enter (single spot, no isPlatform
   assert.ok(enterLines.every(l => l.includes(lfGuard)), 'both guards normalize LF in the same condition');
   assert.ok(!src.includes('isPlatform'), 'core stays platform-branch-free (guardrail)');
 });
+
+const capsuleSelector = '.note:not(.deleted), .capsule-note:not(.deleted)';
+const focusSelector = '.note[data-id], .capsule-note[data-id]';
+
+test('app.js: attachNoteHandlers matches capsule rows (capsule-note base class, not .note)', () => {
+  const src = readFileSync(appPath, 'utf8').replace(/\r/g, '');
+  assert.ok(src.includes("function attachNoteHandlers()"), 'attachNoteHandlers exists');
+  const body = src.slice(src.indexOf("function attachNoteHandlers()"));
+  assert.ok(body.includes(capsuleSelector), 'attachNoteHandlers selector now matches .capsule-note rows');
+  assert.ok(!body.slice(0, body.indexOf('const id = el.dataset.id;')).includes("addEventListener('click'"), 'attachNoteHandlers binds no per-element click (mouseup/touchend toggle stays single-path)');
+});
+
+test('app.js: focusNoteByDelta reaches capsule rows', () => {
+  const src = readFileSync(appPath, 'utf8').replace(/\r/g, '');
+  const i = src.indexOf('function focusNoteByDelta');
+  assert.ok(i >= 0, 'focusNoteByDelta exists');
+  const body = src.slice(i, src.indexOf('}', src.indexOf('scrollIntoView', i)));
+  assert.ok(body.includes(focusSelector), 'keyboard nav selector includes .capsule-note[data-id]');
+});
+
+test('app.js: no naive #list click delegation that would double-fire toggle', () => {
+  const src = readFileSync(appPath, 'utf8').replace(/\r/g, '');
+  assert.ok(!src.includes("getElementById('list').addEventListener('click'"), 'no delegated click on #list (would double-toggle: mouseup-toggle + click-toggle)');
+  const delegatedListClicks = src.match(/list['"]?\.addEventListener\('click'/g) || [];
+  assert.equal(delegatedListClicks.length, 0, 'zero delegated click listeners on #list');
+});
