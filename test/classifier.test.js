@@ -55,8 +55,36 @@ test('SeedsClassifier: rabota — проверить почта', () => {
   assert.equal(r.source, 'SEED');
 });
 
-test('SeedsClassifier: byt — сходить магазин', () => {
-  const r = SeedsClassifier.classify('сходить магазин');
+test('SeedsClassifier: byt — быт постирать шторы', () => {
+  const r = SeedsClassifier.classify('быт постирать шторы');
+  assert.ok(r);
+  assert.equal(r.branch, 'byt');
+  assert.equal(r.source, 'SEED');
+});
+
+test('SeedsClassifier: rabota — работа план смены', () => {
+  const r = SeedsClassifier.classify('работа план смены');
+  assert.ok(r);
+  assert.equal(r.branch, 'rabota');
+  assert.equal(r.source, 'SEED');
+});
+
+test('SeedsClassifier: zdorovie — здоровье записаться к терапевту', () => {
+  const r = SeedsClassifier.classify('здоровье записаться к терапевту');
+  assert.ok(r);
+  assert.equal(r.branch, 'zdorovie');
+  assert.equal(r.source, 'SEED');
+});
+
+test('SeedsClassifier: ucheba — учёба прочитать параграф 3', () => {
+  const r = SeedsClassifier.classify('учёба прочитать параграф 3');
+  assert.ok(r);
+  assert.equal(r.branch, 'ucheba');
+  assert.equal(r.source, 'SEED');
+});
+
+test('SeedsClassifier: byt — быт купить молоко до вечера (lexeme guard)', () => {
+  const r = SeedsClassifier.classify('быт купить молоко до вечера');
   assert.ok(r);
   assert.equal(r.branch, 'byt');
   assert.equal(r.source, 'SEED');
