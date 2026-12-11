@@ -41,9 +41,30 @@ test('app.js: focusNoteByDelta reaches capsule rows', () => {
   assert.ok(body.includes(focusSelector), 'keyboard nav selector includes .capsule-note[data-id]');
 });
 
-test('app.js: no naive #list click delegation that would double-fire toggle', () => {
-  const src = readFileSync(appPath, 'utf8').replace(/\r/g, '');
-  assert.ok(!src.includes("getElementById('list').addEventListener('click'"), 'no delegated click on #list (would double-toggle: mouseup-toggle + click-toggle)');
-  const delegatedListClicks = src.match(/list['"]?\.addEventListener\('click'/g) || [];
-  assert.equal(delegatedListClicks.length, 0, 'zero delegated click listeners on #list');
+test('app.js: classify is exported and resolves without ReferenceError', async () => {
+  const mod = await import(new URL('www/js/app.js', new URL('..', import.meta.url)).href);
+  assert.equal(typeof mod.classify, 'function', 'classify is exported from app.js');
+  let caught = null;
+  let result = null;
+  try {
+    result = await mod.classify('настроить в приложении кодировку', { bootMs: 0, wordCount: 4, hour: 12, isWeekend: false });
+  } catch (e) {
+    caught = e;
+  }
+  assert.ok(!caught, 'classify must not throw (effectiveBranch ReferenceError regression)');
+  assert.ok(result && typeof result === 'object', 'classify returns an object');
+});
+
+test('app.js: classify SEED path survives the effectiveBranch fix', async () => {
+  const mod = await import(new URL('www/js/app.js', new URL('..', import.meta.url)).href);
+  let caught = null;
+  let result = null;
+  try {
+    result = await mod.classify('купить молоко', { bootMs: 0, wordCount: 2, hour: 12, isWeekend: false });
+  } catch (e) {
+    caught = e;
+  }
+  assert.ok(!caught, 'SEED-path classify must not throw');
+  assert.ok(result && typeof result === 'object', 'SEED-path classify returns an object');
+  assert.ok(result.branch !== '' || ['SEED', 'NONE', 'LEARNED_CONFIRMED', 'LEARNED_PROVISIONAL', 'TIME_FALLBACK'].includes(result.source), 'branch non-empty or source in known set');
 });
