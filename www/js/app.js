@@ -1417,7 +1417,7 @@ function startEdit(id) {
     await render();
   };
   ta.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finish(true); }
+    if ((e.key === 'Enter' || e.key === '\n') && !e.shiftKey) { e.preventDefault(); finish(true); }
     else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
   });
   ta.addEventListener('blur', () => finish(true));
@@ -1473,7 +1473,7 @@ typeof draft !== 'undefined' && draft !== null && draft.addEventListener('input'
   }, 200);
 });
 typeof draft !== 'undefined' && draft !== null && draft.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey) {
+  if ((e.key === 'Enter' || e.key === '\n') && !e.shiftKey) {
     e.preventDefault();
     const text = draft.value.trim();
     if (text) {
