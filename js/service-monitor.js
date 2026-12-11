@@ -20,6 +20,13 @@ export function buildMonitorData(state, opts = {}) {
   const r = Number.isFinite(state?.lastReward) ? state.lastReward : 0;
   const b = Number.isFinite(state?.moodBias) ? state.moodBias : 0;
 
+  const bandit = state?.bandit && typeof state.bandit === 'object' && !Array.isArray(state.bandit) ? state.bandit : null;
+  const banditContexts = bandit?.contexts ?? {};
+  const banditTotal = Object.values(banditContexts).reduce((sum, c) => sum + (Number(c?.total) || 0), 0);
+  const banditMinEvents = Number.isFinite(opts.banditMinEvents) ? opts.banditMinEvents : 0;
+  const banditEngaged = bandit !== null && banditTotal >= banditMinEvents;
+  const banditEventsRemaining = Math.max(0, banditMinEvents - banditTotal);
+
   return {
     S_struct: s,
     eventsCount: e,
@@ -32,6 +39,8 @@ export function buildMonitorData(state, opts = {}) {
       ? capsuleCount
       : (Number.isFinite(state?.capsuleCount) ? state.capsuleCount : 0),
     history: Array.isArray(history) ? history.slice() : [],
+    banditEngaged,
+    banditEventsRemaining,
         config: {
           thetaSurface: getConfigValue(mlConfig, 'salience.thetaSurface'),
           collapseBase: getConfigValue(mlConfig, 'collapse.base'),

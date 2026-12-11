@@ -1,7 +1,7 @@
 // Service worker «Живого блокнота»: app shell в кэше, network-first.
 // Все пути относительные: приложение живёт в подкаталоге (/livenotepad/ на Pages).
 const CACHE_PREFIX = 'livenotepad-';
-const CACHE = CACHE_PREFIX + 'v4';
+const CACHE = CACHE_PREFIX + 'v5';
 
 const ASSETS = [
   './',
@@ -37,6 +37,7 @@ const ASSETS = [
                 './js/ml-config.js',
                         './js/ml-calibration.js',
   './js/control.js',
+  './js/app.js',
   './js/shortcuts.js',
   './js/bandit-policy.js',
   './js/synthetic-events.js',
