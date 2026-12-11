@@ -38,7 +38,7 @@ test('index.html: footer version synced with package.json, no test count', () =>
   assert.ok(!indexSource.includes('тестов'), 'footer still contains test count word');
 });
 
-test('sw.js: cache version v4, includes sheets.js', () => {
-  assert.match(swSource, /'v4'/, 'SW cache not v4');
+test('sw.js: cache version v5, includes sheets.js', () => {
+  assert.match(swSource, /'v5'/, 'SW cache not v5');
   assert.match(swSource, /sheets\.js/, 'SW ASSETS missing sheets.js');
 });
