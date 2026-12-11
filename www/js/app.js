@@ -46,6 +46,35 @@ const APP_VERSION = 'v0.51';
 
 export { APP_VERSION };
 
+export const REPAIRED_MARK_KEY = 'livenotepad.repairSeen';
+
+export function repairLegacyMojibake(text) {
+  if (typeof text !== 'string') return text;
+  const bytes = [];
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code >= 0x0410 && code <= 0x042F) {
+      bytes.push(code - 0x0410 + 0xC0);
+    } else if (code >= 0x0430 && code <= 0x044F) {
+      bytes.push(code - 0x0430 + 0xE0);
+    } else if (code === 0x0401) {
+      bytes.push(0xA8);
+    } else if (code === 0x0451) {
+      bytes.push(0xB8);
+    } else if (code < 0x80) {
+      bytes.push(code);
+    } else {
+      return text;
+    }
+  }
+  try {
+    const decoded = new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes));
+    return decoded === text ? text : decoded;
+  } catch (e) {
+    return text;
+  }
+}
+
 let diagTapCount = 0;
 let diagTapTimer = null;
 
@@ -56,7 +85,7 @@ if (typeof window !== 'undefined') { window.handleVersionTap = function handleVe
   if (diagTapCount >= 7) {
     diagTapCount = 0;
     state.diagMode = !state.diagMode;
-    toast(state.diagMode ? 'РњРѕРЅРёС‚РѕСЂ РѕС‚РєСЂС‹С‚' : 'РњРѕРЅРёС‚РѕСЂ СЃРєСЂС‹С‚');
+    toast(state.diagMode ? 'Монитор открыт' : 'Монитор скрыт');
     if (!state.diagMode) document.body.classList.remove('diag-on');
     render();
   }
@@ -153,7 +182,7 @@ const DB = (() => {
       if (!db) throw new Error('DB not initialized');
       const tx = db.transaction('backup', 'readonly');
       const backup = await promTx(tx, tx.objectStore('backup').get(backupId));
-      if (!backup) throw new Error('Р‘СЌРєР°Рї РЅРµ РЅР°Р№РґРµРЅ');
+      if (!backup) throw new Error('Бэкап не найден');
       const rwTx = db.transaction(['notes', 'word_evidence', 'word_meta', 'training_log'], 'readwrite');
       rwTx.objectStore('notes').clear();
       rwTx.objectStore('word_evidence').clear();
@@ -237,7 +266,7 @@ const DB = (() => {
   }
 })();
 
-// в”Ђв”Ђ РђСѓРґРёС‚ РґРµР№СЃС‚РІРёР№ Рё РѕС€РёР±РѕРє в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+// Аудит действий и ошибокв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 function auditStorage() {
   try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; }
 }
@@ -278,11 +307,11 @@ const Audit = (() => {
     return makeEvent(payload, meta);
   }
 
-  // РќРµ Р±Р»РѕРєРёСЂСѓРµС‚ UI: РїСЂРё СЃР±РѕРµ Р‘Р” СЃРѕР±С‹С‚РёРµ СѓС…РѕРґРёС‚ РІ fallback-РѕС‡РµСЂРµРґСЊ.
+  // Не блокирует UI: при сбое БД событие уходит в fallback-очередь.
   function log(payload) {
     let ev;
     try { ev = event(payload); } catch (e) { console.error('[audit] event build failed:', e); return null; }
-    // Р”Рѕ РёРЅРёС†РёР°Р»РёР·Р°С†РёРё Р‘Р” СЌС‚Рѕ РЅРµ РѕС€РёР±РєР°: РєРѕРїРёРј РІ fallback Рё Р·Р°РїРёС€РµРј РЅР° APP_START.
+    // До инициализации БД это не ошибка: копим в fallback и запишем на APP_START.
     if (!DB.isReady()) {
       queueEvent(ev);
       return ev;
@@ -311,7 +340,7 @@ const Audit = (() => {
     }
   }
 
-  // РџРµСЂРµРЅРѕСЃ РЅР°РєРѕРїР»РµРЅРЅРѕР№ РѕС‡РµСЂРµРґРё РІ Р‘Р” (APP_START).
+  // Перенос накопленной очереди в БД (APP_START).
   // РЎРЅР°С‡Р°Р»Р° addLog, СѓРґР°Р»РµРЅРёРµ вЂ” С‚РѕР»СЊРєРѕ РїРѕСЃР»Рµ СѓСЃРїРµС…Р°; СЃР±РѕР№РЅС‹Рµ РІРѕР·РІСЂР°С‰Р°СЋС‚СЃСЏ РІ РѕС‡РµСЂРµРґСЊ.
   async function flush() {
     const res = await flushAuditQueue(fallback, ev => DB.addLog(ev));
@@ -748,7 +777,7 @@ async function undoDelete() {
 }
 
 async function loadNotes() {
-  // РџСЂРёРјРµРЅРёС‚СЊ decay СЃ retire РєРѕ РІСЃРµРј evidence
+  // Применить decay с retire ко всем evidence
   try {
     const now = Date.now();
     const evidence = await DB.getAllEvidence();
@@ -759,7 +788,7 @@ async function loadNotes() {
         await DB.putEvidence(decayed);
         await WordLearningService.recomputeMeta(row.stem);
       }
-      // Retire: СѓРґР°Р»РёС‚СЊ РµСЃР»Рё evidence=0 Рё РёСЃС‚С‘Рє RETIRE_AFTER_DAYS
+      // Retire: удалить если evidence=0 и истёк RETIRE_AFTER_DAYS
       if (decayed.evidence <= 0 && now - (decayed.lastSeenAt || now) > retireAfterMs) {
         if (!decayed.userCurated) {
           await DB.deleteEvidence([decayed.stem, decayed.branch]);
@@ -777,12 +806,12 @@ function formatDue(dueAt) {
   const dayDiff = Math.round((dDay - now) / 86400000);
   const hh = d.getHours().toString().padStart(2,'0');
   const mm = d.getMinutes().toString().padStart(2,'0');
-  const months = ['СЏРЅРІ','С„РµРІ','РјР°СЂ','Р°РїСЂ','РјР°СЏ','РёСЋРЅ','РёСЋР»','Р°РІРі','СЃРµРЅ','РѕРєС‚','РЅРѕСЏ','РґРµРє'];
+  const months = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
   let dayLabel;
-  if (dayDiff === 0) dayLabel = 'СЃРµРіРѕРґРЅСЏ';
-  else if (dayDiff === 1) dayLabel = 'Р·Р°РІС‚СЂР°';
-  else if (dayDiff === 2) dayLabel = 'РїРѕСЃР»РµР·Р°РІС‚СЂР°';
-  else if (dayDiff === -1) dayLabel = 'РІС‡РµСЂР°';
+  if (dayDiff === 0) dayLabel = 'сегодня';
+  else if (dayDiff === 1) dayLabel = 'завтра';
+  else if (dayDiff === 2) dayLabel = 'послезавтра';
+  else if (dayDiff === -1) dayLabel = 'вчера';
   else dayLabel = `${d.getDate()} ${months[d.getMonth()]}`;
   const timeLabel = `${hh}:${mm}`;
   if (timeLabel === '23:59') return dayLabel;
@@ -813,8 +842,8 @@ function formatTimeUntil(ts) {
 
 function formatDate(ts) {
   const d = new Date(ts);
-  const days = ['РІРѕСЃРєСЂРµСЃРµРЅСЊРµ','РїРѕРЅРµРґРµР»СЊРЅРёРє','РІС‚РѕСЂРЅРёРє','СЃСЂРµРґР°','С‡РµС‚РІРµСЂРі','РїСЏС‚РЅРёС†Р°','СЃСѓР±Р±РѕС‚Р°'];
-  const months = ['СЏРЅРІР°СЂСЏ','С„РµРІСЂР°Р»СЏ','РјР°СЂС‚Р°','Р°РїСЂРµР»СЏ','РјР°СЏ','РёСЋРЅСЏ','РёСЋР»СЏ','Р°РІРіСѓСЃС‚Р°','СЃРµРЅС‚СЏР±СЂСЏ','РѕРєС‚СЏР±СЂСЏ','РЅРѕСЏР±СЂСЏ','РґРµРєР°Р±СЂСЏ'];
+  const days = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+  const months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
   return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
 }
 
@@ -889,35 +918,35 @@ function notifyIfOtherSheet(note, sheets) {
   const target = noteTargetSheet(note, sheets);
   if (target === state.activeSheet) return;
   const title = target === null ? 'РіР»Р°РІРЅРѕРј' : `В«${sheetTitle(target)}В»`;
-  toast(`Р—Р°РјРµС‚РєР° РЅР° ${title}`, { actionLabel: 'РћС‚РєСЂС‹С‚СЊ', onAction: () => switchSheetTo(target), duration: 4000 });
+  toast(`Заметка на ${title}`, { actionLabel: 'Открыть', onAction: () => switchSheetTo(target), duration: 4000 });
 }
 
 function checkSheetDisappear(prevActive) {
   if (prevActive === null) return;
   const sheets = computeSheets(state.notes);
   if (!resolveActiveSheet(sheets, prevActive)) {
-    toast(`Р›РёСЃС‚ В«${sheetTitle(prevActive)}В» СЃРІРµСЂРЅСѓР»СЃСЏ вЂ” Р·Р°РјРµС‚РєРё СЃРЅРѕРІР° РЅР° РіР»Р°РІРЅРѕРј`);
+    toast(`Лист «${sheetTitle(prevActive)}» свернулся — заметки снова на главном`);
   }
 }
 
 async function render() {
-  document.getElementById('dateTitle').textContent = 'РЎРµРіРѕРґРЅСЏ';
+  document.getElementById('dateTitle').textContent = 'Сегодня';
   document.getElementById('dateSub').textContent = formatDate(Date.now());
   const list = document.getElementById('list');
   const now = Date.now();
 
-  // Р›РёСЃС‚С‹
+  // Листы
   const sheets = computeSheets(state.notes);
   state.activeSheet = resolveActiveSheet(sheets, state.activeSheet);
   const activeKey = state.activeSheet;
   const overflow = new Set(overflowKeys(sheets));
 
-  // Р–РёРІРѕР№ Р»РёСЃС‚, РѕС‚С„РёР»СЊС‚СЂРѕРІР°РЅРЅС‹Р№ РїРѕ Р°РєС‚РёРІРЅРѕРјСѓ Р»РёСЃС‚Сѓ
+  // Живой лист, отфильтрованный по активному листу
     const allSheet = liveSheet();
     const sheet = filterBySheet(allSheet, activeKey, overflow);
     const open = sheet.filter(n => n.completedAt === null);
     const closed = sheet.filter(n => n.completedAt !== null);
-    // РќР°СЃС‚СЂРѕРµРЅРёРµ Р»РёСЃС‚Р°: С‡РёСЃС‚Р°СЏ С„СѓРЅРєС†РёСЏ, render() С‚РѕР»СЊРєРѕ РїСЂРёРјРµРЅСЏРµС‚ СЂРµР·СѓР»СЊС‚Р°С‚
+    // Настроение листа: чистая функция, render() только применяет результат
     const mood = computeMood(sheet, {
       branchKey: activeKey ?? null,
       bias: state.moodBias ?? 0,
@@ -993,7 +1022,7 @@ async function render() {
     if (activeKey === null && sheets.length > 1 && state.notes.some(n => !n.deletedAt && n.completedAt == null)) {
       html += `<div class="empty"><div class="greeting">РќР° РіР»Р°РІРЅРѕРј РїСѓСЃС‚Рѕ.</div>Р’СЃС‘ СЂР°Р·Р»РѕР¶РµРЅРѕ РїРѕ Р»РёСЃС‚Р°Рј вЂ” РїРѕР»РёСЃС‚Р°Р№ РІРЅРёР·Сѓ.</div>`;
     } else if (activeKey !== null) {
-      html += `<div class="empty"><div class="greeting">РќР° СЌС‚РѕРј Р»РёСЃС‚Рµ РїСѓСЃС‚Рѕ.</div>Р—Р°РјРµС‚РєРё РІРµСЂРЅСѓС‚СЃСЏ, РєРѕРіРґР° РІРµС‚РєР° СЃРЅРѕРІР° СЂР°Р·СЂР°СЃС‚С‘С‚СЃСЏ.</div>`;
+      html += `<div class="empty"><div class="greeting">На этом листе пусто.</div>Заметки вернутся, когда ветка снова разрастётся.</div>`;
     } else {
       html += `<div class="empty"><div class="greeting">Р–РґСѓ Р·Р°РґР°С‡Рё.</div>Р›РёСЃС‚ РѕС‚РєСЂС‹С‚, РјРµСЃС‚Р° РјРЅРѕРіРѕ.</div>`;
     }
@@ -1044,13 +1073,13 @@ async function render() {
           if (clusters.size > 0) {
             const maxHint = TUNING.DIGEST_MAX_CLUSTER_HINT;
             html += `<div class="digest-block">`;
-            html += `<div class="digest-head">рџ“Њ Р”Р°Р№РґР¶РµСЃС‚ В· ${clusters.size} С‚РµРјС‹</div>`;
+            html += `<div class="digest-head">📊 Дайджест · ${clusters.size} темы</div>`;
             let groupIndex = 1;
             for (const [, noteIds] of clusters) {
               const showIds = noteIds.slice(0, maxHint);
               const extra = noteIds.length > maxHint ? `<span class="digest-extra"> +${noteIds.length - maxHint}</span>` : '';
               html += `<div class="digest-cluster">`;
-              html += `<div class="digest-cluster-head">РіСЂСѓРїРїР° ${groupIndex}</div>`;
+              html += `<div class="digest-cluster-head">группа ${groupIndex}</div>`;
               for (const nid of showIds) {
                 const n = allUrgent.find(x => x.id === nid);
                 if (n) {
@@ -1070,7 +1099,7 @@ async function render() {
     }
     rest.forEach(n => html += renderNote(n, now));
     if (closed.length > 0) {
-      html += `<div class="section-head">РЎРґРµР»Р°РЅРѕ СЃРµРіРѕРґРЅСЏ В· ${closed.length}</div>`;
+      html += `<div class="section-head">Сделано сегодня · ${closed.length}</div>`;
       closed.forEach(n => html += renderNote(n, now));
     }
   }
@@ -1078,7 +1107,7 @@ async function render() {
   const deleted = filterBySheet(allDeleted, activeKey, overflow);
   if (deleted.length > 0) {
     html += `<div class="trash-block ${state.trashExpanded ? 'expanded' : ''}" id="trashBlock">
-      <div class="trash-head" id="trashHead"><span>РљРѕСЂР·РёРЅР° В· ${deleted.length}</span><span class="chev">вЂє</span></div>
+      <div class="trash-head" id="trashHead"><span>Корзина · ${deleted.length}</span><span class="chev">вЂє</span></div>
       <div class="trash-body" id="trashBody"${state.trashExpanded ? '' : ' hidden'}>${deleted.map(renderDeleted).join('')}</div>
     </div>`;
   }
@@ -1121,7 +1150,7 @@ async function render() {
     let expanded = false;
     const renderBody = () => {
       const show = expanded ? overdue : overdue.slice(0, 2);
-      body.innerHTML = show.map(n => `<div class="overdue-item" data-id="${escapeHtml(n.id)}"><span>В· ${escapeHtml(n.text)}</span><span class="due-label">${n.dueAt ? formatDue(n.dueAt) : ''}</span></div>`).join('') + (!expanded && overdue.length > 2 ? `<div class="overdue-more" id="overdueMore">РµС‰С‘ ${overdue.length - 2}</div>` : '');
+      body.innerHTML = show.map(n => `<div class="overdue-item" data-id="${escapeHtml(n.id)}"><span>В· ${escapeHtml(n.text)}</span><span class="due-label">${n.dueAt ? formatDue(n.dueAt) : ''}</span></div>`).join('') + (!expanded && overdue.length > 2 ? `<div class="overdue-more" id="overdueMore">ещё ${overdue.length - 2}</div>` : '');
       body.querySelectorAll('.overdue-item').forEach(el => el.addEventListener('click', () => toggleNote(el.dataset.id)));
       const more = document.getElementById('overdueMore');
       if (more) more.addEventListener('click', () => { expanded = true; renderBody(); });
@@ -1129,7 +1158,7 @@ async function render() {
     renderBody();
     head.addEventListener('click', () => { expanded = !expanded; block.classList.toggle('expanded', expanded); renderBody(); });
   }
-  // Р”Р°Р№РґР¶РµСЃС‚: РєР»РёРє РїРѕ Р·Р°РјРµС‚РєРµ в†’ toggle
+  // Дайджест: клик по заметке → toggle
   list.querySelectorAll('.digest-item[data-id]').forEach(el => {
     el.addEventListener('click', () => toggleNote(el.dataset.id));
   });
@@ -1144,12 +1173,12 @@ function renderNote(n, now) {
   let dueHtml = '';
   if (dueLabel && !closed) dueHtml = `<div class="note-due ${isOverdue(dueState) ? 'overdue' : ''}">РґРѕ ${dueLabel}</div>`;
   
-  // РРЎРџР РђР’Р›Р•РќРћ: РїРѕРґРїРёСЃСЊ СЃСЂРѕРєР° Р¶РёР·РЅРё РІ РґРёР°РіРЅРѕСЃС‚РёРєРµ
+  // €‘ЏђЂ‚‹…ЌЋ: Ї®¤ЇЁ±ј ±°®Є  ¦Ё§­Ё ў ¤Ё Ј­®±ІЁЄҐ
   let lifetimeHtml = '';
   if (state.diagMode) {
     const age = formatTimeAgo(n.createdAt);
     const until = n.dueAt ? formatTimeUntil(n.dueAt) : '';
-    lifetimeHtml = `<div class="note-lifetime">СЃРѕР·РґР°РЅРѕ ${age}${until ? ` В· СЃСЂРѕРє ${until}` : ''}</div>`;
+    lifetimeHtml = `<div class="note-lifetime">создано ${age}${until ? ` · срок ${until}` : ''}</div>`;
   }
   
   const diagHtml = `<div class="note-diag"><span class="tag">branch: ${n.branch || '?'}</span><span class="tag">conf: ${(n.branchConfidence || 0).toFixed(2)}</span><span class="tag">src: ${n.branchSource || '?'}</span>${n.matchedToken ? `<span class="tag">tok: ${escapeHtml(n.matchedToken)}</span>` : ''}${n.correctionCount ? `<span class="tag">corr: ${n.correctionCount}</span>` : ''}<span class="tag">state: ${dueState}</span></div>${lifetimeHtml}`;
@@ -1190,7 +1219,7 @@ function attachNoteHandlers() {
 
     el.addEventListener('touchstart', e => {
       lastTouchTs = Date.now();
-      // РљР°СЃР°РЅРёРµ Р·Р°РјРµС‚РєРё Р±РѕР»СЊС€Рµ РЅРµ РїРѕСЂРѕР¶РґР°РµС‚ click (touchend РіР°СЃРёС‚ compatibility
+      // Касание заметки больше не порождает click (touchend гасит compatibility
       // СЃРѕР±С‹С‚РёСЏ), РїРѕСЌС‚РѕРјСѓ РѕС‚РєСЂС‹С‚РѕРµ РјРµРЅСЋ Р·Р°РєСЂС‹РІР°РµРј Р·РґРµСЃСЊ вЂ” РґРѕ С„РёРєСЃР° СЌС‚Рѕ РґРµР»Р°Р»
       // document-click. РџРѕРІРµРґРµРЅРёРµ С‚Рѕ Р¶Рµ: С‚Р°Рї РјРёРјРѕ РјРµРЅСЋ РµРіРѕ Р·Р°РєСЂС‹РІР°РµС‚.
       const openMenu = document.getElementById('branchMenu');
@@ -1211,7 +1240,7 @@ function attachNoteHandlers() {
 
     el.addEventListener('touchmove', e => {
       lastTouchTs = Date.now();
-      // РњСѓР»СЊС‚РёС‚Р°С‡: РІС‚РѕСЂРѕР№ РїР°Р»РµС† РјРѕРі Р»РµС‡СЊ РІРЅРµ Р·Р°РјРµС‚РєРё, РїРѕСЌС‚РѕРјСѓ РїСЂРѕРІРµСЂСЏРµРј С‡РёСЃР»Рѕ
+      // Мультитач: второй палец мог лечь вне заметки, поэтому проверяем число
       // РєР°СЃР°РЅРёР№, Р° РЅРµ С‚Рѕ, РїРѕРїР°Р» Р»Рё РѕРЅ РІ СЌС‚РѕС‚ СЌР»РµРјРµРЅС‚. Р–РµСЃС‚ РѕС‚РјРµРЅСЏРµРј.
       if (e.touches.length !== 1) { clearTouchTimer(); multi = true; return; }
       dxRaw = e.touches[0].clientX - startX;
@@ -1234,7 +1263,7 @@ function attachNoteHandlers() {
       e.preventDefault();
       lastTouchTs = Date.now();
       clearTouchTimer();
-      // РњСѓР»СЊС‚РёС‚Р°С‡: РІС‚РѕСЂРѕР№ РїР°Р»РµС† РІРЅРµ Р·Р°РјРµС‚РєРё С‚РѕР¶Рµ СЃС‡РёС‚Р°РµС‚СЃСЏ. РџРѕРєР° РЅР° СЌРєСЂР°РЅРµ
+      // Мультитач: второй палец вне заметки тоже считается. Пока на экране
       // РѕСЃС‚Р°С‘С‚СЃСЏ РїР°Р»РµС† вЂ” Р¶РµСЃС‚ РЅРµ Р·Р°РІРµСЂС€Р°РµРј Рё РЅРµ РїРµСЂРµРєР»СЋС‡Р°РµРј Р·Р°РјРµС‚РєСѓ.
       if (multi || e.touches.length > 0) {
         el.classList.remove('swiping');
@@ -1335,10 +1364,10 @@ function openBranchMenu(noteId, x, y) {
     const isCurrent = note.branch === k;
     const tail = isCurrent
       ? '<span style="margin-left:auto">вњ“</span>'
-      : (sleeping ? '<span class="branch-sleep">СЃРїРёС‚</span>' : '');
+      : (sleeping ? '<span class="branch-sleep">спит</span>' : '');
     return `<div class="branch-menu-item ${isCurrent?'current':''} ${sleeping?'sleeping':''}" data-branch="${k}"><div class="branch-menu-swatch" style="${branchStyle(k)}"></div><span>${BRANCHES[k].name}</span>${tail}</div>`;
-  }).join('') + `<div class="branch-menu-item clear" data-branch="">Г— РЈР±СЂР°С‚СЊ РІРµС‚РєСѓ</div>`
-    + `<div class="branch-menu-item clear danger" data-action="delete"><span class="branch-menu-swatch" style="background: var(--overdue); display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--bg)">рџ—‘</span><span>РЈРґР°Р»РёС‚СЊ</span></div>`;
+  }).join('') + `<div class="branch-menu-item clear" data-branch="">× Убрать ветку</div>`
+    + `<div class="branch-menu-item clear danger" data-action="delete"><span class="branch-menu-swatch" style="background: var(--overdue); display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--bg)">рџ—‘</span><span>Удалить</span></div>`;
   menu.classList.add('visible');
   suppressMenuClickUntil = Date.now() + 150;
   const rect = menu.getBoundingClientRect();
@@ -1411,7 +1440,7 @@ function startEdit(id) {
         await DB.putNote(updated);
         Audit.log({ ts: Date.now(), type: 'EDIT', source: 'ui', result: 'ok', noteId: note.id, text: truncateText(updated.text) });
         await loadNotes();
-        toast('С‚РµРєСЃС‚ РёР·РјРµРЅС‘РЅ');
+            toast('Текст изменён');
       }
     }
     await render();
@@ -1434,7 +1463,7 @@ typeof document !== 'undefined' && document.addEventListener('click', e => {
   if (!menu.contains(e.target)) menu.classList.remove('visible');
 }, true);
 
-const PHRASES = ['РћРЅРѕ СЃРµР№С‡Р°СЃ РїСЂРѕРїР°РґС‘С‚вЂ¦', 'РўРѕС‡РЅРѕ? Р•С‰С‘ С‚СЂРё СЃРµРєСѓРЅРґС‹вЂ¦', 'РЈР№РґС‘С‚. РЈРІРµСЂРµРЅ?', 'РџРѕРґРѕР¶РґРё, РјРѕР¶РЅРѕ РІРµСЂРЅСѓС‚СЊвЂ¦', 'РЈРЅРѕСЃСѓ? РќСѓ Р»Р°РґРЅРѕвЂ¦'];
+const PHRASES = ['Оно сейчас пропадёт…', 'Сочно? Ещё три секунды…', 'Уйдёт. Уверен?', 'Подожди, можно вернуть…', 'Уношу? Ну ладно…'];
 function showGirl() {
   const girl = document.getElementById('girl');
   document.getElementById('girlPhrase').textContent = PHRASES[Math.floor(Math.random() * PHRASES.length)];
@@ -1465,8 +1494,8 @@ typeof draft !== 'undefined' && draft !== null && draft.addEventListener('input'
       const due = DueParser.parse(text);
       const cls = await classify(text, collectContext());
       let chips = [];
-      if (due) chips.push(`<span class="hint-chip due">СЃСЂРѕРє: ${formatDue(due.dueAt)}</span>`);
-      if (cls.branch) chips.push(`<span class="hint-chip">РІРµС‚РєР°: ${BRANCHES[cls.branch]?.name || cls.branch} В· ${Math.round(cls.confidence*100)}%</span>`);
+      if (due) chips.push(`<span class="hint-chip due">срок: ${formatDue(due.dueAt)}</span>`);
+      if (cls.branch) chips.push(`<span class="hint-chip">ветка: ${BRANCHES[cls.branch]?.name || cls.branch} · ${Math.round(cls.confidence*100)}%</span>`);
       chips.push(`<span class="hint-chip">src: ${cls.source}</span>`);
       hint.innerHTML = chips.join('');
     } catch (e) { console.error('input hint error:', e); Audit.error('note', e, { action: 'inputHint' }); }
@@ -1486,7 +1515,7 @@ typeof draft !== 'undefined' && draft !== null && draft.addEventListener('keydow
         } catch (err) {
           console.error('addNote error:', err);
           Audit.error('note', err, { action: 'addNote' });
-          toast('РћС€РёР±РєР°: ' + (err && (err.message || err.name)) || String(err));
+          toast('Ошибка: ' + (err && (err.message || err.name)) || String(err));
           if (!draft.value.trim()) {
             draft.value = text;
             draft.style.height = 'auto';
@@ -1503,11 +1532,11 @@ typeof document !== 'undefined' && document.getElementById('settingsBtn').addEve
     state.diagMode = !state.diagMode;
     document.body.classList.toggle('diag-on', state.diagMode);
     state.diagTapCount = 0;
-    toast(`Р”РёР°РіРЅРѕСЃС‚РёРєР° ${state.diagMode ? 'РІРєР»СЋС‡РµРЅР°' : 'РІС‹РєР»СЋС‡РµРЅР°'}`);
-    document.getElementById('footer').textContent = `Р–РёРІРѕР№ Р±Р»РѕРєРЅРѕС‚ В· v0.4 В· РґРёР°РіРЅРѕСЃС‚РёРєР°: ${state.diagMode ? 'РІРєР»' : 'РІС‹РєР»'}`;
+    toast(`Диагностика ${state.diagMode ? 'включена' : 'выключена'}`);
+    document.getElementById('footer').textContent = `Живой блокнот · v0.4 · диагностика: ${state.diagMode ? 'вкл' : 'выкл'}`;
     render();
   } else {
-    document.getElementById('footer').textContent = `Р–РёРІРѕР№ Р±Р»РѕРєРЅРѕС‚ В· v0.4 В· ${state.diagTapCount}/${TUNING.DIAGNOSTIC_TAPS_REQUIRED} С‚Р°РїРѕРІ`;
+    document.getElementById('footer').textContent = `Живой блокнот · v0.4 · ${state.diagTapCount}/${TUNING.DIAGNOSTIC_TAPS_REQUIRED} тапов`;
   }
 });
 
@@ -1521,8 +1550,8 @@ function showOverrideToast(stems, branch, noteId) {
   if (stems.length === 0) return;
   const label = stems.length === 1 ? stems[0] : `${stems[0]} +${stems.length - 1}`;
   overrideUndo = { stems, branch, noteId };
-  toast(`Р—Р°РїРѕРјРЅРёР»: ${label} в†’ ${BRANCHES[branch]?.name || branch}`, {
-    actionLabel: 'РћС‚РјРµРЅРёС‚СЊ',
+  toast(`Запомни: ${label} → ${BRANCHES[branch]?.name || branch}`, {
+    actionLabel: 'Отменить',
     onAction: undoOverride,
     duration: 8000
   });
@@ -1549,11 +1578,11 @@ async function undoOverride() {
     }
     await loadNotes();
     await render();
-    toast('РћС‚РјРµРЅРµРЅРѕ: РѕР±СѓС‡РµРЅРёРµ РІРѕР·РІСЂР°С‰РµРЅРѕ Рє seed');
+    toast('Отменено: обучение возвращено к seed');
   } catch (e) {
     console.error('undo override error:', e);
     Audit.error('db', e, { action: 'undoOverride' });
-    toast('РћС€РёР±РєР° РѕС‚РјРµРЅС‹');
+    toast('Ошибка отмены');
   }
 }
 
@@ -1627,7 +1656,7 @@ const Monitor = (() => {
         240, 40, { min: 0, max: 1 }
       );
 
-      const fmt = (v, d = 3) => (v == null ? 'вЂ”' : Number(v).toFixed(d));
+      const fmt = (v, d = 3) => (v == null ? '—' : Number(v).toFixed(d));
 
           const cal = computeCalibration(state, { config: state.mlConfig });
           const calCount = cal.changes.length;
@@ -1639,19 +1668,19 @@ const Monitor = (() => {
           <div class="ml-row"><span>S_struct</span><b>${fmt(data.S_struct)}</b></div>
           <div class="ml-row"><span>C_tension</span><b>${fmt(data.C_tension)}</b></div>
           <div class="ml-row"><span>moodBias</span><b>${fmt(data.moodBias, 1)}</b></div>
-          <div class="ml-row"><span>О”H РІРµС‚РєРё</span><b>${fmt(data.deltaH, 1)}В°</b></div>
+          <div class="ml-row"><span>ΔH ветки</span><b>${fmt(data.deltaH, 1)}°</b></div>
           <div class="ml-row"><span>РљР°РїСЃСѓР»Р°</span><b>${data.capsuleCount}</b></div>
-          <div class="ml-row"><span>РЎРѕР±С‹С‚РёСЏ</span><b>${data.eventsCount}</b></div>
+          <div class="ml-row"><span>События</span><b>${data.eventsCount}</b></div>
           <div class="ml-row"><span>РџРѕСЃР»РµРґРЅСЏСЏ РЅР°РіСЂР°РґР°</span><b>${fmt(data.lastReward, 2)}</b></div>
-          <div class="ml-row"><span>Оё surface</span><b>${fmt(data.config.thetaSurface, 2)}</b></div>
+          <div class="ml-row"><span>θ surface</span><b>${fmt(data.config.thetaSurface, 2)}</b></div>
           <div class="ml-row"><span>О±</span><b>${fmt(data.config.alpha, 2)}</b></div>
         <div class="ml-row"><span>РљР°Р»РёР±СЂРѕРІРєР°</span><b>${calCount === 0 ? 'Р±РµР· РёР·РјРµРЅРµРЅРёР№' : `${calCount} РїСЂР°РІРє.`}</b></div>
           <div class="ml-row"><span>РћР±СѓС‡РµРЅРёРµ В· Р·Р°РїРёСЃРµР№</span><b>${train.total}</b></div>
-          <div class="ml-row"><span>РЎСЂРµРґРЅСЏСЏ РЅР°РіСЂР°РґР°</span><b>${train.avgReward.toFixed(3)}</b></div>
-          <div class="ml-row"><span>РЎСЂРµРґРЅСЏСЏ О±</span><b>${train.avgAlpha.toFixed(3)}</b></div>
+          <div class="ml-row"><span>‘°Ґ¤­її ­ Ј° ¤ </span><b>${train.avgReward.toFixed(3)}</b></div>
+          <div class="ml-row"><span>Средняя О±</span><b>${train.avgAlpha.toFixed(3)}</b></div>
           <div class="ml-row"><span>РљРѕРЅС‚РµРєСЃС‚РѕРІ Р±Р°РЅРґРёС‚Р°</span><b>${banditCtx}</b></div>
           <div class="ml-row"><span>Р‘Р°РЅРґРёС‚ РІРєР»СЋС‡С‘РЅ</span><b>${data.banditEngaged ? 'да' : 'нет'}</b></div>
-          <div class="ml-row"><span>РЎРѕР±С‹С‚РёР№ РґРѕ РІРєР»СЋС‡РµРЅРёСЏ</span><b>${data.banditEventsRemaining}</b></div>
+          <div class="ml-row"><span>‘®Ў»ІЁ© ¤® ўЄ«ѕ·Ґ­Ёї</span><b>${data.banditEventsRemaining}</b></div>
           <div class="ml-spark">
             <svg viewBox="0 0 240 40" width="100%" height="40" preserveAspectRatio="none">
               <path d="${spark}" fill="none" stroke="currentColor" stroke-width="1.5"/>
@@ -1664,7 +1693,7 @@ const Monitor = (() => {
   async function renderTab() {
     const body = document.getElementById('monitorBody');
     const footer = document.getElementById('monitorFooter');
-    body.innerHTML = '<div class="mon-empty">Р—Р°РіСЂСѓР·РєР°...</div>';
+    body.innerHTML = '<div class="mon-empty">Загрузка...</div>';
     footer.innerHTML = '';
 
     try {
@@ -1677,7 +1706,7 @@ const Monitor = (() => {
     } catch (e) {
       console.error('Monitor render error:', e);
       Audit.error('render', e, { action: 'monitorRenderTab', tab: currentTab });
-      body.innerHTML = `<div class="mon-empty" style="color:var(--overdue)">РћС€РёР±РєР°: ${escapeHtml(e.message)}</div>`;
+      body.innerHTML = `<div class="mon-empty" style="color:var(--overdue)">Ошибка: ${escapeHtml(e.message)}</div>`;
     }
   }
 
@@ -1701,14 +1730,14 @@ const Monitor = (() => {
 
     body.innerHTML = `
       <div class="mon-stat-grid">
-        <div class="mon-stat"><div class="mon-stat-v">${active.length}</div><div class="mon-stat-l">РІСЃРµРіРѕ</div></div>
-        <div class="mon-stat"><div class="mon-stat-v">${open.length}</div><div class="mon-stat-l">РѕС‚РєСЂС‹С‚Рѕ</div></div>
-        <div class="mon-stat"><div class="mon-stat-v">${closed.length}</div><div class="mon-stat-l">СЃРµРіРѕРґРЅСЏ</div></div>
-        <div class="mon-stat"><div class="mon-stat-v" style="color:var(--overdue)">${overdue.length}</div><div class="mon-stat-l">РїСЂРѕСЃСЂРѕС‡РµРЅРѕ</div></div>
-        <div class="mon-stat"><div class="mon-stat-v" style="color:var(--due)">${dueToday.length}</div><div class="mon-stat-l">СЃРµРіРѕРґРЅСЏ СЃСЂРѕРє</div></div>
-        <div class="mon-stat"><div class="mon-stat-v">${logs.length}</div><div class="mon-stat-l">Р»РѕРіРѕРІ</div></div>
+        <div class="mon-stat"><div class="mon-stat-v">${active.length}</div><div class="mon-stat-l">всего</div></div>
+        <div class="mon-stat"><div class="mon-stat-v">${open.length}</div><div class="mon-stat-l">открыто</div></div>
+        <div class="mon-stat"><div class="mon-stat-v">${closed.length}</div><div class="mon-stat-l">сегодня</div></div>
+        <div class="mon-stat"><div class="mon-stat-v" style="color:var(--overdue)">${overdue.length}</div><div class="mon-stat-l">просрочено</div></div>
+        <div class="mon-stat"><div class="mon-stat-v">${dueToday.length}</div><div class="mon-stat-l">сегодня срок</div></div>
+        <div class="mon-stat"><div class="mon-stat-v">${logs.length}</div><div class="mon-stat-l">логов</div></div>
       </div>
-      <div class="mon-section-title">Р’РµС‚РєРё (РѕС‚РєСЂС‹С‚С‹Рµ Р·Р°РґР°С‡Рё)</div>
+      <div class="mon-section-title">Ветки (открытые задачи)</div>
       ${BRANCH_KEYS.map(k => {
         const count = byBranch[k] || 0;
         const b = BRANCHES[k];
@@ -1719,27 +1748,27 @@ const Monitor = (() => {
       ${(byBranch[''] || 0) > 0 ? `<div class="mon-item" style="border-left-color:var(--branch-none)"><span class="k">Р±РµР· РІРµС‚РєРё:</span> <span class="v">${byBranch['']}</span></div>` : ''}
       <div class="mon-section-title">РћР±СѓС‡РµРЅРёРµ</div>
       <div class="mon-item">
-        <span class="k">РЎР»РѕРІ РІ СЃР»РѕРІР°СЂРµ:</span> <span class="v">${meta.length}</span><br>
+        <div class="mon-section-title">‘«®ў  ў ±«®ў °Ґ:</span> <span class="v">${meta.length}</span><br>
         <span class="k">CONFIRMED:</span> <span class="v">${meta.filter(m => m.state === 'CONFIRMED' && !m.userCurated).length}</span> В· 
         <span class="k">PROVISIONAL:</span> <span class="v">${meta.filter(m => m.state === 'PROVISIONAL' && !m.userCurated).length}</span> В· 
         <span class="k">CANDIDATE:</span> <span class="v">${meta.filter(m => m.state === 'CANDIDATE' && !m.userCurated).length}</span> В· 
         <span class="k">OVERRIDE:</span> <span class="v" style="color:#6d28d9">${meta.filter(m => m.userCurated).length}</span><br>
         <span class="k">Evidence Р·Р°РїРёСЃРµР№:</span> <span class="v">${evidence.length}</span>
       </div>
-      <div class="mon-section-title">РЎРёСЃС‚РµРјР°</div>
+      <div class="mon-section-title">‘Ё±ІҐ¬ </div>
       <div class="mon-item">
-        <span class="k">Р’РµСЂСЃРёСЏ:</span> <span class="v">${APP_VERSION}</span><br>
-        <span class="k">Р‘Р”:</span> <span class="v">${DB.isReady() ? 'вњ“ IndexedDB' : 'вњ— РЅРµ РёРЅРёС†РёР°Р»РёР·РёСЂРѕРІР°РЅР°'}</span><br>
-        <span class="k">Р”РёР°РіРЅРѕСЃС‚РёРєР°:</span> <span class="v">${state.diagMode ? 'РІРєР»' : 'РІС‹РєР»'}</span><br>
-        <span class="k">Р’СЂРµРјСЏ:</span> <span class="v">${new Date().toLocaleString('ru-RU')}</span><br>
-        <span class="k">Uptime:</span> <span class="v">${Math.floor(performance.now()/1000)}СЃ</span>
+        <span class="k">Версия:</span> <span class="v">${APP_VERSION}</span><br>
+        <span class="k">БД:</span> <span class="v">${DB.isReady() ? '✓ IndexedDB' : '✗ не инициализирована'}</span><br>
+        <span class="k">Диагностика:</span> <span class="v">${state.diagMode ? 'вкл' : 'выкл'}</span><br>
+        <span class="k">Время:</span> <span class="v">${new Date().toLocaleString('ru-RU')}</span><br>
+        <span class="k">Uptime:</span> <span class="v">${Math.floor(performance.now()/1000)}с</span>
       </div>
     `;
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monExportAll">в¬‡ Р­РєСЃРїРѕСЂС‚ РІСЃРµРіРѕ</button>
-      <button class="monitor-btn" id="monImportAll">в¬† РРјРїРѕСЂС‚</button>
-      <button class="monitor-btn danger" id="monReset">рџ”„ РЎР±СЂРѕСЃ</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ РћР±РЅРѕРІРёС‚СЊ</button>
+      <button class="monitor-btn primary" id="monExportAll">в¬‡ Экспорт всего</button>
+      <button class="monitor-btn" id="monImportAll">в†ђ Импорт</button>
+      <button class="monitor-btn danger" id="monReset">рџ”„ Сброс</button>
+      <button class="monitor-btn" id="monRefresh">рџ”„ Обновить</button>
     `;
     document.getElementById('monExportAll').onclick = () => exportAll();
     document.getElementById('monImportAll').onclick = () => importAll();
@@ -1753,27 +1782,27 @@ const Monitor = (() => {
     const active = notes.filter(n => !n.deletedAt).sort((a,b) => b.createdAt - a.createdAt);
 
     body.innerHTML = `
-      <div class="mon-section-title">Р’СЃРµ Р·Р°РјРµС‚РєРё (${active.length})</div>
-      ${active.length === 0 ? '<div class="mon-empty">РџСѓСЃС‚Рѕ</div>' : active.map(n => {
+      <div class="mon-section-title">Все заметки (${active.length})</div>
+      ${active.length === 0 ? '<div class="mon-empty">Пусто</div>' : active.map(n => {
         const state = DueStateCalculator.of(n, now);
         const stateColor = isOverdue(state) ? 'var(--overdue)' : state === 'DUE_TODAY' ? 'var(--due)' : 'var(--muted)';
         const b = BRANCHES[n.branch] || { name: '?', color: 'var(--branch-none)' };
         return `<div class="mon-item" style="border-left-color:${b.color}">
           <div style="margin-bottom:4px"><strong>${escapeHtml(n.text)}</strong></div>
           <span class="k">id:</span> <span class="v">${escapeHtml(String(n.id).slice(0,8))}вЂ¦</span> В· 
-          <span class="k">РІРµС‚РєР°:</span> <span class="v">${b.name}</span> В· 
-          <span class="k">src:</span> <span class="v">${n.branchSource || '?'}</span> В· 
+          <span class="k">ветка:</span> <span class="v">${b.name}</span> · 
+          <span class="k">src:</span> <span class="v">${n.branchSource || '?'}</span> · 
           <span class="k">conf:</span> <span class="v">${(n.branchConfidence || 0).toFixed(2)}</span><br>
-          ${n.dueAt ? `<span class="k">СЃСЂРѕРє:</span> <span class="v" style="color:${stateColor}">${formatDue(n.dueAt)} [${state}]</span> В· ` : ''}
-          <span class="k">СЃРѕР·Рґ:</span> <span class="v">${new Date(n.createdAt).toLocaleString('ru-RU')}</span>
+          ${n.dueAt ? `<span class="k">срок:</span> <span class="v" style="color:${stateColor}">${formatDue(n.dueAt)} [${state}]</span> · ` : ''}
+          <span class="k">соз:</span> <span class="v">${new Date(n.createdAt).toLocaleString('ru-RU')}</span>
           ${n.completedAt ? ` В· <span class="v" style="color:#047857">вњ“ ${new Date(n.completedAt).toLocaleTimeString('ru-RU')}</span>` : ''}
           ${n.correctionCount ? ` В· <span class="k">corr:</span> <span class="v">${n.correctionCount}</span>` : ''}
         </div>`;
       }).join('')}
     `;
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monExportNotes">в¬‡ Р­РєСЃРїРѕСЂС‚ Р·Р°РјРµС‚РѕРє</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ РћР±РЅРѕРІРёС‚СЊ</button>
+      <button class="monitor-btn primary" id="monExportNotes">в¬‡ Экспорт заметок</button>
+      <button class="monitor-btn" id="monRefresh">рџ”„ Обновить</button>
     `;
     document.getElementById('monExportNotes').onclick = () => exportNotes();
     document.getElementById('monRefresh').onclick = () => renderTab();
@@ -1833,8 +1862,8 @@ const Monitor = (() => {
         ${filterStates.map(f => `<button class="mon-filter-btn ${currentFilter === f ? 'active' : ''}" data-learning-filter="${f}">${f}${f !== 'ALL' ? ` (${meta.filter(m => m.state === f).length})` : ''}</button>`).join('')}
       </div>
       ${currentFilter === 'ALL'
-        ? `${renderGroup('РЇРІРЅС‹Рµ РїСЂР°РІРєРё (override)', overrides, 'user')}${renderGroup('CONFIRMED', confirmed, 'confirmed')}${renderGroup('PROVISIONAL', provisional, 'provisional')}${renderGroup('CANDIDATE', candidate, 'candidate')}`
-        : sortedFiltered.length === 0 ? '<div class="mon-empty">РќРµС‚ Р·Р°РїРёСЃРµР№ СЌС‚РѕРіРѕ СЃС‚Р°С‚СѓСЃР°</div>'
+        ? `${renderGroup('Явные правки (override)', overrides, 'user')}${renderGroup('CONFIRMED', confirmed, 'confirmed')}${renderGroup('PROVISIONAL', provisional, 'provisional')}${renderGroup('CANDIDATE', candidate, 'candidate')}`
+        : sortedFiltered.length === 0 ? '<div class="mon-empty">Нет записей этого статуса</div>'
           : sortedFiltered.map(m => {
             const evForStem = evidence.filter(e => e.stem === m.stem);
             const details = evForStem.map(e => `${e.branch}:${e.evidence}`).join(', ');
@@ -1848,13 +1877,13 @@ const Monitor = (() => {
               <span class="k">evidence:</span> <span class="v">{${details}}</span>
             </div>`;
           }).join('')}
-      ${meta.length === 0 ? '<div class="mon-empty">РЎР»РѕРІР°СЂСЊ РїСѓСЃС‚. РЎР»РѕРІР° РїРѕСЏРІР»СЏСЋС‚СЃСЏ РїРѕСЃР»Рµ РєРѕСЂСЂРµРєС†РёР№ РІРµС‚РѕРє (long-press в†’ СЃРјРµРЅРёС‚СЊ РІРµС‚РєСѓ).</div>' : ''}
+      ${meta.length === 0 ? '<div class="mon-empty">Словарь пуст. Слова появляются после коррекций веток (long-press в†’ сменить ветку).</div>' : ''}
     `;
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monExportLearning">в¬‡ Р­РєСЃРїРѕСЂС‚ РѕР±СѓС‡РµРЅРёСЏ</button>
-      <button class="monitor-btn" id="monExportLearningJSONL">в¬‡ Р­РєСЃРїРѕСЂС‚ JSONL</button>
-      <button class="monitor-btn danger" id="monClearLearning">рџ—‘ РћС‡РёСЃС‚РёС‚СЊ РѕР±СѓС‡РµРЅРёРµ</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ РћР±РЅРѕРІРёС‚СЊ</button>
+      <button class="monitor-btn primary" id="monExportLearning">в¬‡ Экспорт обучения</button>
+      <button class="monitor-btn" id="monExportLearningJSONL">в¬‡ Экспорт JSONL</button>
+      <button class="monitor-btn danger" id="monClearLearning">рџ—‘ Очистить обучение</button>
+      <button class="monitor-btn" id="monRefresh">рџ”„ Обновить</button>
     `;
 
     document.querySelectorAll('[data-learning-filter]').forEach(btn => {
@@ -1874,20 +1903,20 @@ const Monitor = (() => {
           renderTab();
         } catch (err) {
           Audit.error('db', err, { action: 'forgetOverride' });
-          toast('РћС€РёР±РєР°: ' + err.message);
+          toast('Ошибка: ' + err.message);
         }
       };
     });
     document.getElementById('monExportLearning').onclick = () => exportLearning();
     document.getElementById('monExportLearningJSONL').onclick = () => exportLearningJSONL();
     document.getElementById('monClearLearning').onclick = async () => {
-      if (!confirm('РЈРґР°Р»РёС‚СЊ РІСЃРµ РґР°РЅРЅС‹Рµ РѕР±СѓС‡РµРЅРёСЏ (evidence + meta)? Р—Р°РјРµС‚РєРё РѕСЃС‚Р°РЅСѓС‚СЃСЏ.')) return;
+      if (!confirm('Удалить все данные обучения (evidence + meta)? Заметки останутся.')) return;
       try {
         for (const e of evidence) await DB.deleteEvidence([e.stem, e.branch]);
         for (const m of meta) await DB.deleteMeta(m.stem);
-        toast('РћР±СѓС‡РµРЅРёРµ РѕС‡РёС‰РµРЅРѕ');
+        toast('Обучение очищено');
         renderTab();
-      } catch (err) { Audit.error('db', err, { action: 'clearLearning' }); toast('РћС€РёР±РєР°: ' + err.message); }
+      } catch (err) { Audit.error('db', err, { action: 'clearLearning' }); toast('Ошибка: ' + err.message); }
     };
     document.getElementById('monRefresh').onclick = () => renderTab();
   }
@@ -1910,16 +1939,16 @@ const Monitor = (() => {
     }
 
     body.innerHTML = `
-      <input type="text" class="mon-search" id="logSearch" placeholder="РџРѕРёСЃРє РїРѕ С‚РµРєСЃС‚Сѓ, РІРµС‚РєРµ, id..." value="${escapeHtml(logSearch)}">
+      <input type="text" class="mon-search" id="logSearch" placeholder="Поиск по тексту, ветке, id..." value="${escapeHtml(logSearch)}">
       <div class="mon-filter">
         ${types.map(t => `<button class="mon-filter-btn ${logFilter === t ? 'active' : ''}" data-type="${t}">${t}${t !== 'ALL' ? ` (${sorted.filter(l => l.type === t).length})` : ''}</button>`).join('')}
       </div>
-      <div class="mon-section-title">РЎРѕР±С‹С‚РёСЏ (${filtered.length}${filtered.length !== sorted.length ? ` РёР· ${sorted.length}` : ''})</div>
-      ${filtered.length === 0 ? '<div class="mon-empty">РќРµС‚ Р·Р°РїРёСЃРµР№</div>' : filtered.slice(0, 200).map(l => {
+      <div class="mon-section-title">События (${filtered.length}${filtered.length !== sorted.length ? ` из ${sorted.length}` : ''})</div>
+      ${filtered.length === 0 ? '<div class="mon-empty">Нет записей</div>' : filtered.slice(0, 200).map(l => {
         const tagClass = typeTagClass(l.type);
         const time = new Date(l.ts).toLocaleString('ru-RU');
         let details = '';
-        if (l.type === 'CREATE') details = `<span class="k">С‚РµРєСЃС‚:</span> <span class="v">${escapeHtml(l.text || '?')}</span> В· <span class="k">РІРµС‚РєР°:</span> <span class="v">${l.branch || '?'}</span>`;
+        if (l.type === 'CREATE') details = `<span class="k">текст:</span> <span class="v">${escapeHtml(l.text || '?')}</span> В· <span class="k">ветка:</span> <span class="v">${l.branch || '?'}</span>`;
         else if (l.type === 'CORRECT') details = `<span class="k">${l.from} в†’ ${l.to}</span>`;
         else details = `<span class="k">noteId:</span> <span class="v">${escapeHtml(String(l.noteId || '').slice(0,8))}</span>`;
         return `<div class="mon-item">
@@ -1928,14 +1957,14 @@ const Monitor = (() => {
           ${details}
         </div>`;
       }).join('')}
-      ${filtered.length > 200 ? `<div class="mon-empty">РџРѕРєР°Р·Р°РЅС‹ РїРµСЂРІС‹Рµ 200 РёР· ${filtered.length}</div>` : ''}
+      ${filtered.length > 200 ? `<div class="mon-empty">Показаны первые 200 из ${filtered.length}</div>` : ''}
     `;
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monExportLogs">в¬‡ Р­РєСЃРїРѕСЂС‚ Р»РѕРіРѕРІ</button>
-      <button class="monitor-btn primary" id="monDownloadAudit">в¬‡ РЎРєР°С‡Р°С‚СЊ Р°СѓРґРёС‚</button>
-      <button class="monitor-btn" id="monCopyAudit">рџ“‹ РљРѕРїРёСЂРѕРІР°С‚СЊ</button>
-      <button class="monitor-btn danger" id="monClearLogs">рџ—‘ РћС‡РёСЃС‚РёС‚СЊ Р»РѕРіРё</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ РћР±РЅРѕРІРёС‚СЊ</button>
+      <button class="monitor-btn primary" id="monExportLogs">в¬‡ Экспорт логов</button>
+      <button class="monitor-btn primary" id="monDownloadAudit">в¬‡ Скачать аудит</button>
+      <button class="monitor-btn" id="monCopyAudit">рџ“‹ Копировать</button>
+      <button class="monitor-btn danger" id="monClearLogs">рџ—‘ Очистить логи</button>
+      <button class="monitor-btn" id="monRefresh">рџ”„ Обновить</button>
     `;
 
     document.getElementById('logSearch').oninput = (e) => {
@@ -1958,11 +1987,11 @@ const Monitor = (() => {
           counts: data.counts,
           details: { pending: data.pending, lost: data.lost }
         });
-        toast(`РђСѓРґРёС‚: ${data.counts.events} СЃРѕР±С‹С‚РёР№${data.pending ? ` (+${data.pending} РІ РѕС‡РµСЂРµРґРё)` : ''}`);
+        toast(`Аудит: ${data.counts.events} событий${data.pending ? ` (+${data.pending} в очереди)` : ''}`);
       } catch (e) {
         Audit.error('export', e, { action: 'exportAudit' });
         Audit.log({ type: 'EXPORT_AUDIT', source: 'export', result: 'error', details: { message: (e && (e.message || e.name)) || String(e) } });
-        toast('РћС€РёР±РєР° РІС‹РіСЂСѓР·РєРё Р°СѓРґРёС‚Р°');
+        toast('Ошибка выгрузки аудита');
       }
     };
     document.getElementById('monCopyAudit').onclick = async () => {
@@ -1970,14 +1999,14 @@ const Monitor = (() => {
       try { json = await Audit.copy(); }
       catch (e) {
         Audit.error('export', e, { action: 'copyAudit' });
-        toast('РћС€РёР±РєР° Р°СѓРґРёС‚Р°');
+        toast('Ошибка аудита');
         return;
       }
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
         try {
           await navigator.clipboard.writeText(json);
           Audit.log({ type: 'EXPORT_AUDIT', source: 'export', result: 'ok', details: { method: 'clipboard' } });
-          toast('РђСѓРґРёС‚ СЃРєРѕРїРёСЂРѕРІР°РЅ');
+          toast('Аудит скопирован');
           return;
         } catch (e) {
           console.error('[audit] clipboard failed:', e);
@@ -1998,12 +2027,12 @@ const Monitor = (() => {
       Audit.log({ type: 'EXPORT_AUDIT', source: 'export', result: 'ok', details: { method: 'textarea' } });
     };
     document.getElementById('monClearLogs').onclick = async () => {
-      if (!confirm('РЈРґР°Р»РёС‚СЊ РІСЃРµ Р»РѕРіРё? Р­С‚Рѕ РґРµР№СЃС‚РІРёРµ РЅРµРѕР±СЂР°С‚РёРјРѕ.')) return;
+      if (!confirm('Удалить все логи? Это действие необратимо.')) return;
       try {
         await DB.clearLogs();
-        toast('Р›РѕРіРё РѕС‡РёС‰РµРЅС‹');
+        toast('Логи очищены');
         renderTab();
-      } catch (err) { Audit.error('db', err, { action: 'clearLogs' }); toast('РћС€РёР±РєР°: ' + err.message); }
+      } catch (err) { Audit.error('db', err, { action: 'clearLogs' }); toast('Ошибка: ' + err.message); }
     };
     document.getElementById('monRefresh').onclick = () => renderTab();
   }
@@ -2012,43 +2041,43 @@ const Monitor = (() => {
     const backups = await DB.listBackups();
 
     body.innerHTML = `
-      <div class="mon-section-title">Р РµР·РµСЂРІРЅС‹Рµ РєРѕРїРёРё (${backups.length})</div>
-      ${backups.length === 0 ? '<div class="mon-empty">РќРµС‚ СЂРµР·РµСЂРІРЅС‹С… РєРѕРїРёР№</div>' : backups.map(b => {
+      <div class="mon-section-title">ђҐ§Ґ°ў­»Ґ Є®ЇЁЁ (${backups.length})</div>
+      ${backups.length === 0 ? '<div class="mon-empty">Нет резервных копий</div>' : backups.map(b => {
         const date = new Date(b.exportedAt).toLocaleString('ru-RU');
         const noteCount = (b.notes || []).length;
         return `<div class="mon-backup-item">
           <div class="mon-backup-meta">
-            <span class="k">Р”Р°С‚Р°:</span> <span class="v">${escapeHtml(date)}</span> В·
-            <span class="k">РџСЂРёС‡РёРЅР°:</span> <span class="v">${escapeHtml(b.reason || 'manual')}</span> В·
-            <span class="k">Р—Р°РјРµС‚РѕРє:</span> <span class="v">${noteCount}</span>
+            <span class="k">Дата:</span> <span class="v">${escapeHtml(date)}</span> ·
+            <span class="k">Причина:</span> <span class="v">${escapeHtml(b.reason || 'manual')}</span> ·
+            <span class="k">Заметок:</span> <span class="v">${noteCount}</span>
           </div>
           <div class="mon-backup-actions">
-            <button class="monitor-btn primary" data-restore-id="${escapeHtml(String(b.id))}">Р’РѕСЃСЃС‚Р°РЅРѕРІРёС‚СЊ</button>
-            <button class="monitor-btn danger" data-delete-id="${escapeHtml(String(b.id))}">РЈРґР°Р»РёС‚СЊ</button>
+            <button class="monitor-btn primary" data-restore-id="${escapeHtml(String(b.id))}">Восстановить</button>
+            <button class="monitor-btn danger" data-delete-id="${escapeHtml(String(b.id))}">Удалить</button>
           </div>
         </div>`;
       }).join('')}
     `;
 
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monCreateBackup">рџ“¦ РЎРѕР·РґР°С‚СЊ РєРѕРїРёСЋ</button>
-      <button class="monitor-btn danger" id="monReplaceAll">вљ  Р—Р°РјРµРЅРёС‚СЊ РІСЃС‘</button>
-      <button class="monitor-btn danger" id="monResetAll">рџ”„ РЎР±СЂРѕСЃРёС‚СЊ РІСЃС‘</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ РћР±РЅРѕРІРёС‚СЊ</button>
+      <button class="monitor-btn primary" id="monCreateBackup">рџ“¦ Создать копию</button>
+      <button class="monitor-btn danger" id="monReplaceAll">вљ  Заменить всё</button>
+      <button class="monitor-btn danger" id="monResetAll">рџ”„ Сбросить всё</button>
+      <button class="monitor-btn" id="monRefresh">рџ”„ Обновить</button>
     `;
 
     document.getElementById('monCreateBackup').onclick = async () => {
       try {
         const backupId = await DB.createBackup('manual');
         Audit.log({ type: 'BACKUP', source: 'ui', result: 'ok', backupId, reason: 'manual' });
-        toast('Р РµР·РµСЂРІРЅР°СЏ РєРѕРїРёСЏ СЃРѕР·РґР°РЅР°');
+        toast('ђҐ§Ґ°ў­ ї Є®ЇЁї ±®§¤ ­ ');
         renderTab();
-      } catch (err) { Audit.error('db', err, { action: 'createBackup' }); toast('РћС€РёР±РєР°: ' + err.message); }
+      } catch (err) { Audit.error('db', err, { action: 'createBackup' }); toast('Ошибка: ' + err.message); }
     };
 
     document.getElementById('monReplaceAll').onclick = async () => {
-      if (!confirm('Р’С‹ СѓРІРµСЂРµРЅС‹? Р’СЃРµ С‚РµРєСѓС‰РёРµ РґР°РЅРЅС‹Рµ Р±СѓРґСѓС‚ Р·Р°РјРµРЅРµРЅС‹. Р РµР·РµСЂРІРЅР°СЏ РєРѕРїРёСЏ Р±СѓРґРµС‚ СЃРѕР·РґР°РЅР° Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё.')) return;
-      if (!confirm('Р­С‚Рѕ РґРµР№СЃС‚РІРёРµ РЅРµРѕР±СЂР°С‚РёРјРѕ. РџСЂРѕРґРѕР»Р¶РёС‚СЊ?')) return;
+      if (!confirm('‚» іўҐ°Ґ­»? ‚±Ґ ІҐЄі№ЁҐ ¤ ­­»Ґ Ўі¤іІ § ¬Ґ­Ґ­». ђҐ§Ґ°ў­ ї Є®ЇЁї Ўі¤ҐІ ±®§¤ ­   ўІ®¬ ІЁ·Ґ±ЄЁ.')) return;
+      if (!confirm('Это действие необратимо. Продолжить?')) return;
       try {
         const backupId = await DB.createBackup('replace-all');
         const input = document.createElement('input');
@@ -2064,7 +2093,7 @@ const Monitor = (() => {
             data = JSON.parse(text);
           } catch (err) {
             Audit.error('import', err, { action: 'replaceAllParse' });
-            toast('РћС€РёР±РєР° СЂР°Р·Р±РѕСЂР° С„Р°Р№Р»Р°: ' + (err.message || String(err)));
+            toast('Ошибка разбора файла: ' + (err.message || String(err)));
             return;
           }
           // Р’Р°Р»РёРґР°С†РёСЏ СЃ РїРѕРјРѕС‰СЊСЋ import-РјРѕРґСѓР»СЏ
@@ -2074,7 +2103,7 @@ const Monitor = (() => {
           if (manifestValidation.errors.length > 0) {
             const val = validateImport(data);
             if (val.errors.length > 0) {
-              toast('РРјРїРѕСЂС‚ РѕС‚РєР»РѕРЅС‘РЅ: ' + val.errors[0]);
+              toast('Импорт отклонён: ' + val.errors[0]);
               return;
             }
             importContent = val.content;
@@ -2084,7 +2113,7 @@ const Monitor = (() => {
             importCounts = manifestValidation.counts;
           }
           if (!importContent) {
-            toast('РќРµС‚ РґР°РЅРЅС‹С… РґР»СЏ РёРјРїРѕСЂС‚Р°');
+            toast('Нет данных для импорта');
             return;
           }
           const plan = {
@@ -2099,38 +2128,38 @@ const Monitor = (() => {
             await loadNotes();
             await render();
             renderTab();
-            toast('Р”Р°РЅРЅС‹Рµ Р·Р°РјРµРЅРµРЅС‹');
+            toast('Данные заменены');
           } catch (err) {
             Audit.error('db', err, { action: 'replaceAllApply' });
-            toast('РћС€РёР±РєР° Р·Р°РјРµРЅС‹: ' + err.message);
+            toast('Ошибка замены: ' + err.message);
           }
         };
         input.click();
-      } catch (err) { Audit.error('db', err, { action: 'replaceAllBackup' }); toast('РћС€РёР±РєР°: ' + err.message); }
+      } catch (err) { Audit.error('db', err, { action: 'replaceAllBackup' }); toast('Ошибка: ' + err.message); }
     };
 
     document.getElementById('monResetAll').onclick = async () => {
-      if (!confirm('РЎР±СЂРѕСЃРёС‚СЊ РІСЃРµ РґР°РЅРЅС‹Рµ Рє РЅР°С‡Р°Р»СЊРЅРѕРјСѓ СЃРѕСЃС‚РѕСЏРЅРёСЋ? Р’СЃРµ Р·Р°РјРµС‚РєРё, РѕР±СѓС‡РµРЅРёРµ Рё Р»РѕРіРё Р±СѓРґСѓС‚ СѓРґР°Р»РµРЅС‹.')) return;
-      const confirmWord = prompt('Р’РІРµРґРёС‚Рµ СЃР»РѕРІРѕ "РЎР‘Р РћРЎ" РґР»СЏ РїРѕРґС‚РІРµСЂР¶РґРµРЅРёСЏ:');
-      if (confirmWord !== 'РЎР‘Р РћРЎ') {
-        toast('РЎР±СЂРѕСЃ РѕС‚РјРµРЅС‘РЅ');
+      if (!confirm('‘Ў°®±ЁІј ў±Ґ ¤ ­­»Ґ Є ­ · «ј­®¬і ±®±І®ї­Ёѕ? ‚±Ґ § ¬ҐІЄЁ, ®Ўі·Ґ­ЁҐ Ё «®ЈЁ Ўі¤іІ і¤ «Ґ­».')) return;
+      const confirmWord = prompt('‚ўҐ¤ЁІҐ ±«®ў® "‘ЃђЋ‘" ¤«ї Ї®¤ІўҐ°¦¤Ґ­Ёї:');
+      if (confirmWord !== '‘ЃђЋ‘') {
+        toast('‘Ў°®± ®І¬Ґ­ё­');
         return;
       }
       try {
         const backupId = await DB.createBackup('reset');
         await DB.clearAll();
         state.notes = [];
-        const seeds = ['РїРѕР·РІРѕРЅРёС‚СЊ РјР°РјРµ РґРѕ 20', 'РєСѓРїРёС‚СЊ РјРѕР»РѕРєРѕ', 'РґРѕС‡РёС‚Р°С‚СЊ РѕС‚С‡С‘С‚ Р·Р°РІС‚СЂР° РІ 11', 'Р·Р°РїРёСЃР°С‚СЊСЃСЏ Рє Р·СѓР±Сѓ РІ РїСЏС‚РЅРёС†Сѓ', 'РїРѕРґРєР°С‡Р°Р№ С€РёРЅС‹'];
+        const seeds = ['позвонить маме до 20', 'купить молока', 'дочитать отчёт завтра в 11', 'записаться к зубу в пятницу', 'подкачай шины'];
         for (const text of seeds) {
           try { await addNote(text); }
           catch (e) { console.error('seed note error:', e); Audit.error('note', e, { action: 'resetSeed' }); }
         }
         Audit.log({ ts: Date.now(), type: 'RESET', source: 'ui', result: 'ok', backupId });
-        toast('РЎР±СЂРѕСЃ РІС‹РїРѕР»РЅРµРЅ');
+        toast('‘Ў°®± ў»Ї®«­Ґ­');
         renderTab();
       } catch (err) {
         Audit.error('db', err, { action: 'resetToDefault' });
-        toast('РћС€РёР±РєР° СЃР±СЂРѕСЃР°: ' + err.message);
+        toast('Ошибка сброса: ' + err.message);
       }
     };
 
@@ -2138,30 +2167,30 @@ const Monitor = (() => {
     body.querySelectorAll('[data-restore-id]').forEach(btn => {
       btn.onclick = async () => {
         const id = Number(btn.dataset.restoreId);
-        if (!confirm('Р’РѕСЃСЃС‚Р°РЅРѕРІРёС‚СЊ РґР°РЅРЅС‹Рµ РёР· СЌС‚РѕР№ СЂРµР·РµСЂРІРЅРѕР№ РєРѕРїРёРё? РўРµРєСѓС‰РёРµ РґР°РЅРЅС‹Рµ Р±СѓРґСѓС‚ Р·Р°РјРµРЅРµРЅС‹.')) return;
-        if (!confirm('Р­С‚Рѕ РґРµР№СЃС‚РІРёРµ РЅРµРѕР±СЂР°С‚РёРјРѕ. РџСЂРѕРґРѕР»Р¶РёС‚СЊ?')) return;
+        if (!confirm('Восстановить данные из этой резервной копии? Текущие данные будут заменены.')) return;
+        if (!confirm('Это действие необратимо. Продолжить?')) return;
         try {
           await DB.restoreBackup(id);
           Audit.log({ ts: Date.now(), type: 'RESTORE_BACKUP', source: 'ui', result: 'ok', backupId: id });
           await loadNotes();
           await render();
-          toast('Р‘СЌРєР°Рї РІРѕСЃСЃС‚Р°РЅРѕРІР»РµРЅ');
+          toast('Бэкап восстановлен');
           renderTab();
-        } catch (err) { Audit.error('db', err, { action: 'restoreBackup' }); toast('РћС€РёР±РєР°: ' + err.message); }
+        } catch (err) { Audit.error('db', err, { action: 'restoreBackup' }); toast('Ошибка: ' + err.message); }
       };
     });
 
-    // РЈРґР°Р»РµРЅРёРµ Р±СЌРєР°РїР°
+    // Удаление бэкапа
     body.querySelectorAll('[data-delete-id]').forEach(btn => {
       btn.onclick = async () => {
         const id = Number(btn.dataset.deleteId);
-        if (!confirm('РЈРґР°Р»РёС‚СЊ СЌС‚Сѓ СЂРµР·РµСЂРІРЅСѓСЋ РєРѕРїРёСЋ?')) return;
+        if (!confirm('Удалить эту резервную копию?')) return;
         try {
           await DB.deleteBackup(id);
           Audit.log({ ts: Date.now(), type: 'DELETE_BACKUP', source: 'ui', result: 'ok', backupId: id });
-          toast('Р‘СЌРєР°Рї СѓРґР°Р»С‘РЅ');
+          toast('Бэкап удалён');
           renderTab();
-        } catch (err) { Audit.error('db', err, { action: 'deleteBackup' }); toast('РћС€РёР±РєР°: ' + err.message); }
+        } catch (err) { Audit.error('db', err, { action: 'deleteBackup' }); toast('Ошибка: ' + err.message); }
       };
     });
   }
@@ -2184,7 +2213,7 @@ const Monitor = (() => {
     if (!wrap) {
       wrap = document.createElement('div');
       wrap.id = 'auditJsonBox';
-      wrap.innerHTML = '<div class="mon-section-title">РђСѓРґРёС‚ JSON вЂ” РІС‹РґРµР»РёС‚Рµ Рё СЃРєРѕРїРёСЂСѓР№С‚Рµ</div><textarea class="audit-json" id="auditJsonText" readonly></textarea>';
+      wrap.innerHTML = '<div class="mon-section-title">Аудит JSON — выделите и скопируйте</div><textarea class="audit-json" id="auditJsonText" readonly></textarea>';
       const body = document.getElementById('monitorBody');
       if (body) body.appendChild(wrap);
     }
@@ -2209,7 +2238,7 @@ const Monitor = (() => {
       downloadJSON(data, 'livenotepad-full');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { notes: data.counts.notes, evidence: data.counts.evidence, meta: data.counts.meta, logs: data.counts.logs }, mode: 'all' });
       toast('РџРѕР»РЅС‹Р№ СЌРєСЃРїРѕСЂС‚ СЃРѕС…СЂР°РЅС‘РЅ');
-    } catch (e) { Audit.error('export', e, { action: 'exportAll' }); toast('РћС€РёР±РєР°: ' + e.message); }
+    } catch (e) { Audit.error('export', e, { action: 'exportAll' }); toast('Ошибка: ' + e.message); }
   }
 
   const importAll = async () => {
@@ -2229,47 +2258,47 @@ const Monitor = (() => {
         data = JSON.parse(text);
       } catch (err) {
         Audit.error('import', err, { action: 'importParse' });
-        toast('РћС€РёР±РєР° РёРјРїРѕСЂС‚Р°: ' + safeError(err));
+        toast('Ошибка импорта: ' + safeError(err));
         return;
       }
 
-      // Р’Р°Р»РёРґР°С†РёСЏ РјР°РЅРёС„РµСЃС‚Р° (С„РѕСЂРјР°С‚ 4)
+      // Валидация манифеста (формат 4)
       let importContent;
       let importCounts;
       const manifestValidation = validateExport(data);
       if (manifestValidation.errors.length > 0) {
-        // Р•СЃР»Рё РјР°РЅРёС„РµСЃС‚ РЅРµ РїСЂРѕС€С‘Р» вЂ” РїСЂРѕР±СѓРµРј СЃС‚Р°СЂС‹Р№ validateImport
+        // Если манифест не прошёл — пробуем старый validateImport
         const val = validateImport(data);
         if (val.errors.length > 0) {
           Audit.log({ type: 'IMPORT', source: 'ui', result: 'error', mode: 'merge', details: { message: val.errors[0], errors: val.errors.slice(0, 10) } });
-          toast('РРјРїРѕСЂС‚ РѕС‚РєР»РѕРЅС‘РЅ: ' + val.errors[0]);
+          toast('Импорт отклонён: ' + val.errors[0]);
           return;
         }
         importContent = val.content;
         importCounts = val.counts;
-        // checksum РґР»СЏ Р»РµРіР°СЃРё-С„Р°Р№Р»РѕРІ РЅРµ РїСЂРѕРІРµСЂСЏРµРј
+        // checksum для легаси-файлов не проверяем
       } else {
         importContent = manifestValidation.content;
         importCounts = manifestValidation.counts;
 
-        // РџСЂРѕРІРµСЂРєР° checksum
+        // Проверка checksum
         const exportId = data.exportId;
-        if (data.checksum !== undefined && manifestValidation.warnings.some(w => w.includes('checksum') && w.includes('РЅРµ СЃРѕРІРїР°РґР°РµС‚'))) {
-          if (!confirm('РџСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ: checksum С„Р°Р№Р»Р° РЅРµ СЃРѕРІРїР°РґР°РµС‚. Р”Р°РЅРЅС‹Рµ РјРѕРіР»Рё Р±С‹С‚СЊ РїРѕРІСЂРµР¶РґРµРЅС‹.\n\nРРјРїРѕСЂС‚РёСЂРѕРІР°С‚СЊ Р±РµР· РїСЂРѕРІРµСЂРєРё (С‚РѕР»СЊРєРѕ РѕР±СЉРµРґРёРЅРёС‚СЊ)?')) return;
+        if (data.checksum !== undefined && manifestValidation.warnings.some(w => w.includes('checksum') && w.includes('не совпадает'))) {
+          if (!confirm('Предупреждение: checksum файла не совпадает. Данные могли быть повреждены.\n\nИмпортировать без проверки (только объединить)?')) return;
         }
-        if (data.checksum === undefined && manifestValidation.warnings.some(w => w.includes('checksum') && w.includes('РѕС‚СЃСѓС‚СЃС‚РІСѓРµС‚'))) {
-          if (!confirm('Р¤Р°Р№Р» РЅРµ СЃРѕРґРµСЂР¶РёС‚ checksum (С†РµР»РѕСЃС‚РЅРѕСЃС‚СЊ РЅРµ РїРѕРґС‚РІРµСЂР¶РґРµРЅР°).\n\nРџСЂРѕРґРѕР»Р¶РёС‚СЊ РёРјРїРѕСЂС‚?')) return;
+        if (data.checksum === undefined && manifestValidation.warnings.some(w => w.includes('checksum') && w.includes('отсутствует'))) {
+          if (!confirm('Файл не содержит checksum (целостность не подтверждена).\n\nПродолжить импорт?')) return;
         }
       }
 
-      // РћР±СЉРµРґРёРЅСЏРµРј warnings РёР· РѕР±РѕРёС… РІР°Р»РёРґР°С‚РѕСЂРѕРІ
+      // Объединяем warnings из обоих валидаторов
       let allWarnings = manifestValidation.errors.length === 0 ? manifestValidation.warnings : [];
       if (manifestValidation.errors.length > 0) {
         const val = validateImport(data);
         allWarnings = val.warnings;
       }
       if (allWarnings.length > 0) {
-        if (!confirm('РџСЂРµРґСѓРїСЂРµР¶РґРµРЅРёСЏ РёРјРїРѕСЂС‚Р°:\n' + allWarnings.join('\n') + '\n\nРџСЂРѕРґРѕР»Р¶РёС‚СЊ?')) return;
+        if (!confirm('Предупреждения импорта:\n' + allWarnings.join('\n') + '\n\nПродолжить?')) return;
       }
 
       // Р’С‹С‡РёСЃР»СЏРµРј fileHash РґР»СЏ IMPORT СЃРѕР±С‹С‚РёСЏ
@@ -2307,14 +2336,14 @@ const Monitor = (() => {
             logs: importContent.training_log
           }
         );
-        const summary = `РЎР»РёСЏРЅРёРµ Р±РµР· СѓРґР°Р»РµРЅРёСЏ:\n`
-          + `Р·Р°РјРµС‚РєРё: +${plan.stats.notesAdded}, РѕР±РЅРѕРІРёС‚СЃСЏ ${plan.stats.notesUpdated}\n`
-          + `evidence: +${plan.stats.evidenceAdded}, РѕР±РЅРѕРІРёС‚СЃСЏ ${plan.stats.evidenceUpdated}\n`
-          + `meta РїРµСЂРµСЃС‡РёС‚Р°РЅРѕ: ${plan.stats.metaRecomputed}\n`
-          + `Р»РѕРіРѕРІ: +${plan.stats.logsAdded}\n\nРџСЂРѕРґРѕР»Р¶РёС‚СЊ?`;
+        const summary = `‘«Ёї­ЁҐ ЎҐ§ і¤ «Ґ­Ёї:\n`
+          + `заметки: +${plan.stats.notesAdded}, обновится ${plan.stats.notesUpdated}\n`
+          + `evidence: +${plan.stats.evidenceAdded}, обновится ${plan.stats.evidenceUpdated}\n`
+          + `meta пересчитано: ${plan.stats.metaRecomputed}\n`
+          + `логов: +${plan.stats.logsAdded}\n\nПродолжить?`;
         if (!confirm(summary)) return;
       } catch (err) {
-        toast('РћС€РёР±РєР° РёРјРїРѕСЂС‚Р°: ' + safeError(err));
+        toast('Ошибка импорта: ' + safeError(err));
         logImportError(err);
         return;
       }
@@ -2323,7 +2352,7 @@ const Monitor = (() => {
       try {
         await DB.mergeAll(plan);
       } catch (err) {
-        toast('РћС€РёР±РєР° РёРјРїРѕСЂС‚Р°: ' + safeError(err));
+        toast('Ошибка импорта: ' + safeError(err));
         logImportError(err);
         return;
       }
@@ -2335,19 +2364,19 @@ const Monitor = (() => {
       } catch (err) {
         console.error('import post-processing error:', err);
         Audit.error('render', err, { action: 'importPostRender' });
-        toast('РРјРїРѕСЂС‚ РїСЂРёРјРµРЅС‘РЅ, РЅРѕ СЌРєСЂР°РЅ РЅРµ РѕР±РЅРѕРІРёР»СЃСЏ');
+        toast('Импорт применён, но экран не обновился');
         return;
       }
-      toast('РРјРїРѕСЂС‚ Р·Р°РІРµСЂС€С‘РЅ');
+      toast('Импорт завершён');
     };
     input.click();
   }
 
   const resetToDefault = async () => {
-    if (!confirm('РЎР±СЂРѕСЃРёС‚СЊ РІСЃРµ РґР°РЅРЅС‹Рµ Рє РЅР°С‡Р°Р»СЊРЅРѕРјСѓ СЃРѕСЃС‚РѕСЏРЅРёСЋ? Р’СЃРµ Р·Р°РјРµС‚РєРё, РѕР±СѓС‡РµРЅРёРµ Рё Р»РѕРіРё Р±СѓРґСѓС‚ СѓРґР°Р»РµРЅС‹.')) return;
-    const confirmWord = prompt('Р’РІРµРґРёС‚Рµ СЃР»РѕРІРѕ "РЎР‘Р РћРЎ" РґР»СЏ РїРѕРґС‚РІРµСЂР¶РґРµРЅРёСЏ:');
-    if (confirmWord !== 'РЎР‘Р РћРЎ') {
-      toast('РЎР±СЂРѕСЃ РѕС‚РјРµРЅС‘РЅ');
+    if (!confirm('‘Ў°®±ЁІј ў±Ґ ¤ ­­»Ґ Є ­ · «ј­®¬і ±®±І®ї­Ёѕ? ‚±Ґ § ¬ҐІЄЁ, ®Ўі·Ґ­ЁҐ Ё «®ЈЁ Ўі¤іІ і¤ «Ґ­».')) return;
+    const confirmWord = prompt('‚ўҐ¤ЁІҐ ±«®ў® "‘ЃђЋ‘" ¤«ї Ї®¤ІўҐ°¦¤Ґ­Ёї:');
+    if (confirmWord !== '‘ЃђЋ‘') {
+      toast('‘Ў°®± ®І¬Ґ­ё­');
       return;
     }
     try {
@@ -2355,19 +2384,19 @@ const Monitor = (() => {
       await DB.clearAll();
       state.notes = [];
       
-      // Р—Р°РіСЂСѓР¶Р°РµРј seed-Р·Р°РјРµС‚РєРё
-      const seeds = ['РїРѕР·РІРѕРЅРёС‚СЊ РјР°РјРµ РґРѕ 20', 'РєСѓРїРёС‚СЊ РјРѕР»РѕРєРѕ', 'РґРѕС‡РёС‚Р°С‚СЊ РѕС‚С‡С‘С‚ Р·Р°РІС‚СЂР° РІ 11', 'Р·Р°РїРёСЃР°С‚СЊСЃСЏ Рє Р·СѓР±Сѓ РІ РїСЏС‚РЅРёС†Сѓ', 'РїРѕРґРєР°С‡Р°Р№ С€РёРЅС‹'];
+      // Загружаем seed-заметки
+      const seeds = ['позвонить маме до 20', 'купить молока', 'дочитать отчёт завтра в 11', 'записаться к зубу в пятницу', 'подкачай шины'];
       for (const text of seeds) {
         try { await addNote(text); }
         catch (e) { console.error('seed note error:', e); Audit.error('note', e, { action: 'resetSeed' }); }
       }
       
       Audit.log({ ts: Date.now(), type: 'RESET', source: 'ui', result: 'ok', backupId });
-      toast('РЎР±СЂРѕСЃ РІС‹РїРѕР»РЅРµРЅ');
+      toast('‘Ў°®± ў»Ї®«­Ґ­');
       renderTab();
     } catch (err) {
       Audit.error('db', err, { action: 'resetToDefault' });
-      toast('РћС€РёР±РєР° СЃР±СЂРѕСЃР°: ' + err.message);
+      toast('Ошибка сброса: ' + err.message);
     }
   }
 
@@ -2383,8 +2412,8 @@ const Monitor = (() => {
       });
       downloadJSON(data, 'livenotepad-notes');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { notes: data.counts.notes }, mode: 'notes' });
-      toast(`Р­РєСЃРїРѕСЂС‚РёСЂРѕРІР°РЅРѕ ${data.counts.notes} Р·Р°РјРµС‚РѕРє`);
-    } catch (e) { Audit.error('export', e, { action: 'exportNotes' }); toast('РћС€РёР±РєР°: ' + e.message); }
+      toast(`Экспортировано ${data.counts.notes} заметок`);
+    } catch (e) { Audit.error('export', e, { action: 'exportNotes' }); toast('Ошибка: ' + e.message); }
   }
 
   const exportLearning = async () => {
@@ -2399,8 +2428,8 @@ const Monitor = (() => {
       });
       downloadJSON(data, 'livenotepad-learning');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { evidence: data.counts.evidence, meta: data.counts.meta }, mode: 'learning' });
-      toast('РћР±СѓС‡РµРЅРёРµ СЌРєСЃРїРѕСЂС‚РёСЂРѕРІР°РЅРѕ');
-    } catch (e) { Audit.error('export', e, { action: 'exportLearning' }); toast('РћС€РёР±РєР°: ' + e.message); }
+      toast('Обучение экспортировано');
+    } catch (e) { Audit.error('export', e, { action: 'exportLearning' }); toast('Ошибка: ' + e.message); }
   }
 
   const exportLearningJSONL = async () => {
@@ -2434,8 +2463,8 @@ const Monitor = (() => {
       document.body.removeChild(a);
       setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ } }, 1000);
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { evidence: evidence.length, meta: meta.length }, mode: 'jsonl' });
-      toast(`JSONL СЌРєСЃРїРѕСЂС‚РёСЂРѕРІР°РЅ: ${evidence.length} СЃС‚СЂРѕРє`);
-    } catch (e) { Audit.error('export', e, { action: 'exportLearningJSONL' }); toast('РћС€РёР±РєР°: ' + e.message); }
+      toast(`JSONL экспортирован: ${evidence.length} строк`);
+    } catch (e) { Audit.error('export', e, { action: 'exportLearningJSONL' }); toast('Ошибка: ' + e.message); }
   }
 
   const exportLogs = async () => {
@@ -2450,47 +2479,47 @@ const Monitor = (() => {
       });
       downloadJSON(data, 'livenotepad-logs');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { logs: data.counts.logs }, mode: 'logs' });
-      toast(`Р­РєСЃРїРѕСЂС‚РёСЂРѕРІР°РЅРѕ ${data.counts.logs} Р·Р°РїРёСЃРµР№`);
-    } catch (e) { Audit.error('export', e, { action: 'exportLogs' }); toast('РћС€РёР±РєР°: ' + e.message); }
+      toast(`Экспортировано ${data.counts.logs} записей`);
+    } catch (e) { Audit.error('export', e, { action: 'exportLogs' }); toast('Ошибка: ' + e.message); }
   }
 
   async function renderSettings(body, footer) {
     Audit.log({ type: 'UI', details: { action: 'settingsOpen' } });
 
     body.innerHTML = `
-      <div class="mon-section-title">РќР°СЃС‚СЂРѕР№РєРё</div>
+      <div class="mon-section-title">Настройки</div>
             <div class="mon-item">
-              <span class="k">Р’РµСЂСЃРёСЏ РїСЂРёР»РѕР¶РµРЅРёСЏ:</span> <span class="v" id="appVersion" style="cursor:pointer" onclick="window.handleVersionTap()">${APP_VERSION}</span>
+              <span class="k">Версия приложения:</span> <span class="v" id="appVersion" style="cursor:pointer" onclick="window.handleVersionTap()">${APP_VERSION}</span>
             </div>
             <div class="setting-row">
-              <label for="moodBiasSlider" class="setting-label">РҐР°СЂР°РєС‚РµСЂ Р»РёСЃС‚Р°</label>
+              <label for="moodBiasSlider" class="setting-label">Характер листа</label>
               <input
                 id="moodBiasSlider"
                 type="range"
                 min="-1" max="1" step="0.1"
                 value="0"
-                aria-label="РҐР°СЂР°РєС‚РµСЂ Р»РёСЃС‚Р°"
+                aria-label="Характер листа"
               >
-              <span id="moodBiasLabel" class="setting-value">РђРІС‚Рѕ</span>
+              <span id="moodBiasLabel" class="setting-value">Авто</span>
             </div>
           `;
 
-    const diagLabel = state.diagMode ? 'РІС‹РєР»СЋС‡РёС‚СЊ' : 'РІРєР»СЋС‡РёС‚СЊ';
+    const diagLabel = state.diagMode ? 'выключить' : 'включить';
     footer.innerHTML = `
-      <button class="monitor-btn ${state.diagMode ? 'danger' : 'primary'}" id="monToggleDiagnostics">рџ©є Р”РёР°РіРЅРѕСЃС‚РёРєР° В· ${diagLabel}</button>
-      <button class="monitor-btn" id="monToggleDarkTheme">рџЊ™ РўС‘РјРЅР°СЏ С‚РµРјР°</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ РћР±РЅРѕРІРёС‚СЊ</button>
+      <button class="monitor-btn ${state.diagMode ? 'danger' : 'primary'}" id="monToggleDiagnostics">рџ©є Диагностика · ${diagLabel}</button>
+      <button class="monitor-btn" id="monToggleDarkTheme">рџЊ™ Тёмная тема</button>
+      <button class="monitor-btn" id="monRefresh">рџ”„ Обновить</button>
     `;
 
     document.getElementById('monToggleDiagnostics').onclick = () => {
       state.diagMode = !state.diagMode;
       document.body.classList.toggle('diag-on', state.diagMode);
       state.diagTapCount = 0;
-      toast(`Р”РёР°РіРЅРѕСЃС‚РёРєР° ${state.diagMode ? 'РІРєР»СЋС‡РµРЅР°' : 'РІС‹РєР»СЋС‡РµРЅР°'}`);
+      toast(`Диагностика ${state.diagMode ? 'включена' : 'выключена'}`);
       if (state.diagMode) {
-        document.getElementById('footer').textContent = `Р–РёРІРѕР№ Р±Р»РѕРєРЅРѕС‚ В· v0.4 В· РґРёР°РіРЅРѕСЃС‚РёРєР°: РІРєР»`;
+        document.getElementById('footer').textContent = `Живой блокнот · v0.4 · диагностика: вкл`;
       } else {
-        document.getElementById('footer').textContent = `Р–РёРІРѕР№ Р±Р»РѕРєРЅРѕС‚ В· v0.4`;
+        document.getElementById('footer').textContent = `Живой блокнот · v0.4`;
       }
       render();
       renderTab();
@@ -2500,10 +2529,10 @@ const Monitor = (() => {
       const isDarkNow = document.documentElement.getAttribute('data-force-dark') === 'true';
       if (isDarkNow) {
         document.documentElement.removeAttribute('data-force-dark');
-        toast('РўС‘РјРЅР°СЏ С‚РµРјР°: РїРѕ СЃРёСЃС‚РµРјРµ');
+        toast('Тёмная тема: по системе');
       } else {
         document.documentElement.setAttribute('data-force-dark', 'true');
-        toast('РўС‘РјРЅР°СЏ С‚РµРјР°: РІРєР»СЋС‡РµРЅР°');
+        toast('Тёмная тема: включена');
       }
       renderTab();
     };
@@ -2777,6 +2806,42 @@ if (typeof window !== 'undefined') {
         document.documentElement.style.setProperty('--safe-area-bottom', insets.bottom + 'px');
         await loadNotes();
     console.log('[INIT] Notes loaded:', state.notes.length);
+    if (typeof localStorage !== 'undefined' && DB.isReady()) {
+      if (!localStorage[REPAIRED_MARK_KEY]) {
+        try {
+          const notes = await DB.getAllNotes();
+          const backupRows = [];
+          for (const n of notes) {
+            if (n.text && repairLegacyMojibake(n.text) !== n.text) {
+              backupRows.push({ id: n.id, text: n.text });
+            }
+          }
+          if (backupRows.length > 0) {
+            const blob = new Blob([JSON.stringify(backupRows, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'repair-backup.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 1000);
+          }
+          for (const n of notes) {
+            if (n.text) {
+              const fixed = repairLegacyMojibake(n.text);
+              if (fixed !== n.text) {
+                n.text = fixed;
+                await DB.putNote(n);
+              }
+            }
+          }
+          localStorage[REPAIRED_MARK_KEY] = '1';
+        } catch (e) {
+          console.error('[INIT] repair pass skipped:', e);
+        }
+      }
+    }
     let startCounts = { notes: state.notes.length, evidence: 0, meta: 0, logs: 0 };
     try {
       const [evidence, meta, logs] = await Promise.all([DB.getAllEvidence(), DB.getAllMeta(), DB.getAllLogs()]);
@@ -2834,7 +2899,7 @@ if (typeof window !== 'undefined') {
     const list = document.getElementById('list');
     if (list) {
       list.innerHTML = `<div class="empty" style="color:var(--overdue)">
-        <div class="greeting">РћС€РёР±РєР° РёРЅРёС†РёР°Р»РёР·Р°С†РёРё</div>
+        <div class="greeting">Ошибка инициализации</div>
         ${escapeHtml(e.message)}<br><br>
         <strong>Р РµС€РµРЅРёРµ:</strong> РѕС‚РєСЂРѕР№С‚Рµ С„Р°Р№Р» С‡РµСЂРµР· Р»РѕРєР°Р»СЊРЅС‹Р№ СЃРµСЂРІРµСЂ:<br>
         <code style="font-size:11px; background:rgba(0,0,0,0.05); padding:4px 8px; border-radius:4px; display:inline-block; margin-top:8px;">
