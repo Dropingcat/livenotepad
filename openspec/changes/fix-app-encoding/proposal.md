@@ -1,0 +1,19 @@
+# Proposal: fix-app-encoding
+
+## Why
+
+Живая проверка (browse firefox, прод + localhost v0.51) показала на экране: дата-шапка «Сегодня / пятница, 11 декабря» рендерится mojibake («РЎРµРіРѕРґРЅСЏ», «РїСЏС‚РЅРёС†Р°»), чип hint «РІРµС‚РєР°: работа · 100%» мусорный в DOM при чистом JSON-value пути → это байты файлов кириллических литералов app.js/time.js повреждены на диске (транспорт исправен: meta charset UTF-8, served text/html charset=utf-8, index.html байты чистые, js/css по карте charset=utf-8). Новые строки 12-11 хранятся ЧИСТЫМИ (write-path ок на фиксе-модуле), legacy строки 12-10 (5 шт.) — write-time mojibake в IDB origin localhost:8080, восстанавливаются re-encode win1251→utf8 (манифест у T1 по IDB samples: «позвонить маме до 20», «дочитать отчёт завтра в 11», «подкачай шины», «записаться к зубу в пятн», mojibake «купить молока» 12-10). Дата-неймспейс literals может жить в time.js — T1 устанавливает точный файл+строки. Характер повреждения: UTF-8 байты win1251-интерпретации кириллицы записанные как литералы (экстракция 12cc4cb, fix-encoding-enter чужой in-flight во untracked — T1 ЧИТАЕТ его до правок, переиспользует не дублирует).
+
+Вне скоупа: знания (fix-between-enter, hermes-client-console — чужие in-flight не трогаем; мерж — слово пользователя), при(чин) B due-parser «8 часов как время» (отдельный change), C cap-8 surfacing (решение + mockup если раскладка — отдельный change), D строка ввода (уточнить форму), E ветка-пикер мышкой (воспроизведение через релей — investigate change если воспроизведётся). ML-константы не касаются.
+
+## What Changes
+
+T1 (problem-analyst.build, deps []): подтверждение причины = точный список файлов+строк mojibake-литералов (app.js + time.js если имена месяцев там, литералы PHRASES/toast/чип/дата в app.js), дискриминатор «транспорт чист» байтами (доказательство уже в .opencode/.tmp evidence — оформить в specs/cause-encoding.md), манифест repairable legacy IDB строк (+не трогать чистые 12-11), пин-дефиниция «нет mojibake pattern в www/js/app.js www/js/time.js после фикса» (regex runs of Cyrillic-caps mojibake e.g. /Р[А-ЯЁ][а-яё]+/ style выборкой в тест-аддитив), заполнение строк T2/T3 в tasks.md конкретикой, список строк для T1 не пишет в www/* (только cause doc + manifest + pin def). Не патчить данные — только манифест.
+
+T2 (frontend-engineer.build, deps [1]): переписать повреждённые кириллические литералы app.js (и time.js по T1) в правильную UTF-8 форму (re-encode transform по строкам из cause-doc; ноль комментариев по правилу — существующие комментарии пере-кодируются не добавляются), data-repair non-destructive для legacy строк (backup-export JSON перед rewrite; guardrail replace-all+backup; idempotent: пропускать чистые строки и уже починенные; 5 строк манифеста), пин (test/*.test.js аддитивно: grep на mojibake-ранов в app.js/time.js после фикса = 0 + «Сегодня/пятница» fixture-free через runtime-less источник не требуется — source-level pin достаточно; pwa/sheets/app пины не ослабить), gate node --test реальный вывод 0 fail + check-diff clean + scope только файлы change + www/js/app.js (+time.js) + data-repair (скретч не коммитится).
+
+T3 (qa-engineer.build, deps [1,2]): гейт реальный `node --test` строки (0 fail), проверка: DOM-чип/шапка больше не mojibake — браузерный шаг в приложенной firefox-вкладке (релей подключён; если недоступен — ручное подтверждение пользователем по протоколу из cause-doc appendix + скриншот/текст шапки в evidence), served-bytes (prod localhost + github.io после merge) пин: /js/app.js НЕ содержит mojibake-ранов, legacy строки repaired не дублируются (IDB count строк до/после + distinct), scope diff только files change+www/js/app.js/time.js+pin test, check-diff exit 0, чекбоксы [x], без коммита/пуша (слово пользователя).
+
+## Tasks
+
+См. tasks.md (3 задачи; T1 заполняет T2/T3).
