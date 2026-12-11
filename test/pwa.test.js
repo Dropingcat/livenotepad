@@ -71,9 +71,11 @@ test('иконки: файлы существуют, PNG-размеры совп
   assert.equal(apple.height, 180);
 });
 
-test('sw.js: versioned cache, install/activate/fetch, skipWaiting и clients.claim', () => {
+test('sw.js: версионированный кэш равен display-form версии приложения, install/activate/fetch, skipWaiting и clients.claim', () => {
   assert.match(swSource, /const CACHE_PREFIX = 'livenotepad-';/, 'нет CACHE_PREFIX');
-  assert.match(swSource, /const CACHE = CACHE_PREFIX \+ 'v\d+';/, 'нет CACHE от префикса');
+  const swCache = (swSource.match(/const CACHE = CACHE_PREFIX \+ '(v[^']+)'/) || [])[1];
+  const displayForm = 'v' + pkgVersion.replace(/\.(?=\d+$)/, '');
+  assert.equal(swCache, displayForm, `CACHE ${swCache} не равен display-form версии package.json ${displayForm} (свежесть: застывшая версия отдаёт старым клиентам старый app shell)`);
   assert.match(swSource, /addEventListener\('install'/, 'нет обработчика install');
   assert.match(swSource, /addEventListener\('activate'/, 'нет обработчика activate');
   assert.match(swSource, /addEventListener\('fetch'/, 'нет обработчика fetch');
