@@ -48,6 +48,12 @@ export { APP_VERSION };
 
 export const REPAIRED_MARK_KEY = 'livenotepad.repairSeen';
 
+const WIN1251_REVERSE = new Map();
+for (let b = 0x80; b <= 0xFF; b++) {
+  const ch = new TextDecoder('windows-1251', { fatal: false }).decode(new Uint8Array([b]));
+  if (ch.length === 1 && ch.charCodeAt(0) > 0x7F) WIN1251_REVERSE.set(ch, b);
+}
+
 export function repairLegacyMojibake(text) {
   if (typeof text !== 'string') return text;
   const bytes = [];
@@ -61,10 +67,15 @@ export function repairLegacyMojibake(text) {
       bytes.push(0xA8);
     } else if (code === 0x0451) {
       bytes.push(0xB8);
-    } else if (code < 0x80) {
-      bytes.push(code);
     } else {
-      return text;
+      const rev = WIN1251_REVERSE.get(text[i]);
+      if (rev !== undefined) {
+        bytes.push(rev);
+      } else if (code < 0x80) {
+        bytes.push(code);
+      } else {
+        return text;
+      }
     }
   }
   try {
@@ -77,6 +88,7 @@ export function repairLegacyMojibake(text) {
 
 let diagTapCount = 0;
 let diagTapTimer = null;
+let swUpdateTimer = null;
 
 if (typeof window !== 'undefined') { window.handleVersionTap = function handleVersionTap() {
   diagTapCount++;
@@ -281,8 +293,8 @@ const Audit = (() => {
   const fallback = createFallbackQueue(storage, DEFAULT_FALLBACK_KEY, 200);
   let pushWarned = false;
 
-  // РџРѕСЃС‚Р°РЅРѕРІРєР° РІ fallback СЃ СѓС‡С‘С‚РѕРј СЂРµР·СѓР»СЊС‚Р°С‚Р° push (R-7): СЃР±РѕР№ РІРёРґРµРЅ РІ РєРѕРЅСЃРѕР»Рё
-  // СЂРѕРІРЅРѕ РѕРґРёРЅ СЂР°Р·, РїРѕС‚РµСЂРё СЃС‡РёС‚Р°РµС‚ СЃР°РјР° РѕС‡РµСЂРµРґСЊ (fallback.lost()).
+  // Постановка в fallback с учётом результата push (R-7): сбой виден в консоли
+  // ровно один раз, потери считает сама очередь (fallback.lost()).
   function queueEvent(ev) {
     const ok = fallback.push(ev);
     if (!ok && !pushWarned) {
@@ -341,7 +353,7 @@ const Audit = (() => {
   }
 
   // Перенос накопленной очереди в БД (APP_START).
-  // РЎРЅР°С‡Р°Р»Р° addLog, СѓРґР°Р»РµРЅРёРµ вЂ” С‚РѕР»СЊРєРѕ РїРѕСЃР»Рµ СѓСЃРїРµС…Р°; СЃР±РѕР№РЅС‹Рµ РІРѕР·РІСЂР°С‰Р°СЋС‚СЃСЏ РІ РѕС‡РµСЂРµРґСЊ.
+  // Сначала addLog, удаление — только после успеха; сбойные возвращаются в очередь.
   async function flush() {
     const res = await flushAuditQueue(fallback, ev => DB.addLog(ev));
     if (res.lastError) console.error('[audit] flush failed:', res.lastError);
@@ -353,11 +365,11 @@ const Audit = (() => {
     try {
       logs = await readAuditLogs(() => DB.getAllLogs());
     } catch (err) {
-      // РЎР±РѕР№ С‡С‚РµРЅРёСЏ РЅРµ РјР°СЃРєРёСЂСѓРµРј РїСѓСЃС‚С‹Рј СЃРїРёСЃРєРѕРј (R-1): РЅР°СЂСѓР¶Сѓ вЂ” РѕС€РёР±РєР°.
+      // Сбой чтения не маскируем пустым списком (R-1): наружу — ошибка.
       console.error('[audit] buildExport DB:', err);
       throw err;
     }
-    // Pending РёР· fallback РїРѕРґРјРµС€РёРІР°СЋС‚СЃСЏ СЃ РґРµРґСѓРїР»РёРєР°С†РёРµР№ РїРѕ eventId (R-11).
+    // Pending из fallback подмешиваются с дедупликацией по eventId (R-11).
     const pendingEvents = fallback.snapshot();
     return buildAuditExport(logs, {
       ...meta,
@@ -428,22 +440,22 @@ async function classify(text, ctx) {
   const stems = Tokenizer.stems(text);
   if (stems.length === 0) return { branch: '', source: 'NONE', confidence: 0, matched: '' };
   
-  // batch-С‡С‚РµРЅРёРµ evidence + meta РѕРґРЅРёРј РІС‹Р·РѕРІРѕРј
+  // batch-чтение evidence + meta одним вызовом
   const [allEvidence, allMeta] = await Promise.all([DB.getAllEvidence(), DB.getAllMeta()]);
   
-  // 1. USER_OVERRIDE вЂ” РјР°РєСЃРёРјР°Р»СЊРЅС‹Р№ РїСЂРёРѕСЂРёС‚РµС‚
+  // 1. USER_OVERRIDE — максимальный приоритет
   for (const s of stems) {
     const override = UserOverrideService.findOverride(s, allMeta, allEvidence);
     if (override) return override;
   }
-  // РђР±Р±СЂРµРІРёР°С‚СѓСЂС‹ РёС‰СѓС‚СЃСЏ РїРѕ a: РїСЂРµС„РёРєСЃСѓ
+  // Аббревиатуры ищутся по a: префиксу
   const tokens = Tokenizer.tokens(text);
   for (const tok of tokens) {
     const override = UserOverrideService.findOverride(tok.stem, allMeta, allEvidence);
     if (override) return override;
   }
   
-  // 2. SEED (Р±РёРіСЂР°РјРјС‹ + СЃР»РѕРІР° + fuzzy)
+  // 2. SEED (биграммы + слова + fuzzy)
   const seedResult = SeedsClassifier.classify(text);
   if (seedResult && seedResult.confidence >= TUNING.SEED_HIGH_CONFIDENCE) return { ...seedResult, source: 'SEED' };
   
@@ -494,10 +506,10 @@ const Corrections = (() => {
         const c = chains.get(note.id);
         if (c && c.lastBranch !== c.originalBranch) {
           try {
-            // M3-LEARN: override С‡РµСЂРµР· UserOverrideService (Р±РµР· guard)
+            // M3-LEARN: override через UserOverrideService (без guard)
             const now = Date.now();
             const createdStems = await UserOverrideService.override(c.noteText, c.lastBranch, note.id, now, DB);
-            // РЎС‚Р°СЂРѕРµ РѕР±СѓС‡РµРЅРёРµ С‚РѕР¶Рµ СЂР°Р±РѕС‚Р°РµС‚ (РґР»СЏ learned, РЅРѕ guard РѕСЃС‚Р°С‘С‚СЃСЏ)
+            // Старое обучение тоже работает (для learned, но guard остаётся)
             await WordLearningService.onCorrection(c.noteText, c.originalBranch, c.lastBranch, now, c.originalSeedConf, note.id);
             Audit.log({ ts: now, type: 'CORRECT', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
             Audit.log({ ts: now, type: 'BRANCH_CHANGE', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
@@ -510,12 +522,12 @@ const Corrections = (() => {
               await DB.putNote(n);
               await loadNotes();
               await render();
-              // toast СЃ СѓС‡С‘С‚РѕРј Р»РёСЃС‚РѕРІ + undo
+              // toast с учётом листов + undo
               const cur = state.notes.find(x => x.id === note.id);
               if (cur) {
                 const tgt = noteTargetSheet(cur, computeSheets(state.notes));
                 if (tgt !== state.activeSheet) {
-                  toast(`Р—Р°РїРѕРјРЅРёР»: в†’ ${BRANCHES[c.lastBranch]?.name || 'РїСѓСЃС‚Рѕ'} В· РЅР° Р»РёСЃС‚Рµ`, { actionLabel: 'РћС‚РєСЂС‹С‚СЊ', onAction: () => switchSheetTo(tgt), duration: 4000 });
+                  toast(`Запомнил: → ${BRANCHES[c.lastBranch]?.name || 'пусто'} · на листе`, { actionLabel: 'Открыть', onAction: () => switchSheetTo(tgt), duration: 4000 });
                 } else {
                   showOverrideToast(createdStems, c.lastBranch, note.id);
                 }
@@ -536,7 +548,7 @@ function updatePendingUI() {
   const el = document.getElementById('corrPending');
   const n = Corrections.pendingCount();
   if (n > 0) {
-    el.textContent = `РєРѕСЂСЂРµРєС†РёСЏ: ${n} В· ${Math.ceil(TUNING.CORRECTION_DEBOUNCE_MS/1000)}СЃ`;
+    el.textContent = `коррекция: ${n} · ${Math.ceil(TUNING.CORRECTION_DEBOUNCE_MS/1000)}с`;
     el.classList.add('show');
   } else {
     el.classList.remove('show');
@@ -640,8 +652,8 @@ function showCapsuleToast(count, branchKey) {
   clearTimeout(state.capsuleIgnoreTimer);
   const windowMs = getConfigValue(state.mlConfig, 'capsule.ignoreWindowMs');
 
-  toast(`РЎРІРµСЂРЅСѓР» РІ РєР°РїСЃСѓР»Сѓ В· ${count}`, {
-    actionLabel: 'Р Р°Р·РІРµСЂРЅСѓС‚СЊ',
+  toast(`Свернул в капсулу · ${count}`, {
+    actionLabel: 'Развернуть',
     duration: windowMs,
     onAction: () => {
       clearTimeout(state.capsuleIgnoreTimer);
@@ -697,7 +709,7 @@ async function addNote(text) {
       context: ctx, deletedAt: null, schemaVersion: 3
     };
     await DB.putNote(note);
-    // M5-001: РёР·РІР»РµС‡РµРЅРёРµ СЃСѓС‰РЅРѕСЃС‚РµР№ Рё РєРѕРєСѓСЂСЂРµРЅС†РёРё
+    // M5-001: извлечение сущностей и кокурренции
     const entities = extractEntities(trimmed);
     if (entities.length > 0) {
       await DB.putNoteEntities(note.id, entities);
@@ -753,8 +765,8 @@ async function restoreNote(id) {
   n.deletedAt = null;
   await DB.putNote(n);
   Audit.log({ ts: Date.now(), type: 'RESTORE', source: 'ui', result: 'ok', noteId: n.id });
-  // Р’РѕСЃСЃС‚Р°РЅРѕРІР»РµРЅРёРµ РёР· РєРѕСЂР·РёРЅС‹ Рё В«РІРµСЂРЅСѓС‚СЊВ» Р›РёСЃС‚РёРєР° вЂ” РѕРґРЅРѕ Рё С‚Рѕ Р¶Рµ РґРµР№СЃС‚РІРёРµ РґР»СЏ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ:
-  // РіР°СЃРёРј РїРѕРґСЃРєР°Р·РєСѓ, С‡С‚РѕР±С‹ РїРѕРІС‚РѕСЂРЅРѕРµ В«РІРµСЂРЅСѓС‚СЊВ» РЅРµ РґР°Р»Рѕ Р»РѕР¶РЅС‹Р№ UNDO_DELETE.
+  // Восстановление из корзины и «вернуть» Листика — одно и то же действие для пользователя:
+  // гасим подсказку, чтобы повторное «вернуть» не дало ложный UNDO_DELETE.
   hideGirl();
   state.pendingDelete = null;
   await render();
@@ -764,7 +776,7 @@ async function undoDelete() {
   if (!state.pendingDelete) return;
   const id = state.pendingDelete;
   const n = state.notes.find(x => x.id === id);
-  // Р—Р°РјРµС‚РєР° СѓР¶Рµ РЅРµ СѓРґР°Р»РµРЅР° (РµС‘ РІРµСЂРЅСѓР»Рё РёР· РєРѕСЂР·РёРЅС‹) РёР»Рё РёСЃС‡РµР·Р»Р° вЂ” РЅРµ РїРёС€РµРј Р»РѕР¶РЅС‹Р№ UNDO_DELETE.
+  // Заметка уже не удалена (её вернули из корзины) или исчезла — не пишем ложный UNDO_DELETE.
   if (!n || n.deletedAt == null) {
     hideGirl();
     return;
@@ -821,23 +833,23 @@ function formatDue(dueAt) {
 function formatTimeAgo(ts) {
   const diff = Date.now() - ts;
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'С‚РѕР»СЊРєРѕ С‡С‚Рѕ';
-  if (mins < 60) return `${mins} РјРёРЅ РЅР°Р·Р°Рґ`;
+  if (mins < 1) return 'только что';
+  if (mins < 60) return `${mins} мин назад`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} С‡ РЅР°Р·Р°Рґ`;
+  if (hours < 24) return `${hours} ч назад`;
   const days = Math.floor(hours / 24);
-  return `${days} РґРЅ РЅР°Р·Р°Рґ`;
+  return `${days} дн назад`;
 }
 
 function formatTimeUntil(ts) {
   const diff = ts - Date.now();
-  if (diff < 0) return 'РїСЂРѕСЃСЂРѕС‡РµРЅРѕ';
+  if (diff < 0) return 'просрочено';
   const mins = Math.floor(diff / 60000);
-  if (mins < 60) return `С‡РµСЂРµР· ${mins} РјРёРЅ`;
+  if (mins < 60) return `через ${mins} мин`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `С‡РµСЂРµР· ${hours} С‡`;
+  if (hours < 24) return `через ${hours} ч`;
   const days = Math.floor(hours / 24);
-  return `С‡РµСЂРµР· ${days} РґРЅ`;
+  return `через ${days} дн`;
 }
 
 function formatDate(ts) {
@@ -870,17 +882,17 @@ function renderSheetBar(sheets, activeKey) {
     return;
   }
   bar.hidden = false;
-  // Р—Р°РіРѕР»РѕРІРѕРє
+  // Заголовок
   const active = sheets.find(s => s.key === activeKey) || sheets[0];
-  document.getElementById('sheetTitle').textContent = `${active.title} В· ${active.count}`;
-  // РўРѕС‡РєРё
+  document.getElementById('sheetTitle').textContent = `${active.title} · ${active.count}`;
+  // Точки
   const dots = document.getElementById('sheetDots');
   dots.innerHTML = sheets.map(s => {
     const isActive = s.key === activeKey;
     const color = s.key === null ? 'var(--accent)' : `var(--branch-${s.key})`;
-    return `<button class="sheet-dot${isActive ? ' active' : ''}" type="button" data-sheet="${s.key === null ? 'main' : s.key}" style="--dot-color: ${color}" aria-label="${s.title}, Р·Р°РјРµС‚РѕРє: ${s.count}" ${isActive ? 'aria-current="page"' : ''}></button>`;
+    return `<button class="sheet-dot${isActive ? ' active' : ''}" type="button" data-sheet="${s.key === null ? 'main' : s.key}" style="--dot-color: ${color}" aria-label="${s.title}, заметок: ${s.count}" ${isActive ? 'aria-current="page"' : ''}></button>`;
   }).join('');
-  // РЎС‚СЂРµР»РєРё
+  // Стрелки
   const idx = sheets.indexOf(active);
   document.getElementById('sheetPrev').disabled = idx <= 0;
   document.getElementById('sheetNext').disabled = idx >= sheets.length - 1;
@@ -917,7 +929,7 @@ function noteTargetSheet(note, sheets) {
 function notifyIfOtherSheet(note, sheets) {
   const target = noteTargetSheet(note, sheets);
   if (target === state.activeSheet) return;
-  const title = target === null ? 'РіР»Р°РІРЅРѕРј' : `В«${sheetTitle(target)}В»`;
+  const title = target === null ? 'главном' : `«${sheetTitle(target)}»`;
   toast(`Заметка на ${title}`, { actionLabel: 'Открыть', onAction: () => switchSheetTo(target), duration: 4000 });
 }
 
@@ -962,7 +974,7 @@ async function render() {
         if (!prevMl || prevMl.S !== nextMl.S || prevMl.C !== nextMl.C) {
           state.mlHistory = pushHistory(state.mlHistory, nextMl);
         }
-        // РџСЂРѕСЃР°С‡РёРІР°РЅРёРµ: surfaced вЂ” РЅР° Р»РёСЃС‚, РѕСЃС‚Р°Р»СЊРЅРѕРµ вЂ” РєР°РїСЃСѓР»Р° (Р°РєРєРѕСЂРґРµРѕРЅ UI вЂ” РїРѕР·Р¶Рµ)
+        // Просачивание: surfaced — на лист, остальное — капсула (аккордеон UI — позже)
                 const openCountBefore = open.length;
             const { surfaced, capsule } = partitionNotes(open, {
           S_struct: state.S_struct ?? 0.5,
@@ -995,7 +1007,7 @@ async function render() {
   });
   closed.sort((a,b) => b.completedAt - a.completedAt);
 
-  // В«РџСЂРѕСЃСЂРѕС‡РµРЅРѕВ»: РЅР° РіР»Р°РІРЅРѕРј РіР»РѕР±Р°Р»СЊРЅРѕРµ, РЅР° Р»РёСЃС‚Рµ РІРµС‚РєРё вЂ” С‚РѕР»СЊРєРѕ РµС‘
+  // «Просрочено»: на главном глобальное, на листе ветки — только её
   let overdue, rest;
   if (activeKey === null) {
     const allOpen = allSheet.filter(n => n.completedAt === null);
@@ -1020,22 +1032,22 @@ async function render() {
   const sheetEmpty = sheet.length === 0 && overdue.length === 0;
   if (sheetEmpty) {
     if (activeKey === null && sheets.length > 1 && state.notes.some(n => !n.deletedAt && n.completedAt == null)) {
-      html += `<div class="empty"><div class="greeting">РќР° РіР»Р°РІРЅРѕРј РїСѓСЃС‚Рѕ.</div>Р’СЃС‘ СЂР°Р·Р»РѕР¶РµРЅРѕ РїРѕ Р»РёСЃС‚Р°Рј вЂ” РїРѕР»РёСЃС‚Р°Р№ РІРЅРёР·Сѓ.</div>`;
+      html += `<div class="empty"><div class="greeting">На главном пусто.</div>Всё разложено по листам — полистай внизу.</div>`;
     } else if (activeKey !== null) {
       html += `<div class="empty"><div class="greeting">На этом листе пусто.</div>Заметки вернутся, когда ветка снова разрастётся.</div>`;
     } else {
-      html += `<div class="empty"><div class="greeting">Р–РґСѓ Р·Р°РґР°С‡Рё.</div>Р›РёСЃС‚ РѕС‚РєСЂС‹С‚, РјРµСЃС‚Р° РјРЅРѕРіРѕ.</div>`;
+      html += `<div class="empty"><div class="greeting">Жду задачи.</div>Лист открыт, места много.</div>`;
     }
   } else {
     if (overdue.length > 0) {
-          html += `<div class="overdue-block" id="overdueBlock"><div class="overdue-head" id="overdueHead"><span>РџСЂРѕСЃСЂРѕС‡РµРЅРѕ В· ${overdue.length}</span><span class="chev">вЂє</span></div><div id="overdueBody"></div></div>`;
+          html += `<div class="overdue-block" id="overdueBlock"><div class="overdue-head" id="overdueHead"><span>Просрочено · ${overdue.length}</span><span class="chev">›</span></div><div id="overdueBody"></div></div>`;
         }
         if (capsule) {
               const isOpen = state.capsuleUi.open && state.capsuleUi.branchKey === activeKey;
               html += `<div class="capsule" id="capsuleBlock" data-branch="${activeKey ?? ''}">`;
               html += `<div class="capsule-head" data-action="toggle-capsule">`;
-              html += `<span>РљР°РїСЃСѓР»Р° В· ${capsule.count}</span>`;
-              html += `<span class="chev ${isOpen ? 'open' : ''}">вЂє</span>`;
+              html += `<span>Капсула · ${capsule.count}</span>`;
+              html += `<span class="chev ${isOpen ? 'open' : ''}">›</span>`;
               html += `</div>`;
               if (isOpen) {
                 html += `<div class="capsule-body">`;
@@ -1053,7 +1065,7 @@ async function render() {
               }
               html += `</div>`;
             }
-    // Р”Р°Р№РґР¶РµСЃС‚: С‚РѕР»СЊРєРѕ РЅР° РіР»Р°РІРЅРѕРј
+    // Дайджест: только на главном
     if (activeKey === null) {
       const alertNotes = overdue.length > 0 || rest.some(n => DueStateCalculator.of(n, now) === DueState.DUE_TODAY);
       if (alertNotes) {
@@ -1083,7 +1095,7 @@ async function render() {
               for (const nid of showIds) {
                 const n = allUrgent.find(x => x.id === nid);
                 if (n) {
-                  html += `<div class="digest-item" data-id="${escapeHtml(nid)}"><span>В· ${escapeHtml(n.text)}</span></div>`;
+                  html += `<div class="digest-item" data-id="${escapeHtml(nid)}"><span>· ${escapeHtml(n.text)}</span></div>`;
                 }
               }
               if (extra) html += `<div class="digest-item">${extra}</div>`;
@@ -1171,7 +1183,7 @@ function renderNote(n, now) {
   const dueState = DueStateCalculator.of(n, now);
   const dueLabel = n.dueAt ? formatDue(n.dueAt) : null;
   let dueHtml = '';
-  if (dueLabel && !closed) dueHtml = `<div class="note-due ${isOverdue(dueState) ? 'overdue' : ''}">РґРѕ ${dueLabel}</div>`;
+  if (dueLabel && !closed) dueHtml = `<div class="note-due ${isOverdue(dueState) ? 'overdue' : ''}">до ${dueLabel}</div>`;
   
   // €‘ЏђЂ‚‹…ЌЋ: Ї®¤ЇЁ±ј ±°®Є  ¦Ё§­Ё ў ¤Ё Ј­®±ІЁЄҐ
   let lifetimeHtml = '';
@@ -1188,7 +1200,7 @@ function renderNote(n, now) {
       now,
       classes: { completed: 'closed' },
       swipeBg: true,
-      swipeBgText: (x) => (x.completedAt != null ? 'СЃРЅСЏС‚СЊ' : 'РІС‹РїРѕР»РЅРµРЅРѕ'),
+      swipeBgText: (x) => (x.completedAt != null ? 'снять' : 'выполнено'),
       branch: true,
       branchStyleFn: branchStyle,
       bodyWrap: true,
@@ -1198,33 +1210,33 @@ function renderNote(n, now) {
   }
 
 function renderDeleted(n) {
-  return `<div class="note deleted" data-deleted-id="${escapeHtml(n.id)}"><div class="note-branch" style="${branchStyle(n.branch)}"></div><div class="note-body"><div class="note-text">${escapeHtml(n.text)}</div><div class="note-trash-actions"><span class="note-trash-hint">РІ РєРѕСЂР·РёРЅРµ РґРѕ РїРѕР»СѓРЅРѕС‡Рё</span><button class="note-restore" data-restore="${escapeHtml(n.id)}">РІРµСЂРЅСѓС‚СЊ</button></div></div></div>`;
+  return `<div class="note deleted" data-deleted-id="${escapeHtml(n.id)}"><div class="note-branch" style="${branchStyle(n.branch)}"></div><div class="note-body"><div class="note-text">${escapeHtml(n.text)}</div><div class="note-trash-actions"><span class="note-trash-hint">в корзине до полуночи</span><button class="note-restore" data-restore="${escapeHtml(n.id)}">вернуть</button></div></div></div>`;
 }
 
 function attachNoteHandlers() {
   document.querySelectorAll('.note:not(.deleted)').forEach(el => {
     const id = el.dataset.id;
 
-    // в”Ђв”Ђ РљР°СЃР°РЅРёРµ в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ── Касание ──────────────────────────────────────────────────────────
     let startX = 0, startY = 0, dxRaw = 0, dyRaw = 0;
     let tapStart = 0, longPressed = false, touchTimer = null;
     let multi = false, lastTouchTs = 0;
     const clearTouchTimer = () => { if (touchTimer) { clearTimeout(touchTimer); touchTimer = null; } };
     const resetTouch = () => { dxRaw = 0; dyRaw = 0; longPressed = false; };
-    // РџРѕСЃР»Рµ touchend Р±СЂР°СѓР·РµСЂ С€Р»С‘С‚ compatibility mouse events (mousedown в†’ mouseup в†’ click)
-    // Рё click. РћСЃРЅРѕРІРЅР°СЏ Р·Р°С‰РёС‚Р° вЂ” preventDefault РІ touchend; guard РЅРёР¶Рµ СЃС‚СЂР°С…СѓРµС‚,
-    // РµСЃР»Рё compat-СЃРѕР±С‹С‚РёРµ РІСЃС‘ Р¶Рµ РїСЂРёС€Р»Рѕ (Safari/СЃС‚Р°СЂС‹Рµ Chrome).
+    // После touchend браузер шлёт compatibility mouse events (mousedown → mouseup → click)
+    // и click. Основная защита — preventDefault в touchend; guard ниже страхует,
+    // если compat-событие всё же пришло (Safari/старые Chrome).
     const isCompatMouse = e =>
       (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) || Date.now() - lastTouchTs < 700;
 
     el.addEventListener('touchstart', e => {
       lastTouchTs = Date.now();
       // Касание заметки больше не порождает click (touchend гасит compatibility
-      // СЃРѕР±С‹С‚РёСЏ), РїРѕСЌС‚РѕРјСѓ РѕС‚РєСЂС‹С‚РѕРµ РјРµРЅСЋ Р·Р°РєСЂС‹РІР°РµРј Р·РґРµСЃСЊ вЂ” РґРѕ С„РёРєСЃР° СЌС‚Рѕ РґРµР»Р°Р»
-      // document-click. РџРѕРІРµРґРµРЅРёРµ С‚Рѕ Р¶Рµ: С‚Р°Рї РјРёРјРѕ РјРµРЅСЋ РµРіРѕ Р·Р°РєСЂС‹РІР°РµС‚.
+      // события), поэтому открытое меню закрываем здесь — до фикса это делал
+      // document-click. Поведение то же: тап мимо меню его закрывает.
       const openMenu = document.getElementById('branchMenu');
       if (openMenu.classList.contains('visible')) openMenu.classList.remove('visible');
-      if (e.touches.length !== 1) {          // РІС‚РѕСЂРѕР№ РїР°Р»РµС†: Р¶РµСЃС‚ РѕС‚РјРµРЅСЏРµРј, РјРµРЅСЋ РЅРµ РѕС‚РєСЂС‹РІР°РµРј
+      if (e.touches.length !== 1) {          // второй палец: жест отменяем, меню не открываем
         clearTouchTimer();
         multi = true;
         return;
@@ -1241,13 +1253,13 @@ function attachNoteHandlers() {
     el.addEventListener('touchmove', e => {
       lastTouchTs = Date.now();
       // Мультитач: второй палец мог лечь вне заметки, поэтому проверяем число
-      // РєР°СЃР°РЅРёР№, Р° РЅРµ С‚Рѕ, РїРѕРїР°Р» Р»Рё РѕРЅ РІ СЌС‚РѕС‚ СЌР»РµРјРµРЅС‚. Р–РµСЃС‚ РѕС‚РјРµРЅСЏРµРј.
+      // касаний, а не то, попал ли он в этот элемент. Жест отменяем.
       if (e.touches.length !== 1) { clearTouchTimer(); multi = true; return; }
       dxRaw = e.touches[0].clientX - startX;
       dyRaw = e.touches[0].clientY - startY;
       const ax = Math.abs(dxRaw), ay = Math.abs(dyRaw);
       if (ax > GESTURE.MOVE_THRESHOLD || ay > GESTURE.MOVE_THRESHOLD) clearTouchTimer();
-      // РЎРІР°Р№Рї РІР»РµРІРѕ вЂ” РїРѕРґСЃРєР°Р·РєР° В«РІС‹РїРѕР»РЅРµРЅРѕ/СЃРЅСЏС‚СЊВ»; РІРїСЂР°РІРѕ Рё РІРµСЂС‚РёРєР°Р»СЊ РЅРёС‡РµРіРѕ РЅРµ РґРµР»Р°СЋС‚.
+      // Свайп влево — подсказка «выполнено/снять»; вправо и вертикаль ничего не делают.
       if (dxRaw < -GESTURE.MOVE_THRESHOLD && ax > ay) {
         el.classList.add('swiping');
         el.style.transform = `translateX(${Math.max(dxRaw, -GESTURE.SWIPE_MAX)}px)`;
@@ -1258,13 +1270,13 @@ function attachNoteHandlers() {
     }, { passive: true });
 
     el.addEventListener('touchend', e => {
-      // preventDefault РЅР° touchend РѕС‚РјРµРЅСЏРµС‚ compatibility mouse events Рё click:
-      // Р±РµР· РЅРµРіРѕ С‚Р°Рї РґР°С‘С‚ РґРІРѕР№РЅРѕР№ toggle, Р° long-press С‚СѓС‚ Р¶Рµ Р·Р°РєСЂС‹РІР°РµС‚ РјРµРЅСЋ.
+      // preventDefault на touchend отменяет compatibility mouse events и click:
+      // без него тап даёт двойной toggle, а long-press тут же закрывает меню.
       e.preventDefault();
       lastTouchTs = Date.now();
       clearTouchTimer();
       // Мультитач: второй палец вне заметки тоже считается. Пока на экране
-      // РѕСЃС‚Р°С‘С‚СЃСЏ РїР°Р»РµС† вЂ” Р¶РµСЃС‚ РЅРµ Р·Р°РІРµСЂС€Р°РµРј Рё РЅРµ РїРµСЂРµРєР»СЋС‡Р°РµРј Р·Р°РјРµС‚РєСѓ.
+      // остаётся палец — жест не завершаем и не переключаем заметку.
       if (multi || e.touches.length > 0) {
         el.classList.remove('swiping');
         el.style.transform = '';
@@ -1275,7 +1287,7 @@ function attachNoteHandlers() {
       el.classList.remove('swiping');
       el.style.transform = '';
       resetTouch();
-      // РўРѕР»СЊРєРѕ РІС‹РїРѕР»РЅРµРЅРёРµ/СЃРЅСЏС‚РёРµ. РЈРґР°Р»РµРЅРёРµ РёР· РєР°СЃР°РЅРёР№ РЅРµРІРѕР·РјРѕР¶РЅРѕ.
+      // Только выполнение/снятие. Удаление из касаний невозможно.
       if (action === 'toggle') toggleNote(id);
     }, { passive: false });
 
@@ -1288,14 +1300,14 @@ function attachNoteHandlers() {
       resetTouch();
     });
 
-    // в”Ђв”Ђ РњС‹С€СЊ в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ── Мышь ─────────────────────────────────────────────────────────────
     let mouseDown = false, mouseStartX = 0, mouseStartY = 0;
     let mouseMoved = false, mouseLong = false, mouseTimer = null, mouseTapStart = 0;
     const clearMouseTimer = () => { if (mouseTimer) { clearTimeout(mouseTimer); mouseTimer = null; } };
 
     el.addEventListener('mousedown', e => {
-      if (isCompatMouse(e)) return;             // compatibility-СЃРѕР±С‹С‚РёРµ РїРѕСЃР»Рµ РєР°СЃР°РЅРёСЏ
-      if (e.button !== 0) return;               // РџРљРњ Рё СЃСЂРµРґРЅСЏСЏ РєРЅРѕРїРєР° РІ Р¶РµСЃС‚Р°С… РЅРµ СѓС‡Р°СЃС‚РІСѓСЋС‚
+      if (isCompatMouse(e)) return;             // compatibility-событие после касания
+      if (e.button !== 0) return;               // ПКМ и средняя кнопка в жестах не участвуют
       mouseDown = true;
       mouseStartX = e.clientX; mouseStartY = e.clientY;
       mouseMoved = false; mouseLong = false;
@@ -1322,11 +1334,11 @@ function attachNoteHandlers() {
       mouseDown = false;
       const wasLong = mouseLong;
       const action = resolveMouseAction({ button: 0, moved: mouseMoved, durationMs: Date.now() - mouseTapStart, longPressed: wasLong });
-      // РћС‚РїСѓСЃРєР°РЅРёРµ РїРѕСЃР»Рµ long-press: click СЃ target = Р·Р°РјРµС‚РєР° РЅРµ РґРѕР»Р¶РµРЅ Р·Р°РєСЂС‹С‚СЊ
-      // РјРµРЅСЋ, СЃРєРѕР»СЊРєРѕ Р±С‹ РЅРё РґР»РёР»РѕСЃСЊ СѓРґРµСЂР¶Р°РЅРёРµ (M-1).
+      // Отпускание после long-press: click с target = заметка не должен закрыть
+      // меню, сколько бы ни длилось удержание (M-1).
       if (wasLong) suppressMenuClickUntil = Date.now() + 150;
       mouseMoved = false; mouseLong = false;
-      // РџРµСЂРµС‚Р°СЃРєРёРІР°РЅРёРµ РјС‹С€СЊСЋ Рё РџРљРњ РґРѕ СЃСЋРґР° РЅРµ РґРѕС…РѕРґСЏС‚; СѓРґР°Р»РµРЅРёСЏ Р·РґРµСЃСЊ РЅРµС‚.
+      // Перетаскивание мышью и ПКМ до сюда не доходят; удаления здесь нет.
       if (action === 'toggle') toggleNote(id);
     });
 
@@ -1336,8 +1348,8 @@ function attachNoteHandlers() {
     });
 
     el.addEventListener('contextmenu', e => {
-      e.preventDefault();                       // РЅР°С‚РёРІРЅРѕРµ РјРµРЅСЋ РЅРµ РЅСѓР¶РЅРѕ РЅРё РЅР° РјС‹С€Рё, РЅРё РЅР° С‚Р°С‡Рµ
-      if (isCompatMouse(e)) return;             // РјРµРЅСЋ СѓР¶Рµ РѕС‚РєСЂС‹С‚Рѕ touch-РІРµС‚РєРѕР№
+      e.preventDefault();                       // нативное меню не нужно ни на мыши, ни на таче
+      if (isCompatMouse(e)) return;             // меню уже открыто touch-веткой
       clearMouseTimer();
       mouseLong = true;
       openBranchMenu(id, e.clientX, e.clientY);
@@ -1345,10 +1357,10 @@ function attachNoteHandlers() {
   });
 }
 
-// РџРѕРґР°РІР»РµРЅРёРµ В«РєР»РёРєР°-С…РІРѕСЃС‚Р°В» РѕС‚РєСЂС‹РІР°СЋС‰РµРіРѕ Р¶РµСЃС‚Р° (СЃРёРЅС‚РµС‚РёС‡РµСЃРєРёР№ click РїРѕСЃР»Рµ
-// long-press/contextmenu). РџСЂРёРІСЏР·Р°РЅРѕ Рє Р¶РµСЃС‚Сѓ, Р° РЅРµ Рє СЃРєРѕР»СЊР·СЏС‰РµРјСѓ РѕРєРЅСѓ:
-// РїРѕСЃР»Рµ РѕС‚РєСЂС‹С‚РёСЏ РјРµРЅСЋ РіР°СЃРёС‚СЃСЏ С‚РѕР»СЊРєРѕ Р±Р»РёР¶Р°Р№С€РёР№ click, Р° РѕСЃРѕР·РЅР°РЅРЅС‹Р№ С‚Р°Рї
-// РїРѕ РїСѓРЅРєС‚Сѓ С‡РµСЂРµР· 150+ РјСЃ РїСЂРѕС…РѕРґРёС‚.
+// Подавление «клика-хвоста» открывающего жеста (синтетический click после
+// long-press/contextmenu). Привязано к жесту, а не к скользящему окну:
+// после открытия меню гасится только ближайший click, а осознанный тап
+// по пункту через 150+ мс проходит.
 let suppressMenuClickUntil = 0;
 
 function openBranchMenu(noteId, x, y) {
@@ -1358,12 +1370,12 @@ function openBranchMenu(noteId, x, y) {
   const menu = document.getElementById('branchMenu');
   const statuses = branchStatuses(state.notes, BRANCH_KEYS, Date.now())
     .sort((a, b) => Number(a.sleeping) - Number(b.sleeping) || (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
-  menu.innerHTML = `<div class="branch-menu-item edit" data-action="edit"><span class="branch-menu-swatch" style="background: var(--muted); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">вњЋ</span><span>РР·РјРµРЅРёС‚СЊ С‚РµРєСЃС‚</span></div>
-    <div class="branch-menu-item" data-action="share"><span class="branch-menu-swatch" style="background: var(--accent); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">в†—</span><span>РџРѕРґРµР»РёС‚СЊСЃСЏ</span></div>`
+  menu.innerHTML = `<div class="branch-menu-item edit" data-action="edit"><span class="branch-menu-swatch" style="background: var(--muted); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">✎</span><span>Изменить текст</span></div>
+    <div class="branch-menu-item" data-action="share"><span class="branch-menu-swatch" style="background: var(--accent); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">↗</span><span>Поделиться</span></div>`
     + statuses.map(({ key: k, sleeping }) => {
     const isCurrent = note.branch === k;
     const tail = isCurrent
-      ? '<span style="margin-left:auto">вњ“</span>'
+      ? '<span style="margin-left:auto">✓</span>'
       : (sleeping ? '<span class="branch-sleep">спит</span>' : '');
     return `<div class="branch-menu-item ${isCurrent?'current':''} ${sleeping?'sleeping':''}" data-branch="${k}"><div class="branch-menu-swatch" style="${branchStyle(k)}"></div><span>${BRANCHES[k].name}</span>${tail}</div>`;
   }).join('') + `<div class="branch-menu-item clear" data-branch="">× Убрать ветку</div>`
@@ -1455,10 +1467,10 @@ function startEdit(id) {
 typeof document !== 'undefined' && document.addEventListener('click', e => {
   const menu = document.getElementById('branchMenu');
   if (!menu.classList.contains('visible')) return;
-  // Р“Р°СЃРёРј С‚РѕР»СЊРєРѕ click-С…РІРѕСЃС‚ РѕС‚РєСЂС‹РІР°СЋС‰РµРіРѕ Р¶РµСЃС‚Р° (СЃРёРЅС‚РµС‚РёС‡РµСЃРєРёР№ click РїРѕСЃР»Рµ
-  // long-press/РџРљРњ). РџРѕРґР°РІР»РµРЅРёРµ РєРѕСЂРѕС‚РєРѕРµ Рё РїСЂРёРІСЏР·Р°РЅРѕ Рє Р¶РµСЃС‚Сѓ, РїРѕСЌС‚РѕРјСѓ С‚Р°Рї
-  // РїРѕ РїСѓРЅРєС‚Сѓ РјРµРЅСЋ С‡РµСЂРµР· 150+ РјСЃ СЃСЂР°Р±Р°С‚С‹РІР°РµС‚ (M-2), Р° РєР»РёРє РІРЅРµ РјРµРЅСЋ вЂ”
-  // Р·Р°РєСЂС‹РІР°РµС‚ РµС‘ (M-1).
+  // Гасим только click-хвост открывающего жеста (синтетический click после
+  // long-press/ПКМ). Подавление короткое и привязано к жесту, поэтому тап
+  // по пункту меню через 150+ мс срабатывает (M-2), а клик вне меню —
+  // закрывает её (M-1).
   if (Date.now() < suppressMenuClickUntil) { e.stopPropagation(); e.preventDefault(); return; }
   if (!menu.contains(e.target)) menu.classList.remove('visible');
 }, true);
@@ -1669,16 +1681,16 @@ const Monitor = (() => {
           <div class="ml-row"><span>C_tension</span><b>${fmt(data.C_tension)}</b></div>
           <div class="ml-row"><span>moodBias</span><b>${fmt(data.moodBias, 1)}</b></div>
           <div class="ml-row"><span>ΔH ветки</span><b>${fmt(data.deltaH, 1)}°</b></div>
-          <div class="ml-row"><span>РљР°РїСЃСѓР»Р°</span><b>${data.capsuleCount}</b></div>
+          <div class="ml-row"><span>Капсула</span><b>${data.capsuleCount}</b></div>
           <div class="ml-row"><span>События</span><b>${data.eventsCount}</b></div>
-          <div class="ml-row"><span>РџРѕСЃР»РµРґРЅСЏСЏ РЅР°РіСЂР°РґР°</span><b>${fmt(data.lastReward, 2)}</b></div>
+          <div class="ml-row"><span>Последняя награда</span><b>${fmt(data.lastReward, 2)}</b></div>
           <div class="ml-row"><span>θ surface</span><b>${fmt(data.config.thetaSurface, 2)}</b></div>
-          <div class="ml-row"><span>О±</span><b>${fmt(data.config.alpha, 2)}</b></div>
-        <div class="ml-row"><span>РљР°Р»РёР±СЂРѕРІРєР°</span><b>${calCount === 0 ? 'Р±РµР· РёР·РјРµРЅРµРЅРёР№' : `${calCount} РїСЂР°РІРє.`}</b></div>
-          <div class="ml-row"><span>РћР±СѓС‡РµРЅРёРµ В· Р·Р°РїРёСЃРµР№</span><b>${train.total}</b></div>
+          <div class="ml-row"><span>α</span><b>${fmt(data.config.alpha, 2)}</b></div>
+        <div class="ml-row"><span>Калибровка</span><b>${calCount === 0 ? 'без изменений' : `${calCount} правк.`}</b></div>
+          <div class="ml-row"><span>Обучение · записей</span><b>${train.total}</b></div>
           <div class="ml-row"><span>‘°Ґ¤­її ­ Ј° ¤ </span><b>${train.avgReward.toFixed(3)}</b></div>
           <div class="ml-row"><span>Средняя О±</span><b>${train.avgAlpha.toFixed(3)}</b></div>
-          <div class="ml-row"><span>РљРѕРЅС‚РµРєСЃС‚РѕРІ Р±Р°РЅРґРёС‚Р°</span><b>${banditCtx}</b></div>
+          <div class="ml-row"><span>Контекстов бандита</span><b>${banditCtx}</b></div>
           <div class="ml-row"><span>Р‘Р°РЅРґРёС‚ РІРєР»СЋС‡С‘РЅ</span><b>${data.banditEngaged ? 'да' : 'нет'}</b></div>
           <div class="ml-row"><span>‘®Ў»ІЁ© ¤® ўЄ«ѕ·Ґ­Ёї</span><b>${data.banditEventsRemaining}</b></div>
           <div class="ml-spark">
@@ -1745,15 +1757,15 @@ const Monitor = (() => {
           <span class="k">${b.name}:</span> <span class="v">${count}</span>
         </div>`;
       }).join('')}
-      ${(byBranch[''] || 0) > 0 ? `<div class="mon-item" style="border-left-color:var(--branch-none)"><span class="k">Р±РµР· РІРµС‚РєРё:</span> <span class="v">${byBranch['']}</span></div>` : ''}
-      <div class="mon-section-title">РћР±СѓС‡РµРЅРёРµ</div>
+      ${(byBranch[''] || 0) > 0 ? `<div class="mon-item" style="border-left-color:var(--branch-none)"><span class="k">без ветки:</span> <span class="v">${byBranch['']}</span></div>` : ''}
+      <div class="mon-section-title">Обучение</div>
       <div class="mon-item">
         <div class="mon-section-title">‘«®ў  ў ±«®ў °Ґ:</span> <span class="v">${meta.length}</span><br>
-        <span class="k">CONFIRMED:</span> <span class="v">${meta.filter(m => m.state === 'CONFIRMED' && !m.userCurated).length}</span> В· 
-        <span class="k">PROVISIONAL:</span> <span class="v">${meta.filter(m => m.state === 'PROVISIONAL' && !m.userCurated).length}</span> В· 
-        <span class="k">CANDIDATE:</span> <span class="v">${meta.filter(m => m.state === 'CANDIDATE' && !m.userCurated).length}</span> В· 
+        <span class="k">CONFIRMED:</span> <span class="v">${meta.filter(m => m.state === 'CONFIRMED' && !m.userCurated).length}</span> · 
+        <span class="k">PROVISIONAL:</span> <span class="v">${meta.filter(m => m.state === 'PROVISIONAL' && !m.userCurated).length}</span> · 
+        <span class="k">CANDIDATE:</span> <span class="v">${meta.filter(m => m.state === 'CANDIDATE' && !m.userCurated).length}</span> · 
         <span class="k">OVERRIDE:</span> <span class="v" style="color:#6d28d9">${meta.filter(m => m.userCurated).length}</span><br>
-        <span class="k">Evidence Р·Р°РїРёСЃРµР№:</span> <span class="v">${evidence.length}</span>
+        <span class="k">Evidence записей:</span> <span class="v">${evidence.length}</span>
       </div>
       <div class="mon-section-title">‘Ё±ІҐ¬ </div>
       <div class="mon-item">
@@ -1789,14 +1801,14 @@ const Monitor = (() => {
         const b = BRANCHES[n.branch] || { name: '?', color: 'var(--branch-none)' };
         return `<div class="mon-item" style="border-left-color:${b.color}">
           <div style="margin-bottom:4px"><strong>${escapeHtml(n.text)}</strong></div>
-          <span class="k">id:</span> <span class="v">${escapeHtml(String(n.id).slice(0,8))}вЂ¦</span> В· 
+          <span class="k">id:</span> <span class="v">${escapeHtml(String(n.id).slice(0,8))}…</span> · 
           <span class="k">ветка:</span> <span class="v">${b.name}</span> · 
           <span class="k">src:</span> <span class="v">${n.branchSource || '?'}</span> · 
           <span class="k">conf:</span> <span class="v">${(n.branchConfidence || 0).toFixed(2)}</span><br>
           ${n.dueAt ? `<span class="k">срок:</span> <span class="v" style="color:${stateColor}">${formatDue(n.dueAt)} [${state}]</span> · ` : ''}
           <span class="k">соз:</span> <span class="v">${new Date(n.createdAt).toLocaleString('ru-RU')}</span>
-          ${n.completedAt ? ` В· <span class="v" style="color:#047857">вњ“ ${new Date(n.completedAt).toLocaleTimeString('ru-RU')}</span>` : ''}
-          ${n.correctionCount ? ` В· <span class="k">corr:</span> <span class="v">${n.correctionCount}</span>` : ''}
+          ${n.completedAt ? ` · <span class="v" style="color:#047857">✓ ${new Date(n.completedAt).toLocaleTimeString('ru-RU')}</span>` : ''}
+          ${n.correctionCount ? ` · <span class="k">corr:</span> <span class="v">${n.correctionCount}</span>` : ''}
         </div>`;
       }).join('')}
     `;
@@ -1840,9 +1852,9 @@ const Monitor = (() => {
             <span class="tag ${tagClass}">${m.state}</span>
             <strong>${escapeHtml(m.stem)}</strong>
             ${m.userCurated ? '<span class="tag" style="background:rgba(139,92,246,0.15);color:#6d28d9">user</span>' : ''}
-            ${isOverride ? `<button class="mon-forget-btn" data-forget-stem="${escapeHtml(m.stem)}" title="Р—Р°Р±С‹С‚СЊ">вњ•</button>` : ''}
+            ${isOverride ? `<button class="mon-forget-btn" data-forget-stem="${escapeHtml(m.stem)}" title="Забыть">✕</button>` : ''}
             <br>
-            <span class="k">Р·Р°РјРµС‚РѕРє:</span> <span class="v">${m.distinctNotes}</span> В· 
+            <span class="k">заметок:</span> <span class="v">${m.distinctNotes}</span> · 
             <span class="k">evidence:</span> <span class="v">{${details}}</span>
           </div>`;
         }).join('')}
@@ -1851,12 +1863,12 @@ const Monitor = (() => {
 
     body.innerHTML = `
       <div class="mon-stat-grid">
-        <div class="mon-stat"><div class="mon-stat-v">${meta.length}</div><div class="mon-stat-l">СЃР»РѕРІ</div></div>
+        <div class="mon-stat"><div class="mon-stat-v">${meta.length}</div><div class="mon-stat-l">слов</div></div>
         <div class="mon-stat"><div class="mon-stat-v">${evidence.length}</div><div class="mon-stat-l">evidence</div></div>
         <div class="mon-stat"><div class="mon-stat-v" style="color:#059669">${confirmed.length}</div><div class="mon-stat-l">CONFIRMED</div></div>
         <div class="mon-stat"><div class="mon-stat-v" style="color:#b45309">${provisional.length}</div><div class="mon-stat-l">PROVISIONAL</div></div>
         <div class="mon-stat"><div class="mon-stat-v" style="color:var(--muted)">${candidate.length}</div><div class="mon-stat-l">CANDIDATE</div></div>
-        <div class="mon-stat"><div class="mon-stat-v" style="color:var(--accent)">${confirmed.length + provisional.length}</div><div class="mon-stat-l">РС‚РѕРіРѕ РѕР±СѓС‡РµРЅРѕ</div></div>
+        <div class="mon-stat"><div class="mon-stat-v" style="color:var(--accent)">${confirmed.length + provisional.length}</div><div class="mon-stat-l">Итого обучено</div></div>
       </div>
       <div class="mon-filter">
         ${filterStates.map(f => `<button class="mon-filter-btn ${currentFilter === f ? 'active' : ''}" data-learning-filter="${f}">${f}${f !== 'ALL' ? ` (${meta.filter(m => m.state === f).length})` : ''}</button>`).join('')}
@@ -1873,7 +1885,7 @@ const Monitor = (() => {
               <strong>${escapeHtml(m.stem)}</strong>
               ${m.userCurated ? '<span class="tag" style="background:rgba(139,92,246,0.15);color:#6d28d9">user</span>' : ''}
               <br>
-              <span class="k">Р·Р°РјРµС‚РѕРє:</span> <span class="v">${m.distinctNotes}</span> В· 
+              <span class="k">заметок:</span> <span class="v">${m.distinctNotes}</span> · 
               <span class="k">evidence:</span> <span class="v">{${details}}</span>
             </div>`;
           }).join('')}
@@ -1889,7 +1901,7 @@ const Monitor = (() => {
     document.querySelectorAll('[data-learning-filter]').forEach(btn => {
       btn.onclick = () => setFilter(btn.dataset.learningFilter);
     });
-    // M3-LEARN: РєРЅРѕРїРєР° В«Р—Р°Р±С‹С‚СЊВ» РґР»СЏ override
+    // M3-LEARN: кнопка «Забыть» для override
     document.querySelectorAll('[data-forget-stem]').forEach(btn => {
       btn.onclick = async () => {
         const stem = btn.dataset.forgetStem;
@@ -1899,7 +1911,7 @@ const Monitor = (() => {
             await DB.deleteEvidence([e.stem, e.branch]);
           }
           await DB.deleteMeta(stem);
-          toast(`Override Р·Р°Р±С‹С‚: ${stem}`);
+          toast(`Override забыт: ${stem}`);
           renderTab();
         } catch (err) {
           Audit.error('db', err, { action: 'forgetOverride' });
@@ -1949,7 +1961,7 @@ const Monitor = (() => {
         const time = new Date(l.ts).toLocaleString('ru-RU');
         let details = '';
         if (l.type === 'CREATE') details = `<span class="k">текст:</span> <span class="v">${escapeHtml(l.text || '?')}</span> В· <span class="k">ветка:</span> <span class="v">${l.branch || '?'}</span>`;
-        else if (l.type === 'CORRECT') details = `<span class="k">${l.from} в†’ ${l.to}</span>`;
+        else if (l.type === 'CORRECT') details = `<span class="k">${l.from} → ${l.to}</span>`;
         else details = `<span class="k">noteId:</span> <span class="v">${escapeHtml(String(l.noteId || '').slice(0,8))}</span>`;
         return `<div class="mon-item">
           <span class="tag ${tagClass}">${l.type}</span>
@@ -2015,7 +2027,7 @@ const Monitor = (() => {
       }
       if (typeof navigator.share === 'function') {
         try {
-          await navigator.share({ title: 'Р–РёРІРѕР№ Р±Р»РѕРєРЅРѕС‚ вЂ” Р°СѓРґРёС‚', text: json });
+          await navigator.share({ title: 'Живой блокнот — аудит', text: json });
           Audit.log({ type: 'EXPORT_AUDIT', source: 'export', result: 'ok', details: { method: 'share' } });
           return;
         } catch (e) {
@@ -2096,7 +2108,7 @@ const Monitor = (() => {
             toast('Ошибка разбора файла: ' + (err.message || String(err)));
             return;
           }
-          // Р’Р°Р»РёРґР°С†РёСЏ СЃ РїРѕРјРѕС‰СЊСЋ import-РјРѕРґСѓР»СЏ
+          // Валидация с помощью import-модуля
           const { validateImport, validateExport } = await import('./import.js');
           let importContent, importCounts;
           const manifestValidation = validateExport(data);
@@ -2163,7 +2175,7 @@ const Monitor = (() => {
       }
     };
 
-    // Р’РѕСЃСЃС‚Р°РЅРѕРІР»РµРЅРёРµ Р±СЌРєР°РїР°
+    // Восстановление бэкапа
     body.querySelectorAll('[data-restore-id]').forEach(btn => {
       btn.onclick = async () => {
         const id = Number(btn.dataset.restoreId);
@@ -2237,7 +2249,7 @@ const Monitor = (() => {
       });
       downloadJSON(data, 'livenotepad-full');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { notes: data.counts.notes, evidence: data.counts.evidence, meta: data.counts.meta, logs: data.counts.logs }, mode: 'all' });
-      toast('РџРѕР»РЅС‹Р№ СЌРєСЃРїРѕСЂС‚ СЃРѕС…СЂР°РЅС‘РЅ');
+      toast('Полный экспорт сохранён');
     } catch (e) { Audit.error('export', e, { action: 'exportAll' }); toast('Ошибка: ' + e.message); }
   }
 
@@ -2301,7 +2313,7 @@ const Monitor = (() => {
         if (!confirm('Предупреждения импорта:\n' + allWarnings.join('\n') + '\n\nПродолжить?')) return;
       }
 
-      // Р’С‹С‡РёСЃР»СЏРµРј fileHash РґР»СЏ IMPORT СЃРѕР±С‹С‚РёСЏ
+      // Вычисляем fileHash для IMPORT события
       let fileHash = null;
       try {
         fileHash = computeFileHash(fileBytes, data.exportId || 'unknown');
@@ -2572,7 +2584,7 @@ typeof document !== 'undefined' && document.querySelectorAll('.monitor-tab').for
   });
 });
 
-// в”Ђв”Ђ РЎРјРµРЅР° РґРЅСЏ: РїРѕР»РЅРѕС‡СЊ Рё РІРѕР·РІСЂР°С‚ РІ РїСЂРёР»РѕР¶РµРЅРёРµ в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+// ── Смена дня: полночь и возврат в приложение ──────────────────────────────
 let lastDay = startOfDay(Date.now());
 let midnightTimer = null;
 
@@ -2581,7 +2593,7 @@ async function onDayRollover(showToast = false) {
   if (today === lastDay) return false;
   lastDay = today;
   await render();
-  if (showToast) toast('РќРѕРІС‹Р№ Р»РёСЃС‚');
+  if (showToast) toast('Новый лист');
   return true;
 }
 
@@ -2628,7 +2640,7 @@ typeof window !== 'undefined' && window.addEventListener('pageshow', e => {
 });
 typeof window !== 'undefined' && window.addEventListener('focus', onResume);
 
-// РљР»Р°РІРёР°С‚СѓСЂР°: РїРµСЂРµРєР»СЋС‡РµРЅРёРµ Р»РёСЃС‚РѕРІ
+// Клавиатура: переключение листов
 typeof document !== 'undefined' && document.addEventListener('keydown', e => {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -2642,7 +2654,7 @@ typeof document !== 'undefined' && document.addEventListener('keydown', e => {
   switchSheetBy(e.key === 'ArrowRight' ? 1 : -1);
 });
 
-// РџРѕР»РѕСЃРєР° Р»РёСЃС‚РѕРІ: Р¶РµСЃС‚С‹ Рё РєР»РёРєРё
+// Полоска листов: жесты и клики
 if (typeof document !== 'undefined') {
   const bar = document.getElementById('sheetBar');
   let barStart = null, barMoved = false;
@@ -2674,7 +2686,7 @@ if (typeof document !== 'undefined') {
   });
   bar.addEventListener('pointercancel', () => { barStart = null; });
 
-  // РўРѕС‡РєРё вЂ” РґРµР»РµРіРёСЂРѕРІР°РЅРёРµ
+  // Точки — делегирование
   document.getElementById('sheetDots').addEventListener('click', e => {
     const btn = e.target.closest('[data-sheet]');
     if (!btn) return;
@@ -2682,12 +2694,12 @@ if (typeof document !== 'undefined') {
     switchSheetTo(btn.dataset.sheet === 'main' ? null : btn.dataset.sheet);
   });
 
-  // РЎС‚СЂРµР»РєРё
+  // Стрелки
   document.getElementById('sheetPrev').addEventListener('click', () => switchSheetBy(-1));
   document.getElementById('sheetNext').addEventListener('click', () => switchSheetBy(1));
 }
 
-// Р“Р»РѕР±Р°Р»СЊРЅС‹Р№ РїРµСЂРµС…РІР°С‚: runtime-РѕС€РёР±РєРё Рё РЅРµРѕР±СЂР°Р±РѕС‚Р°РЅРЅС‹Рµ РїСЂРѕРјРёСЃС‹.
+// Глобальный перехват: runtime-ошибки и необработанные промисы.
 typeof window !== 'undefined' && window.addEventListener('error', e => {
   const err = e && (e.error || e.message);
   Audit.error('window', err, { action: 'windowError', file: e && e.filename, line: e && e.lineno, column: e && e.colno });
@@ -2699,6 +2711,7 @@ typeof window !== 'undefined' && window.addEventListener('unhandledrejection', e
 typeof window !== 'undefined' && window.addEventListener('beforeunload', () => {
   clearInterval(intervalId);
   clearTimeout(midnightTimer);
+  clearInterval(swUpdateTimer);
 });
 
 if (typeof window !== 'undefined') {
@@ -2706,16 +2719,17 @@ if (typeof window !== 'undefined') {
   try {
     console.log('[INIT] Starting initialization...');
     await DB.init();
-        console.log('[INIT] DB initialized');
-        applyPlatformClass();
-                const insets = safeAreaInsets();
+    console.log('[INIT] DB initialized');
+    const platform = applyPlatformClass();
+    console.log('[INIT] Platform: ' + platform);
+    const insets = safeAreaInsets();
                 document.documentElement.style.setProperty('--safe-area-top', insets.top + 'px');
 
-                // DL-007: РµРґРёРЅСЃС‚РІРµРЅРЅР°СЏ С‚РѕС‡РєР° РїР»Р°С‚С„РѕСЂРјРµРЅРЅС‹С… listeners (РЅРёРєР°РєРёС… if(isAPK) РІРЅРµ control.js).
+                // DL-007: единственная точка платформенных listeners (никаких if(isAPK) вне control.js).
                 const control = installControlSystem(
                   {
                     capacitor: window.Capacitor,
-                    host: window.__DOM_HOST__ ?? undefined, // EXT-С…РѕСЃС‚ РІС‹СЃС‚Р°РІР»СЏРµС‚ С„Р»Р°Рі РґРѕ РёРјРїРѕСЂС‚Р°
+                    host: window.__DOM_HOST__ ?? undefined, // EXT-хост выставляет флаг до импорта
                     window,
                     document,
                     safeAreaTop: insets.top,
@@ -2723,28 +2737,28 @@ if (typeof window !== 'undefined') {
                   },
                   {
                     onBack: () => {
-                      // APK: hardware back в†’ Р·Р°РєСЂС‹С‚СЊ РјРѕРЅРёС‚РѕСЂ / РєР°РїСЃСѓР»Сѓ / РІС‹Р№С‚Рё
+                      // APK: hardware back → закрыть монитор / капсулу / выйти
                       if (state.diagMode) { state.diagMode = false; render(); return; }
                       if (state.capsuleUi.open) {
                         state.capsuleUi = toggleCapsule(state.capsuleUi, state.activeSheet, Date.now());
                         render(); return;
                       }
-                      // РґР°Р»СЊС€Рµ вЂ” СЃС‚Р°РЅРґР°СЂС‚РЅРѕРµ РїРѕРІРµРґРµРЅРёРµ (history.back РёР»Рё Capacitor exit)
+                      // дальше — стандартное поведение (history.back или Capacitor exit)
                     },
                     onPause: () => {
-                      // APK: СЃРѕС…СЂР°РЅРёС‚СЊ С‚Рѕ, С‡С‚Рѕ РґРѕСЂРѕРіРѕ РїРµСЂРµСЃС‡РёС‚Р°С‚СЊ (РєР°РїСЃСѓР»Р°, config). Р—Р°РјРµС‚РєРё СѓР¶Рµ РІ IDB.
+                      // APK: сохранить то, что дорого пересчитать (капсула, config). Заметки уже в IDB.
                       if (state.capsuleUi.open) {
                         saveConfig(window.localStorage, state.mlConfig);
                       }
                     },
                     onResume: () => {
-                      render(); // РїРµСЂРµСЃС‡РёС‚Р°С‚СЊ mood/РєР°РїСЃСѓР»С‹ РїРѕСЃР»Рµ РІРѕР·РІСЂР°С‚Р°
+                      render(); // пересчитать mood/капсулы после возврата
                     },
                   }
                 );
                       state.controlProfile = control.profile;
 
-                      // DL-008: РєР»Р°РІРёР°С‚СѓСЂРЅС‹Р№ СЃР»РѕР№ вЂ” РјРѕРґСѓР»СЊ installShortcuts (Р·Р°РјРµРЅСЏРµС‚ РёРЅР»Р°Р№РЅ В§5.4 DL-007; РґСѓР±Р»СЏ Esc-РѕР±СЂР°Р±РѕС‚С‡РёРєРѕРІ РЅРµС‚).
+                      // DL-008: клавиатурный слой — модуль installShortcuts (заменяет инлайн §5.4 DL-007; дубля Esc-обработчиков нет).
                       function focusNoteByDelta(delta) {
                         const els = Array.from(document.querySelectorAll('.note[data-id]'));
                         if (els.length === 0) return;
@@ -2776,7 +2790,7 @@ if (typeof window !== 'undefined') {
                             }
                           },
                           [SHORTCUT_ACTIONS.UNDO]: () => {
-                            // РўРѕС‡РєР° СЂР°СЃС€РёСЂРµРЅРёСЏ: РїСЂРёР»РѕР¶РµРЅРёРµ РјРѕР¶РµС‚ РІС‹СЃС‚Р°РІРёС‚СЊ window.__undo
+                            // Точка расширения: приложение может выставить window.__undo
                             if (typeof window.__undo === 'function') window.__undo();
                           },
                           [SHORTCUT_ACTIONS.PREV_NOTE]: () => focusNoteByDelta(-1),
@@ -2791,7 +2805,7 @@ if (typeof window !== 'undefined') {
                             render();
                           },
                           [SHORTCUT_ACTIONS.HELP]: () => {
-                            toast('Esc вЂ” Р·Р°РєСЂС‹С‚СЊ В· в†‘/в†“ вЂ” РЅР°РІРёРіР°С†РёСЏ В· N вЂ” РЅРѕРІР°СЏ В· Ctrl/Cmd+Z вЂ” РѕС‚РјРµРЅР° В· Ctrl/Cmd+M вЂ” РјРѕРЅРёС‚РѕСЂ');
+                            toast('Esc — закрыть · ↑/↓ — навигация · N — новая · Ctrl/Cmd+Z — отмена · Ctrl/Cmd+M — монитор');
                           },
                         },
                         () => ({
@@ -2836,7 +2850,6 @@ if (typeof window !== 'undefined') {
               }
             }
           }
-          localStorage[REPAIRED_MARK_KEY] = '1';
         } catch (e) {
           console.error('[INIT] repair pass skipped:', e);
         }
@@ -2869,10 +2882,10 @@ if (typeof window !== 'undefined') {
     }
     if (state.notes.length === 0) {
       console.log('[INIT] No notes found, adding seeds...');
-      const seeds = ['РїРѕР·РІРѕРЅРёС‚СЊ РјР°РјРµ РґРѕ 20', 'РєСѓРїРёС‚СЊ РјРѕР»РѕРєРѕ', 'РґРѕС‡РёС‚Р°С‚СЊ РѕС‚С‡С‘С‚ Р·Р°РІС‚СЂР° РІ 11', 'Р·Р°РїРёСЃР°С‚СЊСЃСЏ Рє Р·СѓР±Сѓ РІ РїСЏС‚РЅРёС†Сѓ', 'РїРѕРґРєР°С‡Р°Р№ С€РёРЅС‹'];
+      const seeds = ['позвонить маме до 20', 'купить молоко', 'дочитать отчёт завтра в 11', 'записаться к зубу в пятницу', 'подкачай шины'];
       for (const text of seeds) {
         try { 
-          await addNote(text); 
+          await addNote(repairLegacyMojibake(text)); 
           console.log('[INIT] Seed added:', text);
         }
         catch (e) { 
@@ -2881,8 +2894,9 @@ if (typeof window !== 'undefined') {
         }
       }
     }
+    if (typeof localStorage !== 'undefined') localStorage[REPAIRED_MARK_KEY] = '1';
     console.log('[INIT] Initialization complete');
-    // Capacitor native init (РЅРµ Р±Р»РѕРєРёСЂСѓРµС‚, С‚РёС…Рѕ РїР°РґР°РµС‚ РµСЃР»Рё РЅРµ РЅР°С‚РёРІРЅРѕРµ РѕРєРЅРѕ)
+    // Capacitor native init (не блокирует, тихо падает если не нативное окно)
     try {
       const { initCapacitor, shareNote, isNative, hapticLight, hapticSuccess, scheduleOverdueCheck } = await import('./capacitor.js');
       window.__shareNote = shareNote;
@@ -2892,7 +2906,7 @@ if (typeof window !== 'undefined') {
       window.__scheduleOverdueCheck = scheduleOverdueCheck;
       await initCapacitor();
       scheduleOverdueCheck(state.notes);
-    } catch (_) { /* ignore вЂ” РЅРµ Capacitor */ }
+    } catch (_) { /* ignore — не Capacitor */ }
   } catch (e) {
     console.error('[INIT] Initialization error:', e);
     Audit.error('db', e, { action: 'appInit' });
@@ -2901,27 +2915,28 @@ if (typeof window !== 'undefined') {
       list.innerHTML = `<div class="empty" style="color:var(--overdue)">
         <div class="greeting">Ошибка инициализации</div>
         ${escapeHtml(e.message)}<br><br>
-        <strong>Р РµС€РµРЅРёРµ:</strong> РѕС‚РєСЂРѕР№С‚Рµ С„Р°Р№Р» С‡РµСЂРµР· Р»РѕРєР°Р»СЊРЅС‹Р№ СЃРµСЂРІРµСЂ:<br>
+        <strong>Решение:</strong> откройте файл через локальный сервер:<br>
         <code style="font-size:11px; background:rgba(0,0,0,0.05); padding:4px 8px; border-radius:4px; display:inline-block; margin-top:8px;">
           python -m http.server 8080
         </code><br>
-        Р·Р°С‚РµРј <code style="font-size:11px;">http://localhost:8080</code>
+        затем <code style="font-size:11px;">http://localhost:8080</code>
       </div>`;
     }
   }
 })();
 }
 
-// DL-006: СЌРєСЃРїРѕСЂС‚/РѕС‡РёСЃС‚РєР° Р¶СѓСЂРЅР°Р»Р° РѕР±СѓС‡РµРЅРёСЏ (РєРѕРЅСЃРѕР»СЊ Р±СЂР°СѓР·РµСЂР°).
+// DL-006: экспорт/очистка журнала обучения (консоль браузера).
 if (typeof window !== 'undefined') {
 window.__exportTraining = () => exportTrainingLog(window.localStorage);
 window.__clearTraining = () => { clearTrainingLog(window.localStorage); };
 }
 
-// Р РµРіРёСЃС‚СЂР°С†РёСЏ service worker: app shell РІ РєСЌС€Рµ, РѕС„Р»Р°Р№РЅ-РїРµСЂРµР·Р°РїСѓСЃРє.
-// РџРѕСЃР»Рµ РѕРїСЂРµРґРµР»РµРЅРёСЏ Audit, С‡С‚РѕР±С‹ РЅРµ Р±С‹Р»Рѕ TDZ.
+// Регистрация service worker: app shell в кэше, офлайн-перезапуск.
+// После определения Audit, чтобы не было TDZ.
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   const register = () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+    .then(reg => { swUpdateTimer = setInterval(() => reg.update(), 1800000); })
     .catch(err => { try { Audit.error('pwa', err, { action: 'registerSW' }); } catch (_) {} });
   if (document.readyState === 'complete') register();
   else window.addEventListener('load', register, { once: true });

@@ -86,7 +86,7 @@ html, body {
       opacity: 0.85;
     }
     .note--capsule { font-size: 13px; opacity: 0.85; padding: 6px 0; }
-    .note--panel { /* РІР°СЂРёР°РЅС‚ СЃС‚СЂРѕРєРё В«РїР°РЅРµР»СЊВ» (desktop), DL-001: СЂРµРЅРґРµСЂ РёР· renderNoteRow variant:'panel' */ }
+    .note--panel { /* вариант строки «панель» (desktop), DL-001: рендер из renderNoteRow variant:'panel' */ }
   @supports not (color: oklch(0 0 0)) {
     .capsule { border-left-color: var(--muted); }
         }
@@ -129,7 +129,7 @@ header { padding: 20px 20px 6px; flex-shrink: 0; position: relative; }
 .overdue-item .due-label { color: var(--overdue); font-size: 11px; font-family: monospace; flex-shrink: 0; }
 .overdue-more { font-size: 11px; color: var(--muted); margin-top: 4px; cursor: pointer; text-decoration: underline; }
 
-/* Р”Р°Р№РґР¶РµСЃС‚ */
+/* Дайджест */
 .digest-block { margin: 8px 20px; padding: 10px 12px; background: rgba(90, 90, 85, 0.06); border-left: 2px solid var(--accent); border-radius: 6px; }
 .digest-head { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px; }
 .digest-cluster { margin-bottom: 6px; }
@@ -138,9 +138,9 @@ header { padding: 20px 20px 6px; flex-shrink: 0; position: relative; }
 .digest-item { font-size: 12px; color: var(--ink); padding: 2px 0 2px 8px; border-left: 2px solid var(--line); margin-bottom: 2px; cursor: pointer; }
 .digest-item .digest-extra { color: var(--muted); font-size: 10px; }
 .section-head { padding: 14px 20px 4px; font-size: 11px; color: var(--muted); letter-spacing: 0.5px; }
-/* РўР°С‡ РїРѕ Р·Р°РјРµС‚РєРµ/РїСЂРѕСЃСЂРѕС‡РєРµ РЅРµ РґРѕР»Р¶РµРЅ СѓС…РѕРґРёС‚СЊ РІ РЅР°С‚РёРІРЅРѕРµ РІС‹РґРµР»РµРЅРёРµ С‚РµРєСЃС‚Р° (long-press). */
+/* Тач по заметке/просрочке не должен уходить в нативное выделение текста (long-press). */
 .note, .overdue-item { user-select: none; -webkit-user-select: none; }
-/* РџСЂР°РІРєР° С‚РµРєСЃС‚Р° РѕСЃС‚Р°С‘С‚СЃСЏ РѕР±С‹С‡РЅРѕР№: textarea РІРЅСѓС‚СЂРё Р·Р°РјРµС‚РєРё РІС‹РґРµР»СЏРµС‚СЃСЏ Рё СЂРµРґР°РєС‚РёСЂСѓРµС‚СЃСЏ. */
+/* Правка текста остаётся обычной: textarea внутри заметки выделяется и редактируется. */
 .note textarea { user-select: text; -webkit-user-select: text; }
 .note { display: flex; align-items: flex-start; padding: 11px 20px; position: relative; transition: transform 0.25s ease, opacity 0.25s ease; touch-action: pan-y; cursor: pointer; }
 .note.closed { opacity: 0.55; }
@@ -200,7 +200,7 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
 .corr-pending { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 6px 14px; border-radius: 16px; font-size: 11px; font-family: monospace; opacity: 0; transition: opacity 0.3s; z-index: 90; pointer-events: none; }
 .corr-pending.show { opacity: 1; }
 
-/* РџРћР›РћРЎРљРђ Р›РРЎРўРћР’ */
+/* ПОЛОСКА ЛИСТОВ */
 .sheet-bar { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; flex-shrink: 0; border-top: 1px solid var(--line); touch-action: none; user-select: none; }
 .sheet-bar[hidden] { display: none; }
 .sheet-arrow { width: 32px; height: 32px; background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -213,7 +213,7 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
 .sheet-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-radius: 50%; }
 .sheet-title { flex: 1; min-width: 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 
-/* РњРћРќРРўРћР  вЂ” РџРћР›РќРћР­РљР РђРќРќР«Р™ */
+/* МОНИТОР — ПОЛНОЭКРАННЫЙ */
 .monitor-backdrop {
   position: fixed; inset: 0; background: rgba(0,0,0,0.5);
   z-index: 400; display: none;
@@ -308,33 +308,33 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
 <body>
 <div id="app">
   <header>
-    <div class="date-title" id="dateTitle">РЎРµРіРѕРґРЅСЏ</div>
+    <div class="date-title" id="dateTitle">Сегодня</div>
     <div class="date-sub" id="dateSub"></div>
     <div class="header-tools">
-      <button class="tool-btn" id="monitorBtn" title="РЎРµСЂРІРёСЃРЅС‹Р№ РјРѕРЅРёС‚РѕСЂ" aria-label="РћС‚РєСЂС‹С‚СЊ РјРѕРЅРёС‚РѕСЂ">рџ“Љ</button>
-      <button class="tool-btn" id="settingsBtn">вљ™</button>
+      <button class="tool-btn" id="monitorBtn" title="Сервисный монитор" aria-label="Открыть монитор">📊</button>
+      <button class="tool-btn" id="settingsBtn">⚙</button>
     </div>
   </header>
   <div class="input-wrap">
-    <textarea id="draft" rows="1" placeholder="Р–РґСѓ Р·Р°РґР°С‡Рё. Р›РёСЃС‚ РѕС‚РєСЂС‹С‚, РјРµСЃС‚Р° РјРЅРѕРіРѕ." aria-label="РќРѕРІР°СЏ Р·Р°РґР°С‡Р°"></textarea>
+    <textarea id="draft" rows="1" placeholder="Жду задачи. Лист открыт, места много." aria-label="Новая задача"></textarea>
     <div class="input-hint" id="inputHint"></div>
   </div>
   <div class="list-wrap" id="list"></div>
   <nav class="sheet-bar" id="sheetBar" aria-label="Листы" hidden>
-    <button class="sheet-arrow" id="sheetPrev" type="button" aria-label="РџСЂРµРґС‹РґСѓС‰РёР№ Р»РёСЃС‚">вЂ№</button>
+    <button class="sheet-arrow" id="sheetPrev" type="button" aria-label="Предыдущий лист">‹</button>
     <div class="sheet-dots" id="sheetDots"></div>
     <div class="sheet-title" id="sheetTitle" aria-live="polite"></div>
-    <button class="sheet-arrow" id="sheetNext" type="button" aria-label="РЎР»РµРґСѓСЋС‰РёР№ Р»РёСЃС‚">вЂє</button>
+    <button class="sheet-arrow" id="sheetNext" type="button" aria-label="Следующий лист">›</button>
   </nav>
   <footer id="footer">Живой блокнот · v0.51</footer>
 </div>
 
 <div class="girl" id="girl">
-  <div class="girl-avatar">рџЊї</div>
+  <div class="girl-avatar">🌿</div>
   <div class="girl-text">
-    <span class="name">Р›РёСЃС‚РёРє</span> РіРѕРІРѕСЂРёС‚:<br>
-    <span id="girlPhrase">РћРЅРѕ СЃРµР№С‡Р°СЃ РїСЂРѕРїР°РґС‘С‚вЂ¦</span>
-    <button class="girl-undo" id="girlUndo">РІРµСЂРЅСѓС‚СЊ</button>
+    <span class="name">Листик</span> говорит:<br>
+    <span id="girlPhrase">Оно сейчас пропадёт…</span>
+    <button class="girl-undo" id="girlUndo">вернуть</button>
   </div>
   <div class="girl-countdown"><div class="girl-countdown-bar" id="girlBar"></div></div>
 </div>
@@ -346,16 +346,16 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
 <div class="monitor-backdrop" id="monitorBackdrop">
   <div class="monitor">
     <div class="monitor-header">
-      <div class="monitor-title">рџ“Љ РЎРµСЂРІРёСЃРЅС‹Р№ РјРѕРЅРёС‚РѕСЂ</div>
-      <button class="monitor-close" id="monitorClose" aria-label="Р—Р°РєСЂС‹С‚СЊ">Г—</button>
+      <div class="monitor-title">📊 Сервисный монитор</div>
+      <button class="monitor-close" id="monitorClose" aria-label="Закрыть">×</button>
     </div>
     <div class="monitor-tabs">
-      <button class="monitor-tab active" data-tab="overview">РћР±Р·РѕСЂ</button>
-      <button class="monitor-tab" data-tab="notes">Р—Р°РјРµС‚РєРё</button>
-      <button class="monitor-tab" data-tab="learning">РћР±СѓС‡РµРЅРёРµ</button>
-      <button class="monitor-tab" data-tab="logs">Р›РѕРіРё</button>
-      <button class="monitor-tab" data-tab="backups">РљРѕРїРёРё</button>
-      <button class="monitor-tab" data-tab="settings">РќР°СЃС‚СЂРѕР№РєРё</button>
+      <button class="monitor-tab active" data-tab="overview">Обзор</button>
+      <button class="monitor-tab" data-tab="notes">Заметки</button>
+      <button class="monitor-tab" data-tab="learning">Обучение</button>
+      <button class="monitor-tab" data-tab="logs">Логи</button>
+      <button class="monitor-tab" data-tab="backups">Копии</button>
+      <button class="monitor-tab" data-tab="settings">Настройки</button>
     </div>
     <div class="monitor-body" id="monitorBody"></div>
     <div class="monitor-footer" id="monitorFooter"></div>
