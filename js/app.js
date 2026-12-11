@@ -42,7 +42,7 @@ import {
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './action-log.js';
 import { UserOverrideService } from './learning-service.js';
 
-const APP_VERSION = 'v0.51';
+const APP_VERSION = 'v0.52';
 
 export { APP_VERSION };
 
@@ -1214,7 +1214,7 @@ function renderDeleted(n) {
 }
 
 function attachNoteHandlers() {
-  document.querySelectorAll('.note:not(.deleted)').forEach(el => {
+  document.querySelectorAll('.note:not(.deleted), .capsule-note:not(.deleted)').forEach(el => {
     const id = el.dataset.id;
 
     // ── Касание ──────────────────────────────────────────────────────────
@@ -2760,7 +2760,7 @@ if (typeof window !== 'undefined') {
 
                       // DL-008: клавиатурный слой — модуль installShortcuts (заменяет инлайн §5.4 DL-007; дубля Esc-обработчиков нет).
                       function focusNoteByDelta(delta) {
-                        const els = Array.from(document.querySelectorAll('.note[data-id]'));
+                        const els = Array.from(document.querySelectorAll('.note[data-id], .capsule-note[data-id]'));
                         if (els.length === 0) return;
                         let idx = els.findIndex(el => el.classList.contains('focused'));
                         idx = idx < 0 ? 0 : Math.min(els.length - 1, Math.max(0, idx + delta));

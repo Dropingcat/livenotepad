@@ -1,7 +1,7 @@
 // Service worker «Живого блокнота»: app shell в кэше, network-first.
 // Все пути относительные: приложение живёт в подкаталоге (/livenotepad/ на Pages).
 const CACHE_PREFIX = 'livenotepad-';
-const CACHE = CACHE_PREFIX + 'v0.51';
+const CACHE = CACHE_PREFIX + 'v0.52';
 
 const ASSETS = [
   './',
