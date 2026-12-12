@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
+import { computeSheets, countHiddenBySheet, sheetBarCountDot } from '../www/js/sheets.js';
 
 const appPath = join(process.cwd(), 'www', 'js', 'app.js');
 const bs = String.fromCharCode(92);
@@ -67,4 +68,20 @@ test('app.js: classify SEED path survives the effectiveBranch fix', async () => 
   assert.ok(!caught, 'SEED-path classify must not throw');
   assert.ok(result && typeof result === 'object', 'SEED-path classify returns an object');
   assert.ok(result.branch !== '' || ['SEED', 'NONE', 'LEARNED_CONFIRMED', 'LEARNED_PROVISIONAL', 'TIME_FALLBACK'].includes(result.source), 'branch non-empty or source in known set');
+});
+
+test('sheets: countHiddenBySheet derives per-sheet hidden from partitionNotes', () => {
+  const notes = [];
+  for (let i = 0; i < 8; i++) notes.push({ id: 'b' + i, branch: 'byt', completedAt: null, deletedAt: null });
+  for (let i = 0; i < 3; i++) notes.push({ id: 'm' + i, branch: null, completedAt: null, deletedAt: null });
+  const sheets = computeSheets(notes);
+  const counts = countHiddenBySheet(notes, sheets, { S_struct: 0.5, salienceFn: () => 0 });
+  assert.equal(counts.get('byt'), 8);
+  assert.equal(counts.get(null), 0);
+});
+
+test('sheets: sheetBarCountDot renders only when hidden > 0', () => {
+  assert.equal(sheetBarCountDot(0), '');
+  assert.equal(sheetBarCountDot(null), '');
+  assert.match(sheetBarCountDot(4), /class="count-dot"[^>]*>4</);
 });

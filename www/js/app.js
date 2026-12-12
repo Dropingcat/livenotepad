@@ -15,7 +15,7 @@ import { validateImport, planImport } from './import.js';
 import { buildExport, validateExport, computeFileHash } from './export-format.js';
 import { promTx, applyMergePlan, readSnapshot, applyDecay } from './idb.js';
 import { extractEntities, computeCooccurrence, clusterNotes } from './entities.js';
-import { computeSheets, overflowKeys, filterBySheet, resolveActiveSheet, shiftSheet, sheetTitle } from './sheets.js';
+import { computeSheets, overflowKeys, filterBySheet, resolveActiveSheet, shiftSheet, sheetTitle, countHiddenBySheet, sheetBarCountDot } from './sheets.js';
 import { computeCollapseThreshold, partitionNotes } from './sheet-policy.js';
 import { computeSalience } from './adaptive-state.js';
 import { applyAuditEventTo } from './audit.js';
@@ -877,7 +877,7 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-function renderSheetBar(sheets, activeKey) {
+function renderSheetBar(sheets, activeKey, hiddenCounts = new Map()) {
   const bar = document.getElementById('sheetBar');
   if (sheets.length <= 1) {
     bar.hidden = true;
@@ -892,7 +892,9 @@ function renderSheetBar(sheets, activeKey) {
   dots.innerHTML = sheets.map(s => {
     const isActive = s.key === activeKey;
     const color = s.key === null ? 'var(--accent)' : `var(--branch-${s.key})`;
-    return `<button class="sheet-dot${isActive ? ' active' : ''}" type="button" data-sheet="${s.key === null ? 'main' : s.key}" style="--dot-color: ${color}" aria-label="${s.title}, заметок: ${s.count}" ${isActive ? 'aria-current="page"' : ''}></button>`;
+    const hidden = hiddenCounts.get(s.key) ?? 0;
+    const hiddenLabel = hidden > 0 ? `, свёрнуто: ${hidden}` : '';
+    return `<button class="sheet-dot${isActive ? ' active' : ''}" type="button" data-sheet="${s.key === null ? 'main' : s.key}" style="--dot-color: ${color}" aria-label="${s.title}, заметок: ${s.count}${hiddenLabel}" ${isActive ? 'aria-current="page"' : ''}>${sheetBarCountDot(hidden)}</button>`;
   }).join('');
   // Стрелки
   const idx = sheets.indexOf(active);
@@ -1046,10 +1048,11 @@ async function render() {
         }
         if (capsule) {
               const isOpen = state.capsuleUi.open && state.capsuleUi.branchKey === activeKey;
-              html += `<div class="capsule" id="capsuleBlock" data-branch="${activeKey ?? ''}">`;
-              html += `<div class="capsule-head" data-action="toggle-capsule">`;
-              html += `<span>Капсула · ${capsule.count}</span>`;
-              html += `<span class="chev ${isOpen ? 'open' : ''}">›</span>`;
+              const toggleLabel = `${isOpen ? 'скрыть' : 'показать'} ${capsule.count} свёрнутых`;
+              html += `<div class="capsule collapsed-group" id="capsuleBlock" data-branch="${activeKey ?? ''}">`;
+              html += `<div class="capsule-head">`;
+              html += `<span class="capsule-label">Капсула · ${capsule.count}</span>`;
+              html += `<button class="capsule-toggle" type="button" data-action="toggle-capsule" aria-expanded="${isOpen}">${toggleLabel}<span class="chev ${isOpen ? 'open' : ''}" aria-hidden="true">›</span></button>`;
               html += `</div>`;
               if (isOpen) {
                 html += `<div class="capsule-body">`;
@@ -1126,9 +1129,9 @@ async function render() {
     </div>`;
   }
   list.innerHTML = html;
-  const capsuleHead = list.querySelector('.capsule-head[data-action="toggle-capsule"]');
-  if (capsuleHead) {
-    capsuleHead.onclick = (e) => {
+  const capsuleToggle = list.querySelector('#capsuleBlock [data-action="toggle-capsule"]');
+  if (capsuleToggle) {
+    capsuleToggle.onclick = (e) => {
       e.stopPropagation();
       const emitUndo = shouldEmitUndo(state.capsuleUi, Date.now());
       state.capsuleUi = toggleCapsule(state.capsuleUi, activeKey, Date.now());
@@ -1176,7 +1179,15 @@ async function render() {
   list.querySelectorAll('.digest-item[data-id]').forEach(el => {
     el.addEventListener('click', () => toggleNote(el.dataset.id));
   });
-  renderSheetBar(sheets, activeKey);
+  const hiddenCounts = sheets.length > 1
+    ? countHiddenBySheet(allSheet, sheets, {
+        S_struct: state.S_struct ?? 0.5,
+        thetaSurface: getConfigValue(state.mlConfig, 'salience.thetaSurface'),
+        now,
+        salienceFn: (note, o) => computeSalience(note, { now: o.now }),
+      })
+    : new Map();
+  renderSheetBar(sheets, activeKey, hiddenCounts);
   attachNoteHandlers();
 }
 
