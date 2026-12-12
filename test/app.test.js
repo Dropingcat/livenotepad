@@ -85,3 +85,45 @@ test('sheets: sheetBarCountDot renders only when hidden > 0', () => {
   assert.equal(sheetBarCountDot(null), '');
   assert.match(sheetBarCountDot(4), /class="count-dot"[^>]*>4</);
 });
+
+import { partitionNotes } from '../www/js/sheet-policy.js';
+import { initialCapsuleState, toggleCapsule, closeCapsuleOnSheetChange } from '../www/js/capsule-ui.js';
+
+test('sheet-policy: partitionNotes 7 -> surf7 hidden0 capsule null; 8 salience0 -> capsule.count8 surf0 hidden8; 8 -> 6 -> capsule null surf6 hidden0', () => {
+  const mk = n => Array.from({ length: n }, (_, i) => ({ id: 's' + i, branch: 'byt', completedAt: null, deletedAt: null }));
+  const r7 = partitionNotes(mk(7), { S_struct: 0.5, salienceFn: () => 0 });
+  assert.equal(r7.threshold, 8); assert.equal(r7.surfaced.length, 7); assert.equal(r7.hidden.length, 0); assert.equal(r7.capsule, null);
+  const r8 = partitionNotes(mk(8), { S_struct: 0.5, salienceFn: () => 0 });
+  assert.equal(r8.capsule && r8.capsule.count, 8); assert.equal(r8.surfaced.length, 0); assert.equal(r8.hidden.length, 8);
+  const r6 = partitionNotes(mk(6), { S_struct: 0.5, salienceFn: () => 0 });
+  assert.equal(r6.capsule, null); assert.equal(r6.surfaced.length, 6); assert.equal(r6.hidden.length, 0);
+});
+
+test('capsule-ui single source + app.js capsule render path + sheets count-dot hidden>0 only', () => {
+  const appSrc = readFileSync(appPath, 'utf8').replace(/\r/g, '');
+  const capsuleUiSrc = readFileSync(appPath.replace('app.js', 'capsule-ui.js'), 'utf8');
+  const s0 = initialCapsuleState();
+  const opened = toggleCapsule(s0, 'byt', 1000);
+  assert.equal(opened.open, true); assert.equal(opened.branchKey, 'byt');
+  const closed = toggleCapsule(opened, 'byt', 2000);
+  assert.equal(closed.open, false); assert.equal(closed.branchKey, null); assert.deepEqual(closed, s0);
+  const via = closeCapsuleOnSheetChange(closed, 'other');
+  assert.equal(via.open, false); assert.deepEqual(closeCapsuleOnSheetChange(via, 'other'), via);
+  assert.equal(capsuleUiSrc.includes('capsuleUi'), false);
+  const assigns = appSrc.split('\n').filter(l => l.includes('state.capsuleUi ='));
+  assert.ok(assigns.length > 0);
+  assert.ok(assigns.every(l => l.includes('toggleCapsule') || l.includes('closeCapsuleOnSheetChange') || l.includes('trackCapsuleAppearance') || l.includes('markIgnoreEmitted')));
+  assert.ok(!appSrc.includes('state.capsuleUi = {'));
+  const lines = appSrc.split('\n');
+  const toggleLine = lines.find(l => l.includes('data-action="toggle-capsule"'));
+  assert.ok(toggleLine && toggleLine.includes('aria-expanded'));
+  const labelLine = lines.find(l => l.includes('свёрнутых'));
+  assert.ok(labelLine && labelLine.includes('показать') && labelLine.includes('capsule.count'));
+  assert.ok(appSrc.lastIndexOf('if (capsule) {') < appSrc.indexOf('data-action="toggle-capsule"'));
+  const notes = [];
+  for (let i = 0; i < 8; i++) notes.push({ id: 'b' + i, branch: 'byt', completedAt: null, deletedAt: null });
+  for (let i = 0; i < 3; i++) notes.push({ id: 'm' + i, branch: null, completedAt: null, deletedAt: null });
+  const counts = countHiddenBySheet(notes, computeSheets(notes), { S_struct: 0.5, salienceFn: () => 0 });
+  assert.equal(sheetBarCountDot(counts.get(null)), '');
+  assert.match(sheetBarCountDot(counts.get('byt')), /class="count-dot"[^>]*>8</);
+});
