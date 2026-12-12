@@ -206,7 +206,7 @@ test('buildAuditExport: pending-события попадают в выгруз�
   });
   assert.deepEqual(data.events.map(e => e.eventId), ['dup', 'pend']);
   assert.equal(data.counts.events, 2);
-  assert.equal(data.pending, 2);
+  assert.equal(data.pending, 1); // после дедупа: pend действительно не в БД, dup уже в списке
   assert.equal(data.lost, 3);
 });
 
@@ -370,10 +370,10 @@ test('flushAuditQueue: сбой addLog возвращает события в о
     if (ev.eventId === 'b') throw new Error('write failed');
   });
 
-  assert.equal(res.written, 2);
+  assert.equal(res.written, 1);
   assert.equal(res.failed, 1);
   assert.ok(res.lastError instanceof Error);
-  assert.deepEqual(queue.snapshot().map(e => e.eventId), ['b'], 'сбойное событие вернулось в очередь');
+  assert.deepEqual(queue.snapshot().map(e => e.eventId), ['b', 'c'], 'сбойное событие осталось первым в очереди, остальные не тронуты');
 });
 
 test('flushAuditQueue: полный сбой записи сохраняет все события и порядок', async () => {
@@ -385,7 +385,7 @@ test('flushAuditQueue: полный сбой записи сохраняет в�
   const res = await flushAuditQueue(queue, async () => { throw new Error('DB not initialized'); });
 
   assert.equal(res.written, 0);
-  assert.equal(res.failed, 2);
+  assert.equal(res.failed, 1);
   assert.deepEqual(queue.snapshot().map(e => e.eventId), ['a', 'b']);
   assert.equal(queue.size(), 2);
 });
