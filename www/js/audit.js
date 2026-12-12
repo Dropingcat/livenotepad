@@ -181,8 +181,6 @@ export function buildAuditExport(events, meta = {}) {
   // errors — любая ошибка (тип ERROR или result:'error'); failed — только result:'error'.
   const failed = sorted.filter(e => e.result === 'error').length;
   const errors = sorted.filter(e => e.type === 'ERROR' || e.result === 'error').length;
-  // pending — сколько событий из очереди реально не дошло до БД (после дедупа,
-  // а не размер очереди до дедупа; m.pending — сырое число вызывающего, не считаем).
   const listLen = list.length;
   const pending = Math.max(0, merged.length - listLen);
   const lost = Number.isFinite(m.lost) ? Math.max(0, Math.floor(m.lost)) : 0;
@@ -239,8 +237,8 @@ export function createFallbackQueue(storage, key = DEFAULT_FALLBACK_KEY, limit =
       let dropped = 0;
       while (list.length > max) { list.shift(); dropped++; }
       const ok = write(list);
-      if (!ok) { lost += 1; return false; } // не сохранена только само событие; «вытесненные» байты остались в storage
-      lost += dropped; // на успешном write вытеснение реально произошло
+      if (!ok) { lost += 1; return false; }
+      lost += dropped;
       return true;
     },
     drain() {
@@ -266,9 +264,6 @@ export function createFallbackQueue(storage, key = DEFAULT_FALLBACK_KEY, limit =
       return first;
     },
     // Возвращает неуспешные события в начало очереди (для flush при сбое).
-    // Только события, реально убранные из очереди, должны возвращаться —
-    // рассинхрон «добавили в начало при неудачном write» исключён: на сбое
-    // записи ничего не менялось, поэтому lost не растёт и дубля не возникает.
     restore(events) {
       const add = Array.isArray(events) ? events.filter(item => isPlainObject(item)) : [];
       if (add.length === 0) return true;
@@ -302,10 +297,6 @@ export async function flushAuditQueue(queue, addLog) {
   for (let i = 0; i < total; i++) {
     const ev = queue.peek();
     if (!ev) break;
-    // Событие покидает очередь только после успешной записи. Сбойный addLog —
-    // событие остаётся первым в очереди (не сдвигается → нечего restore'ить,
-    // окно «сдвинули → упали → restore не дошёл» закрыто: дубль лучше потери).
-    // Проход останавливается: продолжать при падающей записи нечего, очередь цела.
     try {
       await addLog(ev);
     } catch (err) {
