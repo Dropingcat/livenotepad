@@ -221,6 +221,11 @@ export function validateImport(input) {
     if (entry.type !== undefined && !isNonEmptyString(entry.type)) {
       warnings.push(`training_log[${index}]: type должен быть непустой строкой`);
     }
+    ['text', 'branch', 'from', 'to'].forEach(field => {
+      if (entry[field] !== undefined && typeof entry[field] !== 'string') {
+        errors.push(`training_log[${index}]: ${field} должен быть строкой, получено ${typeof entry[field]}`);
+      }
+    });
   });
 
   for (const branch of unknownBranches) warnings.push('неизвестный branch: ' + branch);
