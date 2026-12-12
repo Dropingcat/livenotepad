@@ -158,6 +158,14 @@ test('validateImport: training_log с корректными ts/type не даё
   assert.ok(!result.warnings.some(w => w.includes('type')));
 });
 
+test('validateImport: training_log с числовыми text/branch/from/to блокируются ошибкой', () => {
+  const result = validateImport({ training_log: [{ id: 1, ts: 1, type: 'CREATE', text: 42, branch: 7, from: true, to: null }] });
+  assert.ok(result.errors.some(e => e.includes('text должен быть строкой')));
+  assert.ok(result.errors.some(e => e.includes('branch должен быть строкой')));
+  assert.ok(result.errors.some(e => e.includes('from должен быть строкой')));
+  assert.ok(result.errors.some(e => e.includes('to должен быть строкой')));
+});
+
 test('validateImport: word_meta userCurated не boolean — warning', () => {
   const result = validateImport({ word_meta: [{ stem: 's', userCurated: 'false' }] });
   assert.deepEqual(result.errors, []);
