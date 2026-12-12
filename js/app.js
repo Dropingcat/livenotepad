@@ -42,7 +42,7 @@ import {
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './action-log.js';
 import { UserOverrideService } from './learning-service.js';
 
-const APP_VERSION = 'v0.52';
+const APP_VERSION = 'v0.53';
 
 export { APP_VERSION };
 
@@ -139,10 +139,10 @@ const DB = (() => {
     isReady() { return db !== null; },
     async getAllNotes() { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('notes', 'readonly'); return promTx(tx, tx.objectStore('notes').getAll()); },
     async putNote(note) { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('notes', 'readwrite'); return promTx(tx, tx.objectStore('notes').put(note)); },
-    async getAllEvidence() { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('word_evidence', 'readonly'); return promTx(tx, tx.objectStore('word_evidence').getAll()); },
+    async getAllEvidence() { if (!db) return []; const tx = db.transaction('word_evidence', 'readonly'); return promTx(tx, tx.objectStore('word_evidence').getAll()); },
     async putEvidence(e) { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('word_evidence', 'readwrite'); return promTx(tx, tx.objectStore('word_evidence').put(e)); },
     async deleteEvidence(key) { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('word_evidence', 'readwrite'); return promTx(tx, tx.objectStore('word_evidence').delete(key)); },
-    async getAllMeta() { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('word_meta', 'readonly'); return promTx(tx, tx.objectStore('word_meta').getAll()); },
+    async getAllMeta() { if (!db) return []; const tx = db.transaction('word_meta', 'readonly'); return promTx(tx, tx.objectStore('word_meta').getAll()); },
     async putMeta(m) { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('word_meta', 'readwrite'); return promTx(tx, tx.objectStore('word_meta').put(m)); },
     async deleteMeta(stem) { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('word_meta', 'readwrite'); return promTx(tx, tx.objectStore('word_meta').delete(stem)); },
     async getAllLogs() { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('training_log', 'readonly'); return promTx(tx, tx.objectStore('training_log').getAll()); },
@@ -463,7 +463,7 @@ async function classify(text, ctx) {
   const learnedHits = [];
   for (const stem of stems) {
     try {
-      const r = await effectiveBranch(stem, allMeta, allEvidence);
+      const r = await WordLearningService.effectiveBranch(stem, allMeta, allEvidence);
       if (r) learnedHits.push({ stem, branch: r.branch, confidence: r.confidence });
     } catch (e) { console.error('effectiveBranch error:', e); Audit.error('note', e, { action: 'effectiveBranch', stem }); }
   }
@@ -487,6 +487,8 @@ async function classify(text, ctx) {
   if (fb) return fallbackGuard({ branch: fb.branch, source: 'TIME_FALLBACK', confidence: fb.confidence, matched: '' }, ctx.wordCount);
   return fallbackGuard({ branch: '', source: 'NONE', confidence: 0, matched: '' }, ctx.wordCount);
 }
+
+export { classify };
 
 const Corrections = (() => {
   const chains = new Map();
