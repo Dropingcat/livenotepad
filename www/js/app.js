@@ -1,4 +1,4 @@
-﻿
+
 import { TUNING, BRANCHES, BRANCH_KEYS } from './js/constants.js';
 import { Tokenizer } from './js/stemmer.js';
 import { SeedsClassifier, fallbackGuard } from './js/classifier.js';
@@ -54,7 +54,7 @@ window.handleVersionTap = function handleVersionTap() {
   if (diagTapCount >= 7) {
     diagTapCount = 0;
     state.diagMode = !state.diagMode;
-    toast(state.diagMode ? 'РњРѕРЅРёС‚РѕСЂ РѕС‚РєСЂС‹С‚' : 'РњРѕРЅРёС‚РѕСЂ СЃРєСЂС‹С‚');
+    toast(state.diagMode ? '�?�?Ѕи�?�?т �?�?�?т�?�?' : '�?�?Ѕи�?�?т у�?т�?�?');
     if (!state.diagMode) document.body.classList.remove('diag-on');
     render();
   }
@@ -150,7 +150,7 @@ const DB = (() => {
       if (!db) throw new Error('DB not initialized');
       const tx = db.transaction('backup', 'readonly');
       const backup = await promTx(tx, tx.objectStore('backup').get(backupId));
-      if (!backup) throw new Error('Р‘СЌРєР°Рї РЅРµ РЅР°Р№РґРµРЅ');
+      if (!backup) throw new Error('�?ь�?а�? Ѕе Ѕа�?�?еЅ');
       const rwTx = db.transaction(['notes', 'word_evidence', 'word_meta', 'training_log'], 'readwrite');
       rwTx.objectStore('notes').clear();
       rwTx.objectStore('word_evidence').clear();
@@ -234,7 +234,7 @@ const DB = (() => {
   }
 })();
 
-// в”Ђв”Ђ РђСѓРґРёС‚ РґРµР№СЃС‚РІРёР№ Рё РѕС€РёР±РѕРє в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+// �?��?� �?�?�?и�? �?е�?у�?Іи�? и �?�?иб�?�? �?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?�
 function auditStorage() {
   try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; }
 }
@@ -249,8 +249,8 @@ const Audit = (() => {
   const fallback = createFallbackQueue(storage, DEFAULT_FALLBACK_KEY, 200);
   let pushWarned = false;
 
-  // РџРѕСЃС‚Р°РЅРѕРІРєР° РІ fallback СЃ СѓС‡С‘С‚РѕРј СЂРµР·СѓР»СЊС‚Р°С‚Р° push (R-7): СЃР±РѕР№ РІРёРґРµРЅ РІ РєРѕРЅСЃРѕР»Рё
-  // СЂРѕРІРЅРѕ РѕРґРёРЅ СЂР°Р·, РїРѕС‚РµСЂРё СЃС‡РёС‚Р°РµС‚ СЃР°РјР° РѕС‡РµСЂРµРґСЊ (fallback.lost()).
+  // �?�?у�?аЅ�?І�?а І fallback у �?�?�?�?�?�? тез�?лъ�?а�?а push (R-7): уб�?�? Іи�?еЅ І �?�?Ѕу�?ли
+  // т�?ІЅ�? �?�?иЅ таз, �?�?�?ети у�?и�?ае�? уа�?а �?�?ете�?ъ (fallback.lost()).
   function queueEvent(ev) {
     const ok = fallback.push(ev);
     if (!ok && !pushWarned) {
@@ -275,11 +275,11 @@ const Audit = (() => {
     return makeEvent(payload, meta);
   }
 
-  // РќРµ Р±Р»РѕРєРёСЂСѓРµС‚ UI: РїСЂРё СЃР±РѕРµ Р‘Р” СЃРѕР±С‹С‚РёРµ СѓС…РѕРґРёС‚ РІ fallback-РѕС‡РµСЂРµРґСЊ.
+  // �?е бл�?�?ит�?е�? UI: �?ти уб�?е �?�? у�?б�?�?ие �?�?�?�?и�? І fallback-�?�?ете�?ъ.
   function log(payload) {
     let ev;
     try { ev = event(payload); } catch (e) { console.error('[audit] event build failed:', e); return null; }
-    // Р”Рѕ РёРЅРёС†РёР°Р»РёР·Р°С†РёРё Р‘Р” СЌС‚Рѕ РЅРµ РѕС€РёР±РєР°: РєРѕРїРёРј РІ fallback Рё Р·Р°РїРёС€РµРј РЅР° APP_START.
+    // �?�? иЅи�?иализа�?ии �?�? ь�?�? Ѕе �?�?иб�?а: �?�?�?и�? І fallback и за�?и�?е�? Ѕа APP_START.
     if (!DB.isReady()) {
       queueEvent(ev);
       return ev;
@@ -308,8 +308,8 @@ const Audit = (() => {
     }
   }
 
-  // РџРµСЂРµРЅРѕСЃ РЅР°РєРѕРїР»РµРЅРЅРѕР№ РѕС‡РµСЂРµРґРё РІ Р‘Р” (APP_START).
-  // РЎРЅР°С‡Р°Р»Р° addLog, СѓРґР°Р»РµРЅРёРµ вЂ” С‚РѕР»СЊРєРѕ РїРѕСЃР»Рµ СѓСЃРїРµС…Р°; СЃР±РѕР№РЅС‹Рµ РІРѕР·РІСЂР°С‰Р°СЋС‚СЃСЏ РІ РѕС‡РµСЂРµРґСЊ.
+  // �?етеЅ�?у Ѕа�?�?�?леЅЅ�?�? �?�?ете�?и І �?�? (APP_START).
+  // ЎЅа�?ала addLog, �?�?алеЅие �? �?�?лъ�?�? �?�?уле �?у�?е�?а; уб�?�?Ѕ�?е І�?зІта�?аы�?уя І �?�?ете�?ъ.
   async function flush() {
     const res = await flushAuditQueue(fallback, ev => DB.addLog(ev));
     if (res.lastError) console.error('[audit] flush failed:', res.lastError);
@@ -321,11 +321,11 @@ const Audit = (() => {
     try {
       logs = await readAuditLogs(() => DB.getAllLogs());
     } catch (err) {
-      // РЎР±РѕР№ С‡С‚РµРЅРёСЏ РЅРµ РјР°СЃРєРёСЂСѓРµРј РїСѓСЃС‚С‹Рј СЃРїРёСЃРєРѕРј (R-1): РЅР°СЂСѓР¶Сѓ вЂ” РѕС€РёР±РєР°.
+      // Ўб�?�? �?�?еЅия Ѕе �?ау�?ит�?е�? �?�?у�?�?�? у�?иу�?�?�? (R-1): Ѕат�?ж�? �? �?�?иб�?а.
       console.error('[audit] buildExport DB:', err);
       throw err;
     }
-    // Pending РёР· fallback РїРѕРґРјРµС€РёРІР°СЋС‚СЃСЏ СЃ РґРµРґСѓРїР»РёРєР°С†РёРµР№ РїРѕ eventId (R-11).
+    // Pending из fallback �?�?�?�?е�?иІаы�?уя у �?е�?�?�?ли�?а�?ие�? �?�? eventId (R-11).
     const pendingEvents = fallback.snapshot();
     return buildAuditExport(logs, {
       ...meta,
@@ -396,22 +396,22 @@ async function classify(text, ctx) {
   const stems = Tokenizer.stems(text);
   if (stems.length === 0) return { branch: '', source: 'NONE', confidence: 0, matched: '' };
   
-  // batch-С‡С‚РµРЅРёРµ evidence + meta РѕРґРЅРёРј РІС‹Р·РѕРІРѕРј
+  // batch-�?�?еЅие evidence + meta �?�?Ѕи�? І�?з�?І�?�?
   const [allEvidence, allMeta] = await Promise.all([DB.getAllEvidence(), DB.getAllMeta()]);
   
-  // 1. USER_OVERRIDE вЂ” РјР°РєСЃРёРјР°Р»СЊРЅС‹Р№ РїСЂРёРѕСЂРёС‚РµС‚
+  // 1. USER_OVERRIDE �? �?а�?уи�?алъЅ�?�? �?ти�?ти�?е�?
   for (const s of stems) {
     const override = UserOverrideService.findOverride(s, allMeta, allEvidence);
     if (override) return override;
   }
-  // РђР±Р±СЂРµРІРёР°С‚СѓСЂС‹ РёС‰СѓС‚СЃСЏ РїРѕ a: РїСЂРµС„РёРєСЃСѓ
+  // �?ббтеІиа�?�?т�? и�?�?�?уя �?�? a: �?те�?и�?у�?
   const tokens = Tokenizer.tokens(text);
   for (const tok of tokens) {
     const override = UserOverrideService.findOverride(tok.stem, allMeta, allEvidence);
     if (override) return override;
   }
   
-  // 2. SEED (Р±РёРіСЂР°РјРјС‹ + СЃР»РѕРІР° + fuzzy)
+  // 2. SEED (би�?та�?�?�? + ул�?Іа + fuzzy)
   const seedResult = SeedsClassifier.classify(text);
   if (seedResult && seedResult.confidence >= TUNING.SEED_HIGH_CONFIDENCE) return { ...seedResult, source: 'SEED' };
   
@@ -462,10 +462,10 @@ const Corrections = (() => {
         const c = chains.get(note.id);
         if (c && c.lastBranch !== c.originalBranch) {
           try {
-            // M3-LEARN: override С‡РµСЂРµР· UserOverrideService (Р±РµР· guard)
+            // M3-LEARN: override �?етез UserOverrideService (без guard)
             const now = Date.now();
             const createdStems = await UserOverrideService.override(c.noteText, c.lastBranch, note.id, now, DB);
-            // РЎС‚Р°СЂРѕРµ РѕР±СѓС‡РµРЅРёРµ С‚РѕР¶Рµ СЂР°Р±РѕС‚Р°РµС‚ (РґР»СЏ learned, РЅРѕ guard РѕСЃС‚Р°С‘С‚СЃСЏ)
+            // Ў�?ат�?е �?б�?�?еЅие �?�?же таб�?�?ае�? (�?ля learned, Ѕ�? guard �?у�?а�?�?уя)
             await WordLearningService.onCorrection(c.noteText, c.originalBranch, c.lastBranch, now, c.originalSeedConf, note.id);
             Audit.log({ ts: now, type: 'CORRECT', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
             Audit.log({ ts: now, type: 'BRANCH_CHANGE', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
@@ -478,12 +478,12 @@ const Corrections = (() => {
               await DB.putNote(n);
               await loadNotes();
               await render();
-              // toast СЃ СѓС‡С‘С‚РѕРј Р»РёСЃС‚РѕРІ + undo
+              // toast у �?�?�?�?�?�? лиу�?�?І + undo
               const cur = state.notes.find(x => x.id === note.id);
               if (cur) {
                 const tgt = noteTargetSheet(cur, computeSheets(state.notes));
                 if (tgt !== state.activeSheet) {
-                  toast(`Р—Р°РїРѕРјРЅРёР»: в†’ ${BRANCHES[c.lastBranch]?.name || 'РїСѓСЃС‚Рѕ'} В· РЅР° Р»РёСЃС‚Рµ`, { actionLabel: 'РћС‚РєСЂС‹С‚СЊ', onAction: () => switchSheetTo(tgt), duration: 4000 });
+                  toast(`�?а�?�?�?Ѕил: �?? ${BRANCHES[c.lastBranch]?.name || '�?�?у�?�?'} · Ѕа лиу�?е`, { actionLabel: '�?�?�?т�?�?ъ', onAction: () => switchSheetTo(tgt), duration: 4000 });
                 } else {
                   showOverrideToast(createdStems, c.lastBranch, note.id);
                 }
@@ -504,7 +504,7 @@ function updatePendingUI() {
   const el = document.getElementById('corrPending');
   const n = Corrections.pendingCount();
   if (n > 0) {
-    el.textContent = `РєРѕСЂСЂРµРєС†РёСЏ: ${n} В· ${Math.ceil(TUNING.CORRECTION_DEBOUNCE_MS/1000)}СЃ`;
+    el.textContent = `�?�?тте�?�?ия: ${n} · ${Math.ceil(TUNING.CORRECTION_DEBOUNCE_MS/1000)}у`;
     el.classList.add('show');
   } else {
     el.classList.remove('show');
@@ -608,8 +608,8 @@ function showCapsuleToast(count, branchKey) {
   clearTimeout(state.capsuleIgnoreTimer);
   const windowMs = getConfigValue(state.mlConfig, 'capsule.ignoreWindowMs');
 
-  toast(`РЎРІРµСЂРЅСѓР» РІ РєР°РїСЃСѓР»Сѓ В· ${count}`, {
-    actionLabel: 'Р Р°Р·РІРµСЂРЅСѓС‚СЊ',
+  toast(`ЎІетЅ�?л І �?а�?у�?л�? · ${count}`, {
+    actionLabel: 'РазІетЅ�?�?ъ',
     duration: windowMs,
     onAction: () => {
       clearTimeout(state.capsuleIgnoreTimer);
@@ -665,7 +665,7 @@ async function addNote(text) {
       context: ctx, deletedAt: null, schemaVersion: 3
     };
     await DB.putNote(note);
-    // M5-001: РёР·РІР»РµС‡РµРЅРёРµ СЃСѓС‰РЅРѕСЃС‚РµР№ Рё РєРѕРєСѓСЂСЂРµРЅС†РёРё
+    // M5-001: изІле�?еЅие у�?�?Ѕ�?у�?е�? и �?�?�?�?ттеЅ�?ии
     const entities = extractEntities(trimmed);
     if (entities.length > 0) {
       await DB.putNoteEntities(note.id, entities);
@@ -721,8 +721,8 @@ async function restoreNote(id) {
   n.deletedAt = null;
   await DB.putNote(n);
   Audit.log({ ts: Date.now(), type: 'RESTORE', source: 'ui', result: 'ok', noteId: n.id });
-  // Р’РѕСЃСЃС‚Р°РЅРѕРІР»РµРЅРёРµ РёР· РєРѕСЂР·РёРЅС‹ Рё В«РІРµСЂРЅСѓС‚СЊВ» Р›РёСЃС‚РёРєР° вЂ” РѕРґРЅРѕ Рё С‚Рѕ Р¶Рµ РґРµР№СЃС‚РІРёРµ РґР»СЏ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ:
-  // РіР°СЃРёРј РїРѕРґСЃРєР°Р·РєСѓ, С‡С‚РѕР±С‹ РїРѕРІС‚РѕСЂРЅРѕРµ В«РІРµСЂРЅСѓС‚СЊВ» РЅРµ РґР°Р»Рѕ Р»РѕР¶РЅС‹Р№ UNDO_DELETE.
+  // �?�?уу�?аЅ�?ІлеЅие из �?�?тзиЅ�? и «ІетЅ�?�?ъ» �?иу�?и�?а �? �?�?Ѕ�? и �?�? же �?е�?у�?Іие �?ля �?�?лъз�?Іа�?еля:
+  // �?ауи�? �?�?�?у�?аз�?�?, �?�?�?б�? �?�?І�?�?тЅ�?е «ІетЅ�?�?ъ» Ѕе �?ал�? л�?жЅ�?�? UNDO_DELETE.
   hideGirl();
   state.pendingDelete = null;
   await render();
@@ -732,7 +732,7 @@ async function undoDelete() {
   if (!state.pendingDelete) return;
   const id = state.pendingDelete;
   const n = state.notes.find(x => x.id === id);
-  // Р—Р°РјРµС‚РєР° СѓР¶Рµ РЅРµ СѓРґР°Р»РµРЅР° (РµС‘ РІРµСЂРЅСѓР»Рё РёР· РєРѕСЂР·РёРЅС‹) РёР»Рё РёСЃС‡РµР·Р»Р° вЂ” РЅРµ РїРёС€РµРј Р»РѕР¶РЅС‹Р№ UNDO_DELETE.
+  // �?а�?е�?�?а �?же Ѕе �?�?алеЅа (е�? ІетЅ�?ли из �?�?тзиЅ�?) или иу�?езла �? Ѕе �?и�?е�? л�?жЅ�?�? UNDO_DELETE.
   if (!n || n.deletedAt == null) {
     hideGirl();
     return;
@@ -745,7 +745,7 @@ async function undoDelete() {
 }
 
 async function loadNotes() {
-  // РџСЂРёРјРµРЅРёС‚СЊ decay СЃ retire РєРѕ РІСЃРµРј evidence
+  // �?ти�?еЅи�?ъ decay у retire �?�? Іуе�? evidence
   try {
     const now = Date.now();
     const evidence = await DB.getAllEvidence();
@@ -756,7 +756,7 @@ async function loadNotes() {
         await DB.putEvidence(decayed);
         await WordLearningService.recomputeMeta(row.stem);
       }
-      // Retire: СѓРґР°Р»РёС‚СЊ РµСЃР»Рё evidence=0 Рё РёСЃС‚С‘Рє RETIRE_AFTER_DAYS
+      // Retire: �?�?али�?ъ еули evidence=0 и иу�?�?�? RETIRE_AFTER_DAYS
       if (decayed.evidence <= 0 && now - (decayed.lastSeenAt || now) > retireAfterMs) {
         if (!decayed.userCurated) {
           await DB.deleteEvidence([decayed.stem, decayed.branch]);
@@ -774,12 +774,12 @@ function formatDue(dueAt) {
   const dayDiff = Math.round((dDay - now) / 86400000);
   const hh = d.getHours().toString().padStart(2,'0');
   const mm = d.getMinutes().toString().padStart(2,'0');
-  const months = ['СЏРЅРІ','С„РµРІ','РјР°СЂ','Р°РїСЂ','РјР°СЏ','РёСЋРЅ','РёСЋР»','Р°РІРі','СЃРµРЅ','РѕРєС‚','РЅРѕСЏ','РґРµРє'];
+  const months = ['яЅІ','�?еІ','�?ат','а�?т','�?ая','иыЅ','иыл','аІ�?','уеЅ','�?�?�?','Ѕ�?я','�?е�?'];
   let dayLabel;
-  if (dayDiff === 0) dayLabel = 'СЃРµРіРѕРґРЅСЏ';
-  else if (dayDiff === 1) dayLabel = 'Р·Р°РІС‚СЂР°';
-  else if (dayDiff === 2) dayLabel = 'РїРѕСЃР»РµР·Р°РІС‚СЂР°';
-  else if (dayDiff === -1) dayLabel = 'РІС‡РµСЂР°';
+  if (dayDiff === 0) dayLabel = 'уе�?�?�?Ѕя';
+  else if (dayDiff === 1) dayLabel = 'заІ�?та';
+  else if (dayDiff === 2) dayLabel = '�?�?улезаІ�?та';
+  else if (dayDiff === -1) dayLabel = 'І�?ета';
   else dayLabel = `${d.getDate()} ${months[d.getMonth()]}`;
   const timeLabel = `${hh}:${mm}`;
   if (timeLabel === '23:59') return dayLabel;
@@ -789,29 +789,29 @@ function formatDue(dueAt) {
 function formatTimeAgo(ts) {
   const diff = Date.now() - ts;
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'С‚РѕР»СЊРєРѕ С‡С‚Рѕ';
-  if (mins < 60) return `${mins} РјРёРЅ РЅР°Р·Р°Рґ`;
+  if (mins < 1) return '�?�?лъ�?�? �?�?�?';
+  if (mins < 60) return `${mins} �?иЅ Ѕаза�?`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} С‡ РЅР°Р·Р°Рґ`;
+  if (hours < 24) return `${hours} �? Ѕаза�?`;
   const days = Math.floor(hours / 24);
-  return `${days} РґРЅ РЅР°Р·Р°Рґ`;
+  return `${days} �?Ѕ Ѕаза�?`;
 }
 
 function formatTimeUntil(ts) {
   const diff = ts - Date.now();
-  if (diff < 0) return 'РїСЂРѕСЃСЂРѕС‡РµРЅРѕ';
+  if (diff < 0) return '�?т�?ут�?�?еЅ�?';
   const mins = Math.floor(diff / 60000);
-  if (mins < 60) return `С‡РµСЂРµР· ${mins} РјРёРЅ`;
+  if (mins < 60) return `�?етез ${mins} �?иЅ`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `С‡РµСЂРµР· ${hours} С‡`;
+  if (hours < 24) return `�?етез ${hours} �?`;
   const days = Math.floor(hours / 24);
-  return `С‡РµСЂРµР· ${days} РґРЅ`;
+  return `�?етез ${days} �?Ѕ`;
 }
 
 function formatDate(ts) {
   const d = new Date(ts);
-  const days = ['РІРѕСЃРєСЂРµСЃРµРЅСЊРµ','РїРѕРЅРµРґРµР»СЊРЅРёРє','РІС‚РѕСЂРЅРёРє','СЃСЂРµРґР°','С‡РµС‚РІРµСЂРі','РїСЏС‚РЅРёС†Р°','СЃСѓР±Р±РѕС‚Р°'];
-  const months = ['СЏРЅРІР°СЂСЏ','С„РµРІСЂР°Р»СЏ','РјР°СЂС‚Р°','Р°РїСЂРµР»СЏ','РјР°СЏ','РёСЋРЅСЏ','РёСЋР»СЏ','Р°РІРіСѓСЃС‚Р°','СЃРµРЅС‚СЏР±СЂСЏ','РѕРєС‚СЏР±СЂСЏ','РЅРѕСЏР±СЂСЏ','РґРµРєР°Р±СЂСЏ'];
+  const days = ['І�?у�?теуеЅъе','�?�?Ѕе�?елъЅи�?','І�?�?тЅи�?','уте�?а','�?е�?Іет�?','�?я�?Ѕи�?а','у�?бб�?�?а'];
+  const months = ['яЅІатя','�?еІталя','�?ат�?а','а�?теля','�?ая','иыЅя','иыля','аІ�?�?у�?а','уеЅ�?ябтя','�?�?�?ябтя','Ѕ�?ябтя','�?е�?абтя'];
   return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
 }
 
@@ -838,17 +838,17 @@ function renderSheetBar(sheets, activeKey) {
     return;
   }
   bar.hidden = false;
-  // Р—Р°РіРѕР»РѕРІРѕРє
+  // �?а�?�?л�?І�?�?
   const active = sheets.find(s => s.key === activeKey) || sheets[0];
-  document.getElementById('sheetTitle').textContent = `${active.title} В· ${active.count}`;
-  // РўРѕС‡РєРё
+  document.getElementById('sheetTitle').textContent = `${active.title} · ${active.count}`;
+  // �?�?�?�?и
   const dots = document.getElementById('sheetDots');
   dots.innerHTML = sheets.map(s => {
     const isActive = s.key === activeKey;
     const color = s.key === null ? 'var(--accent)' : `var(--branch-${s.key})`;
-    return `<button class="sheet-dot${isActive ? ' active' : ''}" type="button" data-sheet="${s.key === null ? 'main' : s.key}" style="--dot-color: ${color}" aria-label="${s.title}, Р·Р°РјРµС‚РѕРє: ${s.count}" ${isActive ? 'aria-current="page"' : ''}></button>`;
+    return `<button class="sheet-dot${isActive ? ' active' : ''}" type="button" data-sheet="${s.key === null ? 'main' : s.key}" style="--dot-color: ${color}" aria-label="${s.title}, за�?е�?�?�?: ${s.count}" ${isActive ? 'aria-current="page"' : ''}></button>`;
   }).join('');
-  // РЎС‚СЂРµР»РєРё
+  // Ў�?тел�?и
   const idx = sheets.indexOf(active);
   document.getElementById('sheetPrev').disabled = idx <= 0;
   document.getElementById('sheetNext').disabled = idx >= sheets.length - 1;
@@ -885,36 +885,36 @@ function noteTargetSheet(note, sheets) {
 function notifyIfOtherSheet(note, sheets) {
   const target = noteTargetSheet(note, sheets);
   if (target === state.activeSheet) return;
-  const title = target === null ? 'РіР»Р°РІРЅРѕРј' : `В«${sheetTitle(target)}В»`;
-  toast(`Р—Р°РјРµС‚РєР° РЅР° ${title}`, { actionLabel: 'РћС‚РєСЂС‹С‚СЊ', onAction: () => switchSheetTo(target), duration: 4000 });
+  const title = target === null ? '�?лаІЅ�?�?' : `«${sheetTitle(target)}»`;
+  toast(`�?а�?е�?�?а Ѕа ${title}`, { actionLabel: '�?�?�?т�?�?ъ', onAction: () => switchSheetTo(target), duration: 4000 });
 }
 
 function checkSheetDisappear(prevActive) {
   if (prevActive === null) return;
   const sheets = computeSheets(state.notes);
   if (!resolveActiveSheet(sheets, prevActive)) {
-    toast(`Р›РёСЃС‚ В«${sheetTitle(prevActive)}В» СЃРІРµСЂРЅСѓР»СЃСЏ вЂ” Р·Р°РјРµС‚РєРё СЃРЅРѕРІР° РЅР° РіР»Р°РІРЅРѕРј`);
+    toast(`�?иу�? «${sheetTitle(prevActive)}» уІетЅ�?луя �? за�?е�?�?и уЅ�?Іа Ѕа �?лаІЅ�?�?`);
   }
 }
 
 async function render() {
-  document.getElementById('dateTitle').textContent = 'РЎРµРіРѕРґРЅСЏ';
+  document.getElementById('dateTitle').textContent = 'Ўе�?�?�?Ѕя';
   document.getElementById('dateSub').textContent = formatDate(Date.now());
   const list = document.getElementById('list');
   const now = Date.now();
 
-  // Р›РёСЃС‚С‹
+  // �?иу�?�?
   const sheets = computeSheets(state.notes);
   state.activeSheet = resolveActiveSheet(sheets, state.activeSheet);
   const activeKey = state.activeSheet;
   const overflow = new Set(overflowKeys(sheets));
 
-  // Р–РёРІРѕР№ Р»РёСЃС‚, РѕС‚С„РёР»СЊС‚СЂРѕРІР°РЅРЅС‹Р№ РїРѕ Р°РєС‚РёРІРЅРѕРјСѓ Р»РёСЃС‚Сѓ
+  // �?иІ�?�? лиу�?, �?�?�?илъ�?т�?ІаЅЅ�?�? �?�? а�?�?иІЅ�?�?�? лиу�?�?
     const allSheet = liveSheet();
     const sheet = filterBySheet(allSheet, activeKey, overflow);
     const open = sheet.filter(n => n.completedAt === null);
     const closed = sheet.filter(n => n.completedAt !== null);
-    // РќР°СЃС‚СЂРѕРµРЅРёРµ Р»РёСЃС‚Р°: С‡РёСЃС‚Р°СЏ С„СѓРЅРєС†РёСЏ, render() С‚РѕР»СЊРєРѕ РїСЂРёРјРµРЅСЏРµС‚ СЂРµР·СѓР»СЊС‚Р°С‚
+    // �?ау�?т�?еЅие лиу�?а: �?иу�?ая �?�?Ѕ�?�?ия, render() �?�?лъ�?�? �?ти�?еЅяе�? тез�?лъ�?а�?
     const mood = computeMood(sheet, {
       branchKey: activeKey ?? null,
       bias: state.moodBias ?? 0,
@@ -930,7 +930,7 @@ async function render() {
         if (!prevMl || prevMl.S !== nextMl.S || prevMl.C !== nextMl.C) {
           state.mlHistory = pushHistory(state.mlHistory, nextMl);
         }
-        // РџСЂРѕСЃР°С‡РёРІР°РЅРёРµ: surfaced вЂ” РЅР° Р»РёСЃС‚, РѕСЃС‚Р°Р»СЊРЅРѕРµ вЂ” РєР°РїСЃСѓР»Р° (Р°РєРєРѕСЂРґРµРѕРЅ UI вЂ” РїРѕР·Р¶Рµ)
+        // �?т�?уа�?иІаЅие: surfaced �? Ѕа лиу�?, �?у�?алъЅ�?е �? �?а�?у�?ла (а�?�?�?т�?е�?Ѕ UI �? �?�?зже)
                 const openCountBefore = open.length;
             const { surfaced, capsule } = partitionNotes(open, {
           S_struct: state.S_struct ?? 0.5,
@@ -963,7 +963,7 @@ async function render() {
   });
   closed.sort((a,b) => b.completedAt - a.completedAt);
 
-  // В«РџСЂРѕСЃСЂРѕС‡РµРЅРѕВ»: РЅР° РіР»Р°РІРЅРѕРј РіР»РѕР±Р°Р»СЊРЅРѕРµ, РЅР° Р»РёСЃС‚Рµ РІРµС‚РєРё вЂ” С‚РѕР»СЊРєРѕ РµС‘
+  // «�?т�?ут�?�?еЅ�?»: Ѕа �?лаІЅ�?�? �?л�?балъЅ�?е, Ѕа лиу�?е Іе�?�?и �? �?�?лъ�?�? е�?
   let overdue, rest;
   if (activeKey === null) {
     const allOpen = allSheet.filter(n => n.completedAt === null);
@@ -988,22 +988,22 @@ async function render() {
   const sheetEmpty = sheet.length === 0 && overdue.length === 0;
   if (sheetEmpty) {
     if (activeKey === null && sheets.length > 1 && state.notes.some(n => !n.deletedAt && n.completedAt == null)) {
-      html += `<div class="empty"><div class="greeting">РќР° РіР»Р°РІРЅРѕРј РїСѓСЃС‚Рѕ.</div>Р’СЃС‘ СЂР°Р·Р»РѕР¶РµРЅРѕ РїРѕ Р»РёСЃС‚Р°Рј вЂ” РїРѕР»РёСЃС‚Р°Р№ РІРЅРёР·Сѓ.</div>`;
+      html += `<div class="empty"><div class="greeting">�?а �?лаІЅ�?�? �?�?у�?�?.</div>�?у�? тазл�?жеЅ�? �?�? лиу�?а�? �? �?�?лиу�?а�? ІЅиз�?.</div>`;
     } else if (activeKey !== null) {
-      html += `<div class="empty"><div class="greeting">РќР° СЌС‚РѕРј Р»РёСЃС‚Рµ РїСѓСЃС‚Рѕ.</div>Р—Р°РјРµС‚РєРё РІРµСЂРЅСѓС‚СЃСЏ, РєРѕРіРґР° РІРµС‚РєР° СЃРЅРѕРІР° СЂР°Р·СЂР°СЃС‚С‘С‚СЃСЏ.</div>`;
+      html += `<div class="empty"><div class="greeting">�?а ь�?�?�? лиу�?е �?�?у�?�?.</div>�?а�?е�?�?и ІетЅ�?�?уя, �?�?�?�?а Іе�?�?а уЅ�?Іа тазтау�?�?�?уя.</div>`;
     } else {
-      html += `<div class="empty"><div class="greeting">Р–РґСѓ Р·Р°РґР°С‡Рё.</div>Р›РёСЃС‚ РѕС‚РєСЂС‹С‚, РјРµСЃС‚Р° РјРЅРѕРіРѕ.</div>`;
+      html += `<div class="empty"><div class="greeting">�?�?�? за�?а�?и.</div>�?иу�? �?�?�?т�?�?, �?еу�?а �?Ѕ�?�?�?.</div>`;
     }
   } else {
     if (overdue.length > 0) {
-          html += `<div class="overdue-block" id="overdueBlock"><div class="overdue-head" id="overdueHead"><span>РџСЂРѕСЃСЂРѕС‡РµРЅРѕ В· ${overdue.length}</span><span class="chev">вЂє</span></div><div id="overdueBody"></div></div>`;
+          html += `<div class="overdue-block" id="overdueBlock"><div class="overdue-head" id="overdueHead"><span>�?т�?ут�?�?еЅ�? · ${overdue.length}</span><span class="chev">�?</span></div><div id="overdueBody"></div></div>`;
         }
         if (capsule) {
               const isOpen = state.capsuleUi.open && state.capsuleUi.branchKey === activeKey;
               html += `<div class="capsule" id="capsuleBlock" data-branch="${activeKey ?? ''}">`;
               html += `<div class="capsule-head" data-action="toggle-capsule">`;
-              html += `<span>РљР°РїСЃСѓР»Р° В· ${capsule.count}</span>`;
-              html += `<span class="chev ${isOpen ? 'open' : ''}">вЂє</span>`;
+              html += `<span>�?а�?у�?ла · ${capsule.count}</span>`;
+              html += `<span class="chev ${isOpen ? 'open' : ''}">�?</span>`;
               html += `</div>`;
               if (isOpen) {
                 html += `<div class="capsule-body">`;
@@ -1021,7 +1021,7 @@ async function render() {
               }
               html += `</div>`;
             }
-    // Р”Р°Р№РґР¶РµСЃС‚: С‚РѕР»СЊРєРѕ РЅР° РіР»Р°РІРЅРѕРј
+    // �?а�?�?жеу�?: �?�?лъ�?�? Ѕа �?лаІЅ�?�?
     if (activeKey === null) {
       const alertNotes = overdue.length > 0 || rest.some(n => DueStateCalculator.of(n, now) === DueState.DUE_TODAY);
       if (alertNotes) {
@@ -1041,17 +1041,17 @@ async function render() {
           if (clusters.size > 0) {
             const maxHint = TUNING.DIGEST_MAX_CLUSTER_HINT;
             html += `<div class="digest-block">`;
-            html += `<div class="digest-head">рџ“Њ Р”Р°Р№РґР¶РµСЃС‚ В· ${clusters.size} С‚РµРјС‹</div>`;
+            html += `<div class="digest-head">�??� �?а�?�?жеу�? · ${clusters.size} �?е�?�?</div>`;
             let groupIndex = 1;
             for (const [, noteIds] of clusters) {
               const showIds = noteIds.slice(0, maxHint);
               const extra = noteIds.length > maxHint ? `<span class="digest-extra"> +${noteIds.length - maxHint}</span>` : '';
               html += `<div class="digest-cluster">`;
-              html += `<div class="digest-cluster-head">РіСЂСѓРїРїР° ${groupIndex}</div>`;
+              html += `<div class="digest-cluster-head">�?т�?�?�?а ${groupIndex}</div>`;
               for (const nid of showIds) {
                 const n = allUrgent.find(x => x.id === nid);
                 if (n) {
-                  html += `<div class="digest-item" data-id="${escapeHtml(nid)}"><span>В· ${escapeHtml(n.text)}</span></div>`;
+                  html += `<div class="digest-item" data-id="${escapeHtml(nid)}"><span>· ${escapeHtml(n.text)}</span></div>`;
                 }
               }
               if (extra) html += `<div class="digest-item">${extra}</div>`;
@@ -1067,7 +1067,7 @@ async function render() {
     }
     rest.forEach(n => html += renderNote(n, now));
     if (closed.length > 0) {
-      html += `<div class="section-head">РЎРґРµР»Р°РЅРѕ СЃРµРіРѕРґРЅСЏ В· ${closed.length}</div>`;
+      html += `<div class="section-head">Ў�?елаЅ�? уе�?�?�?Ѕя · ${closed.length}</div>`;
       closed.forEach(n => html += renderNote(n, now));
     }
   }
@@ -1075,7 +1075,7 @@ async function render() {
   const deleted = filterBySheet(allDeleted, activeKey, overflow);
   if (deleted.length > 0) {
     html += `<div class="trash-block ${state.trashExpanded ? 'expanded' : ''}" id="trashBlock">
-      <div class="trash-head" id="trashHead"><span>РљРѕСЂР·РёРЅР° В· ${deleted.length}</span><span class="chev">вЂє</span></div>
+      <div class="trash-head" id="trashHead"><span>�?�?тзиЅа · ${deleted.length}</span><span class="chev">�?</span></div>
       <div class="trash-body" id="trashBody"${state.trashExpanded ? '' : ' hidden'}>${deleted.map(renderDeleted).join('')}</div>
     </div>`;
   }
@@ -1118,7 +1118,7 @@ async function render() {
     let expanded = false;
     const renderBody = () => {
       const show = expanded ? overdue : overdue.slice(0, 2);
-      body.innerHTML = show.map(n => `<div class="overdue-item" data-id="${escapeHtml(n.id)}"><span>В· ${escapeHtml(n.text)}</span><span class="due-label">${n.dueAt ? formatDue(n.dueAt) : ''}</span></div>`).join('') + (!expanded && overdue.length > 2 ? `<div class="overdue-more" id="overdueMore">РµС‰С‘ ${overdue.length - 2}</div>` : '');
+      body.innerHTML = show.map(n => `<div class="overdue-item" data-id="${escapeHtml(n.id)}"><span>· ${escapeHtml(n.text)}</span><span class="due-label">${n.dueAt ? formatDue(n.dueAt) : ''}</span></div>`).join('') + (!expanded && overdue.length > 2 ? `<div class="overdue-more" id="overdueMore">е�?�? ${overdue.length - 2}</div>` : '');
       body.querySelectorAll('.overdue-item').forEach(el => el.addEventListener('click', () => toggleNote(el.dataset.id)));
       const more = document.getElementById('overdueMore');
       if (more) more.addEventListener('click', () => { expanded = true; renderBody(); });
@@ -1126,7 +1126,7 @@ async function render() {
     renderBody();
     head.addEventListener('click', () => { expanded = !expanded; block.classList.toggle('expanded', expanded); renderBody(); });
   }
-  // Р”Р°Р№РґР¶РµСЃС‚: РєР»РёРє РїРѕ Р·Р°РјРµС‚РєРµ в†’ toggle
+  // �?а�?�?жеу�?: �?ли�? �?�? за�?е�?�?е �?? toggle
   list.querySelectorAll('.digest-item[data-id]').forEach(el => {
     el.addEventListener('click', () => toggleNote(el.dataset.id));
   });
@@ -1139,14 +1139,14 @@ function renderNote(n, now) {
   const dueState = DueStateCalculator.of(n, now);
   const dueLabel = n.dueAt ? formatDue(n.dueAt) : null;
   let dueHtml = '';
-  if (dueLabel && !closed) dueHtml = `<div class="note-due ${isOverdue(dueState) ? 'overdue' : ''}">РґРѕ ${dueLabel}</div>`;
+  if (dueLabel && !closed) dueHtml = `<div class="note-due ${isOverdue(dueState) ? 'overdue' : ''}">�?�? ${dueLabel}</div>`;
   
-  // РРЎРџР РђР’Р›Р•РќРћ: РїРѕРґРїРёСЃСЊ СЃСЂРѕРєР° Р¶РёР·РЅРё РІ РґРёР°РіРЅРѕСЃС‚РёРєРµ
+  // ИЎ�?Р�?�?�?�?�?�?: �?�?�?�?иуъ ут�?�?а жизЅи І �?иа�?Ѕ�?у�?и�?е
   let lifetimeHtml = '';
   if (state.diagMode) {
     const age = formatTimeAgo(n.createdAt);
     const until = n.dueAt ? formatTimeUntil(n.dueAt) : '';
-    lifetimeHtml = `<div class="note-lifetime">СЃРѕР·РґР°РЅРѕ ${age}${until ? ` В· СЃСЂРѕРє ${until}` : ''}</div>`;
+    lifetimeHtml = `<div class="note-lifetime">у�?з�?аЅ�? ${age}${until ? ` · ут�?�? ${until}` : ''}</div>`;
   }
   
   const diagHtml = `<div class="note-diag"><span class="tag">branch: ${n.branch || '?'}</span><span class="tag">conf: ${(n.branchConfidence || 0).toFixed(2)}</span><span class="tag">src: ${n.branchSource || '?'}</span>${n.matchedToken ? `<span class="tag">tok: ${escapeHtml(n.matchedToken)}</span>` : ''}${n.correctionCount ? `<span class="tag">corr: ${n.correctionCount}</span>` : ''}<span class="tag">state: ${dueState}</span></div>${lifetimeHtml}`;
@@ -1156,7 +1156,7 @@ function renderNote(n, now) {
       now,
       classes: { completed: 'closed' },
       swipeBg: true,
-      swipeBgText: (x) => (x.completedAt != null ? 'СЃРЅСЏС‚СЊ' : 'РІС‹РїРѕР»РЅРµРЅРѕ'),
+      swipeBgText: (x) => (x.completedAt != null ? 'уЅя�?ъ' : 'І�?�?�?лЅеЅ�?'),
       branch: true,
       branchStyleFn: branchStyle,
       bodyWrap: true,
@@ -1166,33 +1166,33 @@ function renderNote(n, now) {
   }
 
 function renderDeleted(n) {
-  return `<div class="note deleted" data-deleted-id="${escapeHtml(n.id)}"><div class="note-branch" style="${branchStyle(n.branch)}"></div><div class="note-body"><div class="note-text">${escapeHtml(n.text)}</div><div class="note-trash-actions"><span class="note-trash-hint">РІ РєРѕСЂР·РёРЅРµ РґРѕ РїРѕР»СѓРЅРѕС‡Рё</span><button class="note-restore" data-restore="${escapeHtml(n.id)}">РІРµСЂРЅСѓС‚СЊ</button></div></div></div>`;
+  return `<div class="note deleted" data-deleted-id="${escapeHtml(n.id)}"><div class="note-branch" style="${branchStyle(n.branch)}"></div><div class="note-body"><div class="note-text">${escapeHtml(n.text)}</div><div class="note-trash-actions"><span class="note-trash-hint">І �?�?тзиЅе �?�? �?�?л�?Ѕ�?�?и</span><button class="note-restore" data-restore="${escapeHtml(n.id)}">ІетЅ�?�?ъ</button></div></div></div>`;
 }
 
 function attachNoteHandlers() {
   document.querySelectorAll('.note:not(.deleted)').forEach(el => {
     const id = el.dataset.id;
 
-    // в”Ђв”Ђ РљР°СЃР°РЅРёРµ в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // �?��?� �?ауаЅие �?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?�
     let startX = 0, startY = 0, dxRaw = 0, dyRaw = 0;
     let tapStart = 0, longPressed = false, touchTimer = null;
     let multi = false, lastTouchTs = 0;
     const clearTouchTimer = () => { if (touchTimer) { clearTimeout(touchTimer); touchTimer = null; } };
     const resetTouch = () => { dxRaw = 0; dyRaw = 0; longPressed = false; };
-    // РџРѕСЃР»Рµ touchend Р±СЂР°СѓР·РµСЂ С€Р»С‘С‚ compatibility mouse events (mousedown в†’ mouseup в†’ click)
-    // Рё click. РћСЃРЅРѕРІРЅР°СЏ Р·Р°С‰РёС‚Р° вЂ” preventDefault РІ touchend; guard РЅРёР¶Рµ СЃС‚СЂР°С…СѓРµС‚,
-    // РµСЃР»Рё compat-СЃРѕР±С‹С‚РёРµ РІСЃС‘ Р¶Рµ РїСЂРёС€Р»Рѕ (Safari/СЃС‚Р°СЂС‹Рµ Chrome).
+    // �?�?уле touchend бта�?зет �?л�?�? compatibility mouse events (mousedown �?? mouseup �?? click)
+    // и click. �?уЅ�?ІЅая за�?и�?а �? preventDefault І touchend; guard Ѕиже у�?та�?�?е�?,
+    // еули compat-у�?б�?�?ие Іу�? же �?ти�?л�? (Safari/у�?ат�?е Chrome).
     const isCompatMouse = e =>
       (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) || Date.now() - lastTouchTs < 700;
 
     el.addEventListener('touchstart', e => {
       lastTouchTs = Date.now();
-      // РљР°СЃР°РЅРёРµ Р·Р°РјРµС‚РєРё Р±РѕР»СЊС€Рµ РЅРµ РїРѕСЂРѕР¶РґР°РµС‚ click (touchend РіР°СЃРёС‚ compatibility
-      // СЃРѕР±С‹С‚РёСЏ), РїРѕСЌС‚РѕРјСѓ РѕС‚РєСЂС‹С‚РѕРµ РјРµРЅСЋ Р·Р°РєСЂС‹РІР°РµРј Р·РґРµСЃСЊ вЂ” РґРѕ С„РёРєСЃР° СЌС‚Рѕ РґРµР»Р°Р»
-      // document-click. РџРѕРІРµРґРµРЅРёРµ С‚Рѕ Р¶Рµ: С‚Р°Рї РјРёРјРѕ РјРµРЅСЋ РµРіРѕ Р·Р°РєСЂС‹РІР°РµС‚.
+      // �?ауаЅие за�?е�?�?и б�?лъ�?е Ѕе �?�?т�?ж�?ае�? click (touchend �?ауи�? compatibility
+      // у�?б�?�?ия), �?�?ь�?�?�?�? �?�?�?т�?�?�?е �?еЅы за�?т�?Іае�? з�?еуъ �? �?�? �?и�?уа ь�?�? �?елал
+      // document-click. �?�?Іе�?еЅие �?�? же: �?а�? �?и�?�? �?еЅы е�?�? за�?т�?Іае�?.
       const openMenu = document.getElementById('branchMenu');
       if (openMenu.classList.contains('visible')) openMenu.classList.remove('visible');
-      if (e.touches.length !== 1) {          // РІС‚РѕСЂРѕР№ РїР°Р»РµС†: Р¶РµСЃС‚ РѕС‚РјРµРЅСЏРµРј, РјРµРЅСЋ РЅРµ РѕС‚РєСЂС‹РІР°РµРј
+      if (e.touches.length !== 1) {          // І�?�?т�?�? �?але�?: жеу�? �?�?�?еЅяе�?, �?еЅы Ѕе �?�?�?т�?Іае�?
         clearTouchTimer();
         multi = true;
         return;
@@ -1208,14 +1208,14 @@ function attachNoteHandlers() {
 
     el.addEventListener('touchmove', e => {
       lastTouchTs = Date.now();
-      // РњСѓР»СЊС‚РёС‚Р°С‡: РІС‚РѕСЂРѕР№ РїР°Р»РµС† РјРѕРі Р»РµС‡СЊ РІРЅРµ Р·Р°РјРµС‚РєРё, РїРѕСЌС‚РѕРјСѓ РїСЂРѕРІРµСЂСЏРµРј С‡РёСЃР»Рѕ
-      // РєР°СЃР°РЅРёР№, Р° РЅРµ С‚Рѕ, РїРѕРїР°Р» Р»Рё РѕРЅ РІ СЌС‚РѕС‚ СЌР»РµРјРµРЅС‚. Р–РµСЃС‚ РѕС‚РјРµРЅСЏРµРј.
+      // �?�?лъ�?и�?а�?: І�?�?т�?�? �?але�? �?�?�? ле�?ъ ІЅе за�?е�?�?и, �?�?ь�?�?�?�? �?т�?Іетяе�? �?иул�?
+      // �?ауаЅи�?, а Ѕе �?�?, �?�?�?ал ли �?Ѕ І ь�?�?�? ьле�?еЅ�?. �?еу�? �?�?�?еЅяе�?.
       if (e.touches.length !== 1) { clearTouchTimer(); multi = true; return; }
       dxRaw = e.touches[0].clientX - startX;
       dyRaw = e.touches[0].clientY - startY;
       const ax = Math.abs(dxRaw), ay = Math.abs(dyRaw);
       if (ax > GESTURE.MOVE_THRESHOLD || ay > GESTURE.MOVE_THRESHOLD) clearTouchTimer();
-      // РЎРІР°Р№Рї РІР»РµРІРѕ вЂ” РїРѕРґСЃРєР°Р·РєР° В«РІС‹РїРѕР»РЅРµРЅРѕ/СЃРЅСЏС‚СЊВ»; РІРїСЂР°РІРѕ Рё РІРµСЂС‚РёРєР°Р»СЊ РЅРёС‡РµРіРѕ РЅРµ РґРµР»Р°СЋС‚.
+      // ЎІа�?�? ІлеІ�? �? �?�?�?у�?аз�?а «І�?�?�?лЅеЅ�?/уЅя�?ъ»; І�?таІ�? и Іет�?и�?алъ Ѕи�?е�?�? Ѕе �?елаы�?.
       if (dxRaw < -GESTURE.MOVE_THRESHOLD && ax > ay) {
         el.classList.add('swiping');
         el.style.transform = `translateX(${Math.max(dxRaw, -GESTURE.SWIPE_MAX)}px)`;
@@ -1226,13 +1226,13 @@ function attachNoteHandlers() {
     }, { passive: true });
 
     el.addEventListener('touchend', e => {
-      // preventDefault РЅР° touchend РѕС‚РјРµРЅСЏРµС‚ compatibility mouse events Рё click:
-      // Р±РµР· РЅРµРіРѕ С‚Р°Рї РґР°С‘С‚ РґРІРѕР№РЅРѕР№ toggle, Р° long-press С‚СѓС‚ Р¶Рµ Р·Р°РєСЂС‹РІР°РµС‚ РјРµРЅСЋ.
+      // preventDefault Ѕа touchend �?�?�?еЅяе�? compatibility mouse events и click:
+      // без Ѕе�?�? �?а�? �?а�?�? �?І�?�?Ѕ�?�? toggle, а long-press �?�?�? же за�?т�?Іае�? �?еЅы.
       e.preventDefault();
       lastTouchTs = Date.now();
       clearTouchTimer();
-      // РњСѓР»СЊС‚РёС‚Р°С‡: РІС‚РѕСЂРѕР№ РїР°Р»РµС† РІРЅРµ Р·Р°РјРµС‚РєРё С‚РѕР¶Рµ СЃС‡РёС‚Р°РµС‚СЃСЏ. РџРѕРєР° РЅР° СЌРєСЂР°РЅРµ
-      // РѕСЃС‚Р°С‘С‚СЃСЏ РїР°Р»РµС† вЂ” Р¶РµСЃС‚ РЅРµ Р·Р°РІРµСЂС€Р°РµРј Рё РЅРµ РїРµСЂРµРєР»СЋС‡Р°РµРј Р·Р°РјРµС‚РєСѓ.
+      // �?�?лъ�?и�?а�?: І�?�?т�?�? �?але�? ІЅе за�?е�?�?и �?�?же у�?и�?ае�?уя. �?�?�?а Ѕа ь�?таЅе
+      // �?у�?а�?�?уя �?але�? �? жеу�? Ѕе заІет�?ае�? и Ѕе �?ете�?лы�?ае�? за�?е�?�?�?.
       if (multi || e.touches.length > 0) {
         el.classList.remove('swiping');
         el.style.transform = '';
@@ -1243,7 +1243,7 @@ function attachNoteHandlers() {
       el.classList.remove('swiping');
       el.style.transform = '';
       resetTouch();
-      // РўРѕР»СЊРєРѕ РІС‹РїРѕР»РЅРµРЅРёРµ/СЃРЅСЏС‚РёРµ. РЈРґР°Р»РµРЅРёРµ РёР· РєР°СЃР°РЅРёР№ РЅРµРІРѕР·РјРѕР¶РЅРѕ.
+      // �?�?лъ�?�? І�?�?�?лЅеЅие/уЅя�?ие. Ј�?алеЅие из �?ауаЅи�? ЅеІ�?з�?�?жЅ�?.
       if (action === 'toggle') toggleNote(id);
     }, { passive: false });
 
@@ -1256,14 +1256,14 @@ function attachNoteHandlers() {
       resetTouch();
     });
 
-    // в”Ђв”Ђ РњС‹С€СЊ в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // �?��?� �?�?�?ъ �?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?�
     let mouseDown = false, mouseStartX = 0, mouseStartY = 0;
     let mouseMoved = false, mouseLong = false, mouseTimer = null, mouseTapStart = 0;
     const clearMouseTimer = () => { if (mouseTimer) { clearTimeout(mouseTimer); mouseTimer = null; } };
 
     el.addEventListener('mousedown', e => {
-      if (isCompatMouse(e)) return;             // compatibility-СЃРѕР±С‹С‚РёРµ РїРѕСЃР»Рµ РєР°СЃР°РЅРёСЏ
-      if (e.button !== 0) return;               // РџРљРњ Рё СЃСЂРµРґРЅСЏСЏ РєРЅРѕРїРєР° РІ Р¶РµСЃС‚Р°С… РЅРµ СѓС‡Р°СЃС‚РІСѓСЋС‚
+      if (isCompatMouse(e)) return;             // compatibility-у�?б�?�?ие �?�?уле �?ауаЅия
+      if (e.button !== 0) return;               // �?�?�? и уте�?Ѕяя �?Ѕ�?�?�?а І жеу�?а�? Ѕе �?�?ау�?І�?ы�?
       mouseDown = true;
       mouseStartX = e.clientX; mouseStartY = e.clientY;
       mouseMoved = false; mouseLong = false;
@@ -1290,11 +1290,11 @@ function attachNoteHandlers() {
       mouseDown = false;
       const wasLong = mouseLong;
       const action = resolveMouseAction({ button: 0, moved: mouseMoved, durationMs: Date.now() - mouseTapStart, longPressed: wasLong });
-      // РћС‚РїСѓСЃРєР°РЅРёРµ РїРѕСЃР»Рµ long-press: click СЃ target = Р·Р°РјРµС‚РєР° РЅРµ РґРѕР»Р¶РµРЅ Р·Р°РєСЂС‹С‚СЊ
-      // РјРµРЅСЋ, СЃРєРѕР»СЊРєРѕ Р±С‹ РЅРё РґР»РёР»РѕСЃСЊ СѓРґРµСЂР¶Р°РЅРёРµ (M-1).
+      // �?�?�?�?у�?аЅие �?�?уле long-press: click у target = за�?е�?�?а Ѕе �?�?лжеЅ за�?т�?�?ъ
+      // �?еЅы, у�?�?лъ�?�? б�? Ѕи �?лил�?уъ �?�?етжаЅие (M-1).
       if (wasLong) suppressMenuClickUntil = Date.now() + 150;
       mouseMoved = false; mouseLong = false;
-      // РџРµСЂРµС‚Р°СЃРєРёРІР°РЅРёРµ РјС‹С€СЊСЋ Рё РџРљРњ РґРѕ СЃСЋРґР° РЅРµ РґРѕС…РѕРґСЏС‚; СѓРґР°Р»РµРЅРёСЏ Р·РґРµСЃСЊ РЅРµС‚.
+      // �?ете�?ау�?иІаЅие �?�?�?ъы и �?�?�? �?�? уы�?а Ѕе �?�?�?�?�?я�?; �?�?алеЅия з�?еуъ Ѕе�?.
       if (action === 'toggle') toggleNote(id);
     });
 
@@ -1304,8 +1304,8 @@ function attachNoteHandlers() {
     });
 
     el.addEventListener('contextmenu', e => {
-      e.preventDefault();                       // РЅР°С‚РёРІРЅРѕРµ РјРµРЅСЋ РЅРµ РЅСѓР¶РЅРѕ РЅРё РЅР° РјС‹С€Рё, РЅРё РЅР° С‚Р°С‡Рµ
-      if (isCompatMouse(e)) return;             // РјРµРЅСЋ СѓР¶Рµ РѕС‚РєСЂС‹С‚Рѕ touch-РІРµС‚РєРѕР№
+      e.preventDefault();                       // Ѕа�?иІЅ�?е �?еЅы Ѕе Ѕ�?жЅ�? Ѕи Ѕа �?�?�?и, Ѕи Ѕа �?а�?е
+      if (isCompatMouse(e)) return;             // �?еЅы �?же �?�?�?т�?�?�? touch-Іе�?�?�?�?
       clearMouseTimer();
       mouseLong = true;
       openBranchMenu(id, e.clientX, e.clientY);
@@ -1313,10 +1313,10 @@ function attachNoteHandlers() {
   });
 }
 
-// РџРѕРґР°РІР»РµРЅРёРµ В«РєР»РёРєР°-С…РІРѕСЃС‚Р°В» РѕС‚РєСЂС‹РІР°СЋС‰РµРіРѕ Р¶РµСЃС‚Р° (СЃРёРЅС‚РµС‚РёС‡РµСЃРєРёР№ click РїРѕСЃР»Рµ
-// long-press/contextmenu). РџСЂРёРІСЏР·Р°РЅРѕ Рє Р¶РµСЃС‚Сѓ, Р° РЅРµ Рє СЃРєРѕР»СЊР·СЏС‰РµРјСѓ РѕРєРЅСѓ:
-// РїРѕСЃР»Рµ РѕС‚РєСЂС‹С‚РёСЏ РјРµРЅСЋ РіР°СЃРёС‚СЃСЏ С‚РѕР»СЊРєРѕ Р±Р»РёР¶Р°Р№С€РёР№ click, Р° РѕСЃРѕР·РЅР°РЅРЅС‹Р№ С‚Р°Рї
-// РїРѕ РїСѓРЅРєС‚Сѓ С‡РµСЂРµР· 150+ РјСЃ РїСЂРѕС…РѕРґРёС‚.
+// �?�?�?аІлеЅие «�?ли�?а-�?І�?у�?а» �?�?�?т�?Іаы�?е�?�? жеу�?а (уиЅ�?е�?и�?еу�?и�? click �?�?уле
+// long-press/contextmenu). �?тиІязаЅ�? �? жеу�?�?, а Ѕе �? у�?�?лъзя�?е�?�? �?�?Ѕ�?:
+// �?�?уле �?�?�?т�?�?ия �?еЅы �?ауи�?уя �?�?лъ�?�? ближа�?�?и�? click, а �?у�?зЅаЅЅ�?�? �?а�?
+// �?�? �?�?Ѕ�?�?�? �?етез 150+ �?у �?т�?�?�?�?и�?.
 let suppressMenuClickUntil = 0;
 
 function openBranchMenu(noteId, x, y) {
@@ -1326,16 +1326,16 @@ function openBranchMenu(noteId, x, y) {
   const menu = document.getElementById('branchMenu');
   const statuses = branchStatuses(state.notes, BRANCH_KEYS, Date.now())
     .sort((a, b) => Number(a.sleeping) - Number(b.sleeping) || (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
-  menu.innerHTML = `<div class="branch-menu-item edit" data-action="edit"><span class="branch-menu-swatch" style="background: var(--muted); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">вњЋ</span><span>РР·РјРµРЅРёС‚СЊ С‚РµРєСЃС‚</span></div>
-    <div class="branch-menu-item" data-action="share"><span class="branch-menu-swatch" style="background: var(--accent); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">в†—</span><span>РџРѕРґРµР»РёС‚СЊСЃСЏ</span></div>`
+  menu.innerHTML = `<div class="branch-menu-item edit" data-action="edit"><span class="branch-menu-swatch" style="background: var(--muted); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">�?�</span><span>Из�?еЅи�?ъ �?е�?у�?</span></div>
+    <div class="branch-menu-item" data-action="share"><span class="branch-menu-swatch" style="background: var(--accent); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">�??</span><span>�?�?�?ели�?ъуя</span></div>`
     + statuses.map(({ key: k, sleeping }) => {
     const isCurrent = note.branch === k;
     const tail = isCurrent
-      ? '<span style="margin-left:auto">вњ“</span>'
-      : (sleeping ? '<span class="branch-sleep">СЃРїРёС‚</span>' : '');
+      ? '<span style="margin-left:auto">�??</span>'
+      : (sleeping ? '<span class="branch-sleep">у�?и�?</span>' : '');
     return `<div class="branch-menu-item ${isCurrent?'current':''} ${sleeping?'sleeping':''}" data-branch="${k}"><div class="branch-menu-swatch" style="${branchStyle(k)}"></div><span>${BRANCHES[k].name}</span>${tail}</div>`;
-  }).join('') + `<div class="branch-menu-item clear" data-branch="">Г— РЈР±СЂР°С‚СЊ РІРµС‚РєСѓ</div>`
-    + `<div class="branch-menu-item clear danger" data-action="delete"><span class="branch-menu-swatch" style="background: var(--overdue); display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--bg)">рџ—‘</span><span>РЈРґР°Р»РёС‚СЊ</span></div>`;
+  }).join('') + `<div class="branch-menu-item clear" data-branch="">�? Јбта�?ъ Іе�?�?�?</div>`
+    + `<div class="branch-menu-item clear danger" data-action="delete"><span class="branch-menu-swatch" style="background: var(--overdue); display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--bg)">�???</span><span>Ј�?али�?ъ</span></div>`;
   menu.classList.add('visible');
   suppressMenuClickUntil = Date.now() + 150;
   const rect = menu.getBoundingClientRect();
@@ -1408,7 +1408,7 @@ function startEdit(id) {
         await DB.putNote(updated);
         Audit.log({ ts: Date.now(), type: 'EDIT', source: 'ui', result: 'ok', noteId: note.id, text: truncateText(updated.text) });
         await loadNotes();
-        toast('С‚РµРєСЃС‚ РёР·РјРµРЅС‘РЅ');
+        toast('�?е�?у�? из�?еЅ�?Ѕ');
       }
     }
     await render();
@@ -1423,15 +1423,15 @@ function startEdit(id) {
 document.addEventListener('click', e => {
   const menu = document.getElementById('branchMenu');
   if (!menu.classList.contains('visible')) return;
-  // Р“Р°СЃРёРј С‚РѕР»СЊРєРѕ click-С…РІРѕСЃС‚ РѕС‚РєСЂС‹РІР°СЋС‰РµРіРѕ Р¶РµСЃС‚Р° (СЃРёРЅС‚РµС‚РёС‡РµСЃРєРёР№ click РїРѕСЃР»Рµ
-  // long-press/РџРљРњ). РџРѕРґР°РІР»РµРЅРёРµ РєРѕСЂРѕС‚РєРѕРµ Рё РїСЂРёРІСЏР·Р°РЅРѕ Рє Р¶РµСЃС‚Сѓ, РїРѕСЌС‚РѕРјСѓ С‚Р°Рї
-  // РїРѕ РїСѓРЅРєС‚Сѓ РјРµРЅСЋ С‡РµСЂРµР· 150+ РјСЃ СЃСЂР°Р±Р°С‚С‹РІР°РµС‚ (M-2), Р° РєР»РёРє РІРЅРµ РјРµРЅСЋ вЂ”
-  // Р·Р°РєСЂС‹РІР°РµС‚ РµС‘ (M-1).
+  // �?ауи�? �?�?лъ�?�? click-�?І�?у�? �?�?�?т�?Іаы�?е�?�? жеу�?а (уиЅ�?е�?и�?еу�?и�? click �?�?уле
+  // long-press/�?�?�?). �?�?�?аІлеЅие �?�?т�?�?�?�?е и �?тиІязаЅ�? �? жеу�?�?, �?�?ь�?�?�?�? �?а�?
+  // �?�? �?�?Ѕ�?�?�? �?еЅы �?етез 150+ �?у утаба�?�?Іае�? (M-2), а �?ли�? ІЅе �?еЅы �?
+  // за�?т�?Іае�? е�? (M-1).
   if (Date.now() < suppressMenuClickUntil) { e.stopPropagation(); e.preventDefault(); return; }
   if (!menu.contains(e.target)) menu.classList.remove('visible');
 }, true);
 
-const PHRASES = ['РћРЅРѕ СЃРµР№С‡Р°СЃ РїСЂРѕРїР°РґС‘С‚вЂ¦', 'РўРѕС‡РЅРѕ? Р•С‰С‘ С‚СЂРё СЃРµРєСѓРЅРґС‹вЂ¦', 'РЈР№РґС‘С‚. РЈРІРµСЂРµРЅ?', 'РџРѕРґРѕР¶РґРё, РјРѕР¶РЅРѕ РІРµСЂРЅСѓС‚СЊвЂ¦', 'РЈРЅРѕСЃСѓ? РќСѓ Р»Р°РґРЅРѕвЂ¦'];
+const PHRASES = ['�?Ѕ�? уе�?�?ау �?т�?�?а�?�?�?₦', '�?�?�?Ѕ�?? �?�?�? �?ти уе�?�?Ѕ�?�?₦', 'Ј�?�?�?�?. ЈІетеЅ?', '�?�?�?�?ж�?и, �?�?жЅ�? ІетЅ�?�?ъ₦', 'ЈЅ�?у�?? �?�? ла�?Ѕ�?₦'];
 function showGirl() {
   const girl = document.getElementById('girl');
   document.getElementById('girlPhrase').textContent = PHRASES[Math.floor(Math.random() * PHRASES.length)];
@@ -1462,15 +1462,16 @@ draft.addEventListener('input', () => {
       const due = DueParser.parse(text);
       const cls = await classify(text, collectContext());
       let chips = [];
-      if (due) chips.push(`<span class="hint-chip due">СЃСЂРѕРє: ${formatDue(due.dueAt)}</span>`);
-      if (cls.branch) chips.push(`<span class="hint-chip">РІРµС‚РєР°: ${BRANCHES[cls.branch]?.name || cls.branch} В· ${Math.round(cls.confidence*100)}%</span>`);
+      if (due) chips.push(`<span class="hint-chip due">ут�?�?: ${formatDue(due.dueAt)}</span>`);
+      if (cls.branch) chips.push(`<span class="hint-chip">Іе�?�?а: ${BRANCHES[cls.branch]?.name || cls.branch} · ${Math.round(cls.confidence*100)}%</span>`);
       chips.push(`<span class="hint-chip">src: ${cls.source}</span>`);
       hint.innerHTML = chips.join('');
     } catch (e) { console.error('input hint error:', e); Audit.error('note', e, { action: 'inputHint' }); }
   }, 200);
 });
-draft.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey) {
+document.addEventListener('keydown', e => {
+  if (e.target.id !== 'draft') return;
+  if ((e.key === 'Enter' || e.key === '\n') && !e.shiftKey) {
     e.preventDefault();
     const text = draft.value.trim();
     if (text) {
@@ -1483,7 +1484,7 @@ draft.addEventListener('keydown', e => {
         } catch (err) {
           console.error('addNote error:', err);
           Audit.error('note', err, { action: 'addNote' });
-          toast('РћС€РёР±РєР°: ' + (err && (err.message || err.name)) || String(err));
+          toast('�?�?иб�?а: ' + (err && (err.message || err.name)) || String(err));
           if (!draft.value.trim()) {
             draft.value = text;
             draft.style.height = 'auto';
@@ -1500,11 +1501,11 @@ document.getElementById('settingsBtn').addEventListener('click', () => {
     state.diagMode = !state.diagMode;
     document.body.classList.toggle('diag-on', state.diagMode);
     state.diagTapCount = 0;
-    toast(`Р”РёР°РіРЅРѕСЃС‚РёРєР° ${state.diagMode ? 'РІРєР»СЋС‡РµРЅР°' : 'РІС‹РєР»СЋС‡РµРЅР°'}`);
-    document.getElementById('footer').textContent = `Р–РёРІРѕР№ Р±Р»РѕРєРЅРѕС‚ В· v0.4 В· РґРёР°РіРЅРѕСЃС‚РёРєР°: ${state.diagMode ? 'РІРєР»' : 'РІС‹РєР»'}`;
+    toast(`�?иа�?Ѕ�?у�?и�?а ${state.diagMode ? 'І�?лы�?еЅа' : 'І�?�?лы�?еЅа'}`);
+    document.getElementById('footer').textContent = `�?иІ�?�? бл�?�?Ѕ�?�? · v0.4 · �?иа�?Ѕ�?у�?и�?а: ${state.diagMode ? 'І�?л' : 'І�?�?л'}`;
     render();
   } else {
-    document.getElementById('footer').textContent = `Р–РёРІРѕР№ Р±Р»РѕРєРЅРѕС‚ В· v0.4 В· ${state.diagTapCount}/${TUNING.DIAGNOSTIC_TAPS_REQUIRED} С‚Р°РїРѕРІ`;
+    document.getElementById('footer').textContent = `�?иІ�?�? бл�?�?Ѕ�?�? · v0.4 · ${state.diagTapCount}/${TUNING.DIAGNOSTIC_TAPS_REQUIRED} �?а�?�?І`;
   }
 });
 
@@ -1518,8 +1519,8 @@ function showOverrideToast(stems, branch, noteId) {
   if (stems.length === 0) return;
   const label = stems.length === 1 ? stems[0] : `${stems[0]} +${stems.length - 1}`;
   overrideUndo = { stems, branch, noteId };
-  toast(`Р—Р°РїРѕРјРЅРёР»: ${label} в†’ ${BRANCHES[branch]?.name || branch}`, {
-    actionLabel: 'РћС‚РјРµРЅРёС‚СЊ',
+  toast(`�?а�?�?�?Ѕил: ${label} �?? ${BRANCHES[branch]?.name || branch}`, {
+    actionLabel: '�?�?�?еЅи�?ъ',
     onAction: undoOverride,
     duration: 8000
   });
@@ -1546,11 +1547,11 @@ async function undoOverride() {
     }
     await loadNotes();
     await render();
-    toast('РћС‚РјРµРЅРµРЅРѕ: РѕР±СѓС‡РµРЅРёРµ РІРѕР·РІСЂР°С‰РµРЅРѕ Рє seed');
+    toast('�?�?�?еЅеЅ�?: �?б�?�?еЅие І�?зІта�?еЅ�? �? seed');
   } catch (e) {
     console.error('undo override error:', e);
     Audit.error('db', e, { action: 'undoOverride' });
-    toast('РћС€РёР±РєР° РѕС‚РјРµРЅС‹');
+    toast('�?�?иб�?а �?�?�?еЅ�?');
   }
 }
 
@@ -1624,7 +1625,7 @@ const Monitor = (() => {
         240, 40, { min: 0, max: 1 }
       );
 
-      const fmt = (v, d = 3) => (v == null ? 'вЂ”' : Number(v).toFixed(d));
+      const fmt = (v, d = 3) => (v == null ? '�?' : Number(v).toFixed(d));
 
           const cal = computeCalibration(state, { config: state.mlConfig });
           const calCount = cal.changes.length;
@@ -1636,17 +1637,17 @@ const Monitor = (() => {
           <div class="ml-row"><span>S_struct</span><b>${fmt(data.S_struct)}</b></div>
           <div class="ml-row"><span>C_tension</span><b>${fmt(data.C_tension)}</b></div>
           <div class="ml-row"><span>moodBias</span><b>${fmt(data.moodBias, 1)}</b></div>
-          <div class="ml-row"><span>О”H РІРµС‚РєРё</span><b>${fmt(data.deltaH, 1)}В°</b></div>
-          <div class="ml-row"><span>РљР°РїСЃСѓР»Р°</span><b>${data.capsuleCount}</b></div>
-          <div class="ml-row"><span>РЎРѕР±С‹С‚РёСЏ</span><b>${data.eventsCount}</b></div>
-          <div class="ml-row"><span>РџРѕСЃР»РµРґРЅСЏСЏ РЅР°РіСЂР°РґР°</span><b>${fmt(data.lastReward, 2)}</b></div>
-          <div class="ml-row"><span>Оё surface</span><b>${fmt(data.config.thetaSurface, 2)}</b></div>
-          <div class="ml-row"><span>О±</span><b>${fmt(data.config.alpha, 2)}</b></div>
-        <div class="ml-row"><span>РљР°Р»РёР±СЂРѕРІРєР°</span><b>${calCount === 0 ? 'Р±РµР· РёР·РјРµРЅРµРЅРёР№' : `${calCount} РїСЂР°РІРє.`}</b></div>
-          <div class="ml-row"><span>РћР±СѓС‡РµРЅРёРµ В· Р·Р°РїРёСЃРµР№</span><b>${train.total}</b></div>
-          <div class="ml-row"><span>РЎСЂРµРґРЅСЏСЏ РЅР°РіСЂР°РґР°</span><b>${train.avgReward.toFixed(3)}</b></div>
-          <div class="ml-row"><span>РЎСЂРµРґРЅСЏСЏ О±</span><b>${train.avgAlpha.toFixed(3)}</b></div>
-          <div class="ml-row"><span>РљРѕРЅС‚РµРєСЃС‚РѕРІ Р±Р°РЅРґРёС‚Р°</span><b>${banditCtx}</b></div>
+          <div class="ml-row"><span>�?H Іе�?�?и</span><b>${fmt(data.deltaH, 1)}°</b></div>
+          <div class="ml-row"><span>�?а�?у�?ла</span><b>${data.capsuleCount}</b></div>
+          <div class="ml-row"><span>Ў�?б�?�?ия</span><b>${data.eventsCount}</b></div>
+          <div class="ml-row"><span>�?�?уле�?Ѕяя Ѕа�?та�?а</span><b>${fmt(data.lastReward, 2)}</b></div>
+          <div class="ml-row"><span>θ surface</span><b>${fmt(data.config.thetaSurface, 2)}</b></div>
+          <div class="ml-row"><span>α</span><b>${fmt(data.config.alpha, 2)}</b></div>
+        <div class="ml-row"><span>�?алибт�?І�?а</span><b>${calCount === 0 ? 'без из�?еЅеЅи�?' : `${calCount} �?таІ�?.`}</b></div>
+          <div class="ml-row"><span>�?б�?�?еЅие · за�?иуе�?</span><b>${train.total}</b></div>
+          <div class="ml-row"><span>Ўте�?Ѕяя Ѕа�?та�?а</span><b>${train.avgReward.toFixed(3)}</b></div>
+          <div class="ml-row"><span>Ўте�?Ѕяя α</span><b>${train.avgAlpha.toFixed(3)}</b></div>
+          <div class="ml-row"><span>�?�?Ѕ�?е�?у�?�?І баЅ�?и�?а</span><b>${banditCtx}</b></div>
           <div class="ml-spark">
             <svg viewBox="0 0 240 40" width="100%" height="40" preserveAspectRatio="none">
               <path d="${spark}" fill="none" stroke="currentColor" stroke-width="1.5"/>
@@ -1659,7 +1660,7 @@ const Monitor = (() => {
   async function renderTab() {
     const body = document.getElementById('monitorBody');
     const footer = document.getElementById('monitorFooter');
-    body.innerHTML = '<div class="mon-empty">Р—Р°РіСЂСѓР·РєР°...</div>';
+    body.innerHTML = '<div class="mon-empty">�?а�?т�?з�?а...</div>';
     footer.innerHTML = '';
 
     try {
@@ -1672,7 +1673,7 @@ const Monitor = (() => {
     } catch (e) {
       console.error('Monitor render error:', e);
       Audit.error('render', e, { action: 'monitorRenderTab', tab: currentTab });
-      body.innerHTML = `<div class="mon-empty" style="color:var(--overdue)">РћС€РёР±РєР°: ${escapeHtml(e.message)}</div>`;
+      body.innerHTML = `<div class="mon-empty" style="color:var(--overdue)">�?�?иб�?а: ${escapeHtml(e.message)}</div>`;
     }
   }
 
@@ -1696,14 +1697,14 @@ const Monitor = (() => {
 
     body.innerHTML = `
       <div class="mon-stat-grid">
-        <div class="mon-stat"><div class="mon-stat-v">${active.length}</div><div class="mon-stat-l">РІСЃРµРіРѕ</div></div>
-        <div class="mon-stat"><div class="mon-stat-v">${open.length}</div><div class="mon-stat-l">РѕС‚РєСЂС‹С‚Рѕ</div></div>
-        <div class="mon-stat"><div class="mon-stat-v">${closed.length}</div><div class="mon-stat-l">СЃРµРіРѕРґРЅСЏ</div></div>
-        <div class="mon-stat"><div class="mon-stat-v" style="color:var(--overdue)">${overdue.length}</div><div class="mon-stat-l">РїСЂРѕСЃСЂРѕС‡РµРЅРѕ</div></div>
-        <div class="mon-stat"><div class="mon-stat-v" style="color:var(--due)">${dueToday.length}</div><div class="mon-stat-l">СЃРµРіРѕРґРЅСЏ СЃСЂРѕРє</div></div>
-        <div class="mon-stat"><div class="mon-stat-v">${logs.length}</div><div class="mon-stat-l">Р»РѕРіРѕРІ</div></div>
+        <div class="mon-stat"><div class="mon-stat-v">${active.length}</div><div class="mon-stat-l">Іуе�?�?</div></div>
+        <div class="mon-stat"><div class="mon-stat-v">${open.length}</div><div class="mon-stat-l">�?�?�?т�?�?�?</div></div>
+        <div class="mon-stat"><div class="mon-stat-v">${closed.length}</div><div class="mon-stat-l">уе�?�?�?Ѕя</div></div>
+        <div class="mon-stat"><div class="mon-stat-v" style="color:var(--overdue)">${overdue.length}</div><div class="mon-stat-l">�?т�?ут�?�?еЅ�?</div></div>
+        <div class="mon-stat"><div class="mon-stat-v" style="color:var(--due)">${dueToday.length}</div><div class="mon-stat-l">уе�?�?�?Ѕя ут�?�?</div></div>
+        <div class="mon-stat"><div class="mon-stat-v">${logs.length}</div><div class="mon-stat-l">л�?�?�?І</div></div>
       </div>
-      <div class="mon-section-title">Р’РµС‚РєРё (РѕС‚РєСЂС‹С‚С‹Рµ Р·Р°РґР°С‡Рё)</div>
+      <div class="mon-section-title">�?е�?�?и (�?�?�?т�?�?�?е за�?а�?и)</div>
       ${BRANCH_KEYS.map(k => {
         const count = byBranch[k] || 0;
         const b = BRANCHES[k];
@@ -1711,30 +1712,30 @@ const Monitor = (() => {
           <span class="k">${b.name}:</span> <span class="v">${count}</span>
         </div>`;
       }).join('')}
-      ${(byBranch[''] || 0) > 0 ? `<div class="mon-item" style="border-left-color:var(--branch-none)"><span class="k">Р±РµР· РІРµС‚РєРё:</span> <span class="v">${byBranch['']}</span></div>` : ''}
-      <div class="mon-section-title">РћР±СѓС‡РµРЅРёРµ</div>
+      ${(byBranch[''] || 0) > 0 ? `<div class="mon-item" style="border-left-color:var(--branch-none)"><span class="k">без Іе�?�?и:</span> <span class="v">${byBranch['']}</span></div>` : ''}
+      <div class="mon-section-title">�?б�?�?еЅие</div>
       <div class="mon-item">
-        <span class="k">РЎР»РѕРІ РІ СЃР»РѕРІР°СЂРµ:</span> <span class="v">${meta.length}</span><br>
-        <span class="k">CONFIRMED:</span> <span class="v">${meta.filter(m => m.state === 'CONFIRMED' && !m.userCurated).length}</span> В· 
-        <span class="k">PROVISIONAL:</span> <span class="v">${meta.filter(m => m.state === 'PROVISIONAL' && !m.userCurated).length}</span> В· 
-        <span class="k">CANDIDATE:</span> <span class="v">${meta.filter(m => m.state === 'CANDIDATE' && !m.userCurated).length}</span> В· 
+        <span class="k">Ўл�?І І ул�?Іате:</span> <span class="v">${meta.length}</span><br>
+        <span class="k">CONFIRMED:</span> <span class="v">${meta.filter(m => m.state === 'CONFIRMED' && !m.userCurated).length}</span> · 
+        <span class="k">PROVISIONAL:</span> <span class="v">${meta.filter(m => m.state === 'PROVISIONAL' && !m.userCurated).length}</span> · 
+        <span class="k">CANDIDATE:</span> <span class="v">${meta.filter(m => m.state === 'CANDIDATE' && !m.userCurated).length}</span> · 
         <span class="k">OVERRIDE:</span> <span class="v" style="color:#6d28d9">${meta.filter(m => m.userCurated).length}</span><br>
-        <span class="k">Evidence Р·Р°РїРёСЃРµР№:</span> <span class="v">${evidence.length}</span>
+        <span class="k">Evidence за�?иуе�?:</span> <span class="v">${evidence.length}</span>
       </div>
-      <div class="mon-section-title">РЎРёСЃС‚РµРјР°</div>
+      <div class="mon-section-title">Ўиу�?е�?а</div>
       <div class="mon-item">
-        <span class="k">Р’РµСЂСЃРёСЏ:</span> <span class="v">${APP_VERSION}</span><br>
-        <span class="k">Р‘Р”:</span> <span class="v">${DB.isReady() ? 'вњ“ IndexedDB' : 'вњ— РЅРµ РёРЅРёС†РёР°Р»РёР·РёСЂРѕРІР°РЅР°'}</span><br>
-        <span class="k">Р”РёР°РіРЅРѕСЃС‚РёРєР°:</span> <span class="v">${state.diagMode ? 'РІРєР»' : 'РІС‹РєР»'}</span><br>
-        <span class="k">Р’СЂРµРјСЏ:</span> <span class="v">${new Date().toLocaleString('ru-RU')}</span><br>
-        <span class="k">Uptime:</span> <span class="v">${Math.floor(performance.now()/1000)}СЃ</span>
+        <span class="k">�?етуия:</span> <span class="v">${APP_VERSION}</span><br>
+        <span class="k">�?�?:</span> <span class="v">${DB.isReady() ? '�?? IndexedDB' : '�?? Ѕе иЅи�?иализит�?ІаЅа'}</span><br>
+        <span class="k">�?иа�?Ѕ�?у�?и�?а:</span> <span class="v">${state.diagMode ? 'І�?л' : 'І�?�?л'}</span><br>
+        <span class="k">�?те�?я:</span> <span class="v">${new Date().toLocaleString('ru-RU')}</span><br>
+        <span class="k">Uptime:</span> <span class="v">${Math.floor(performance.now()/1000)}у</span>
       </div>
     `;
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monExportAll">в¬‡ Р­РєСЃРїРѕСЂС‚ РІСЃРµРіРѕ</button>
-      <button class="monitor-btn" id="monImportAll">в¬† РРјРїРѕСЂС‚</button>
-      <button class="monitor-btn danger" id="monReset">рџ”„ РЎР±СЂРѕСЃ</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ РћР±РЅРѕРІРёС‚СЊ</button>
+      <button class="monitor-btn primary" id="monExportAll">�? Э�?у�?�?т�? Іуе�?�?</button>
+      <button class="monitor-btn" id="monImportAll">�? И�?�?�?т�?</button>
+      <button class="monitor-btn danger" id="monReset">�??? Ўбт�?у</button>
+      <button class="monitor-btn" id="monRefresh">�??? �?бЅ�?Іи�?ъ</button>
     `;
     document.getElementById('monExportAll').onclick = () => exportAll();
     document.getElementById('monImportAll').onclick = () => importAll();
@@ -1748,27 +1749,27 @@ const Monitor = (() => {
     const active = notes.filter(n => !n.deletedAt).sort((a,b) => b.createdAt - a.createdAt);
 
     body.innerHTML = `
-      <div class="mon-section-title">Р’СЃРµ Р·Р°РјРµС‚РєРё (${active.length})</div>
-      ${active.length === 0 ? '<div class="mon-empty">РџСѓСЃС‚Рѕ</div>' : active.map(n => {
+      <div class="mon-section-title">�?уе за�?е�?�?и (${active.length})</div>
+      ${active.length === 0 ? '<div class="mon-empty">�?�?у�?�?</div>' : active.map(n => {
         const state = DueStateCalculator.of(n, now);
         const stateColor = isOverdue(state) ? 'var(--overdue)' : state === 'DUE_TODAY' ? 'var(--due)' : 'var(--muted)';
         const b = BRANCHES[n.branch] || { name: '?', color: 'var(--branch-none)' };
         return `<div class="mon-item" style="border-left-color:${b.color}">
           <div style="margin-bottom:4px"><strong>${escapeHtml(n.text)}</strong></div>
-          <span class="k">id:</span> <span class="v">${escapeHtml(String(n.id).slice(0,8))}вЂ¦</span> В· 
-          <span class="k">РІРµС‚РєР°:</span> <span class="v">${b.name}</span> В· 
-          <span class="k">src:</span> <span class="v">${n.branchSource || '?'}</span> В· 
+          <span class="k">id:</span> <span class="v">${escapeHtml(String(n.id).slice(0,8))}₦</span> · 
+          <span class="k">Іе�?�?а:</span> <span class="v">${b.name}</span> · 
+          <span class="k">src:</span> <span class="v">${n.branchSource || '?'}</span> · 
           <span class="k">conf:</span> <span class="v">${(n.branchConfidence || 0).toFixed(2)}</span><br>
-          ${n.dueAt ? `<span class="k">СЃСЂРѕРє:</span> <span class="v" style="color:${stateColor}">${formatDue(n.dueAt)} [${state}]</span> В· ` : ''}
-          <span class="k">СЃРѕР·Рґ:</span> <span class="v">${new Date(n.createdAt).toLocaleString('ru-RU')}</span>
-          ${n.completedAt ? ` В· <span class="v" style="color:#047857">вњ“ ${new Date(n.completedAt).toLocaleTimeString('ru-RU')}</span>` : ''}
-          ${n.correctionCount ? ` В· <span class="k">corr:</span> <span class="v">${n.correctionCount}</span>` : ''}
+          ${n.dueAt ? `<span class="k">ут�?�?:</span> <span class="v" style="color:${stateColor}">${formatDue(n.dueAt)} [${state}]</span> · ` : ''}
+          <span class="k">у�?з�?:</span> <span class="v">${new Date(n.createdAt).toLocaleString('ru-RU')}</span>
+          ${n.completedAt ? ` · <span class="v" style="color:#047857">�?? ${new Date(n.completedAt).toLocaleTimeString('ru-RU')}</span>` : ''}
+          ${n.correctionCount ? ` · <span class="k">corr:</span> <span class="v">${n.correctionCount}</span>` : ''}
         </div>`;
       }).join('')}
     `;
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monExportNotes">в¬‡ Р­РєСЃРїРѕСЂС‚ Р·Р°РјРµС‚РѕРє</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ РћР±РЅРѕРІРёС‚СЊ</button>
+      <button class="monitor-btn primary" id="monExportNotes">�? Э�?у�?�?т�? за�?е�?�?�?</button>
+      <button class="monitor-btn" id="monRefresh">�??? �?бЅ�?Іи�?ъ</button>
     `;
     document.getElementById('monExportNotes').onclick = () => exportNotes();
     document.getElementById('monRefresh').onclick = () => renderTab();
@@ -1806,9 +1807,9 @@ const Monitor = (() => {
             <span class="tag ${tagClass}">${m.state}</span>
             <strong>${escapeHtml(m.stem)}</strong>
             ${m.userCurated ? '<span class="tag" style="background:rgba(139,92,246,0.15);color:#6d28d9">user</span>' : ''}
-            ${isOverride ? `<button class="mon-forget-btn" data-forget-stem="${escapeHtml(m.stem)}" title="Р—Р°Р±С‹С‚СЊ">вњ•</button>` : ''}
+            ${isOverride ? `<button class="mon-forget-btn" data-forget-stem="${escapeHtml(m.stem)}" title="�?аб�?�?ъ">�??</button>` : ''}
             <br>
-            <span class="k">Р·Р°РјРµС‚РѕРє:</span> <span class="v">${m.distinctNotes}</span> В· 
+            <span class="k">за�?е�?�?�?:</span> <span class="v">${m.distinctNotes}</span> · 
             <span class="k">evidence:</span> <span class="v">{${details}}</span>
           </div>`;
         }).join('')}
@@ -1817,19 +1818,19 @@ const Monitor = (() => {
 
     body.innerHTML = `
       <div class="mon-stat-grid">
-        <div class="mon-stat"><div class="mon-stat-v">${meta.length}</div><div class="mon-stat-l">СЃР»РѕРІ</div></div>
+        <div class="mon-stat"><div class="mon-stat-v">${meta.length}</div><div class="mon-stat-l">ул�?І</div></div>
         <div class="mon-stat"><div class="mon-stat-v">${evidence.length}</div><div class="mon-stat-l">evidence</div></div>
         <div class="mon-stat"><div class="mon-stat-v" style="color:#059669">${confirmed.length}</div><div class="mon-stat-l">CONFIRMED</div></div>
         <div class="mon-stat"><div class="mon-stat-v" style="color:#b45309">${provisional.length}</div><div class="mon-stat-l">PROVISIONAL</div></div>
         <div class="mon-stat"><div class="mon-stat-v" style="color:var(--muted)">${candidate.length}</div><div class="mon-stat-l">CANDIDATE</div></div>
-        <div class="mon-stat"><div class="mon-stat-v" style="color:var(--accent)">${confirmed.length + provisional.length}</div><div class="mon-stat-l">РС‚РѕРіРѕ РѕР±СѓС‡РµРЅРѕ</div></div>
+        <div class="mon-stat"><div class="mon-stat-v" style="color:var(--accent)">${confirmed.length + provisional.length}</div><div class="mon-stat-l">И�?�?�?�? �?б�?�?еЅ�?</div></div>
       </div>
       <div class="mon-filter">
         ${filterStates.map(f => `<button class="mon-filter-btn ${currentFilter === f ? 'active' : ''}" data-learning-filter="${f}">${f}${f !== 'ALL' ? ` (${meta.filter(m => m.state === f).length})` : ''}</button>`).join('')}
       </div>
       ${currentFilter === 'ALL'
-        ? `${renderGroup('РЇРІРЅС‹Рµ РїСЂР°РІРєРё (override)', overrides, 'user')}${renderGroup('CONFIRMED', confirmed, 'confirmed')}${renderGroup('PROVISIONAL', provisional, 'provisional')}${renderGroup('CANDIDATE', candidate, 'candidate')}`
-        : sortedFiltered.length === 0 ? '<div class="mon-empty">РќРµС‚ Р·Р°РїРёСЃРµР№ СЌС‚РѕРіРѕ СЃС‚Р°С‚СѓСЃР°</div>'
+        ? `${renderGroup('ЇІЅ�?е �?таІ�?и (override)', overrides, 'user')}${renderGroup('CONFIRMED', confirmed, 'confirmed')}${renderGroup('PROVISIONAL', provisional, 'provisional')}${renderGroup('CANDIDATE', candidate, 'candidate')}`
+        : sortedFiltered.length === 0 ? '<div class="mon-empty">�?е�? за�?иуе�? ь�?�?�?�? у�?а�?�?уа</div>'
           : sortedFiltered.map(m => {
             const evForStem = evidence.filter(e => e.stem === m.stem);
             const details = evForStem.map(e => `${e.branch}:${e.evidence}`).join(', ');
@@ -1839,23 +1840,23 @@ const Monitor = (() => {
               <strong>${escapeHtml(m.stem)}</strong>
               ${m.userCurated ? '<span class="tag" style="background:rgba(139,92,246,0.15);color:#6d28d9">user</span>' : ''}
               <br>
-              <span class="k">Р·Р°РјРµС‚РѕРє:</span> <span class="v">${m.distinctNotes}</span> В· 
+              <span class="k">за�?е�?�?�?:</span> <span class="v">${m.distinctNotes}</span> · 
               <span class="k">evidence:</span> <span class="v">{${details}}</span>
             </div>`;
           }).join('')}
-      ${meta.length === 0 ? '<div class="mon-empty">РЎР»РѕРІР°СЂСЊ РїСѓСЃС‚. РЎР»РѕРІР° РїРѕСЏРІР»СЏСЋС‚СЃСЏ РїРѕСЃР»Рµ РєРѕСЂСЂРµРєС†РёР№ РІРµС‚РѕРє (long-press в†’ СЃРјРµРЅРёС‚СЊ РІРµС‚РєСѓ).</div>' : ''}
+      ${meta.length === 0 ? '<div class="mon-empty">Ўл�?Іатъ �?�?у�?. Ўл�?Іа �?�?яІляы�?уя �?�?уле �?�?тте�?�?и�? Іе�?�?�? (long-press �?? у�?еЅи�?ъ Іе�?�?�?).</div>' : ''}
     `;
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monExportLearning">в¬‡ Р­РєСЃРїРѕСЂС‚ РѕР±СѓС‡РµРЅРёСЏ</button>
-      <button class="monitor-btn" id="monExportLearningJSONL">в¬‡ Р­РєСЃРїРѕСЂС‚ JSONL</button>
-      <button class="monitor-btn danger" id="monClearLearning">рџ—‘ РћС‡РёСЃС‚РёС‚СЊ РѕР±СѓС‡РµРЅРёРµ</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ РћР±РЅРѕРІРёС‚СЊ</button>
+      <button class="monitor-btn primary" id="monExportLearning">�? Э�?у�?�?т�? �?б�?�?еЅия</button>
+      <button class="monitor-btn" id="monExportLearningJSONL">�? Э�?у�?�?т�? JSONL</button>
+      <button class="monitor-btn danger" id="monClearLearning">�??? �?�?иу�?и�?ъ �?б�?�?еЅие</button>
+      <button class="monitor-btn" id="monRefresh">�??? �?бЅ�?Іи�?ъ</button>
     `;
 
     document.querySelectorAll('[data-learning-filter]').forEach(btn => {
       btn.onclick = () => setFilter(btn.dataset.learningFilter);
     });
-    // M3-LEARN: РєРЅРѕРїРєР° В«Р—Р°Р±С‹С‚СЊВ» РґР»СЏ override
+    // M3-LEARN: �?Ѕ�?�?�?а «�?аб�?�?ъ» �?ля override
     document.querySelectorAll('[data-forget-stem]').forEach(btn => {
       btn.onclick = async () => {
         const stem = btn.dataset.forgetStem;
@@ -1865,24 +1866,24 @@ const Monitor = (() => {
             await DB.deleteEvidence([e.stem, e.branch]);
           }
           await DB.deleteMeta(stem);
-          toast(`Override Р·Р°Р±С‹С‚: ${stem}`);
+          toast(`Override заб�?�?: ${stem}`);
           renderTab();
         } catch (err) {
           Audit.error('db', err, { action: 'forgetOverride' });
-          toast('РћС€РёР±РєР°: ' + err.message);
+          toast('�?�?иб�?а: ' + err.message);
         }
       };
     });
     document.getElementById('monExportLearning').onclick = () => exportLearning();
     document.getElementById('monExportLearningJSONL').onclick = () => exportLearningJSONL();
     document.getElementById('monClearLearning').onclick = async () => {
-      if (!confirm('РЈРґР°Р»РёС‚СЊ РІСЃРµ РґР°РЅРЅС‹Рµ РѕР±СѓС‡РµРЅРёСЏ (evidence + meta)? Р—Р°РјРµС‚РєРё РѕСЃС‚Р°РЅСѓС‚СЃСЏ.')) return;
+      if (!confirm('Ј�?али�?ъ Іуе �?аЅЅ�?е �?б�?�?еЅия (evidence + meta)? �?а�?е�?�?и �?у�?аЅ�?�?уя.')) return;
       try {
         for (const e of evidence) await DB.deleteEvidence([e.stem, e.branch]);
         for (const m of meta) await DB.deleteMeta(m.stem);
-        toast('РћР±СѓС‡РµРЅРёРµ РѕС‡РёС‰РµРЅРѕ');
+        toast('�?б�?�?еЅие �?�?и�?еЅ�?');
         renderTab();
-      } catch (err) { Audit.error('db', err, { action: 'clearLearning' }); toast('РћС€РёР±РєР°: ' + err.message); }
+      } catch (err) { Audit.error('db', err, { action: 'clearLearning' }); toast('�?�?иб�?а: ' + err.message); }
     };
     document.getElementById('monRefresh').onclick = () => renderTab();
   }
@@ -1905,17 +1906,17 @@ const Monitor = (() => {
     }
 
     body.innerHTML = `
-      <input type="text" class="mon-search" id="logSearch" placeholder="РџРѕРёСЃРє РїРѕ С‚РµРєСЃС‚Сѓ, РІРµС‚РєРµ, id..." value="${escapeHtml(logSearch)}">
+      <input type="text" class="mon-search" id="logSearch" placeholder="�?�?иу�? �?�? �?е�?у�?�?, Іе�?�?е, id..." value="${escapeHtml(logSearch)}">
       <div class="mon-filter">
         ${types.map(t => `<button class="mon-filter-btn ${logFilter === t ? 'active' : ''}" data-type="${t}">${t}${t !== 'ALL' ? ` (${sorted.filter(l => l.type === t).length})` : ''}</button>`).join('')}
       </div>
-      <div class="mon-section-title">РЎРѕР±С‹С‚РёСЏ (${filtered.length}${filtered.length !== sorted.length ? ` РёР· ${sorted.length}` : ''})</div>
-      ${filtered.length === 0 ? '<div class="mon-empty">РќРµС‚ Р·Р°РїРёСЃРµР№</div>' : filtered.slice(0, 200).map(l => {
+      <div class="mon-section-title">Ў�?б�?�?ия (${filtered.length}${filtered.length !== sorted.length ? ` из ${sorted.length}` : ''})</div>
+      ${filtered.length === 0 ? '<div class="mon-empty">�?е�? за�?иуе�?</div>' : filtered.slice(0, 200).map(l => {
         const tagClass = typeTagClass(l.type);
         const time = new Date(l.ts).toLocaleString('ru-RU');
         let details = '';
-        if (l.type === 'CREATE') details = `<span class="k">С‚РµРєСЃС‚:</span> <span class="v">${escapeHtml(l.text || '?')}</span> В· <span class="k">РІРµС‚РєР°:</span> <span class="v">${l.branch || '?'}</span>`;
-        else if (l.type === 'CORRECT') details = `<span class="k">${l.from} в†’ ${l.to}</span>`;
+        if (l.type === 'CREATE') details = `<span class="k">�?е�?у�?:</span> <span class="v">${escapeHtml(l.text || '?')}</span> · <span class="k">Іе�?�?а:</span> <span class="v">${l.branch || '?'}</span>`;
+        else if (l.type === 'CORRECT') details = `<span class="k">${l.from} �?? ${l.to}</span>`;
         else details = `<span class="k">noteId:</span> <span class="v">${escapeHtml(String(l.noteId || '').slice(0,8))}</span>`;
         return `<div class="mon-item">
           <span class="tag ${tagClass}">${l.type}</span>
@@ -1923,14 +1924,14 @@ const Monitor = (() => {
           ${details}
         </div>`;
       }).join('')}
-      ${filtered.length > 200 ? `<div class="mon-empty">РџРѕРєР°Р·Р°РЅС‹ РїРµСЂРІС‹Рµ 200 РёР· ${filtered.length}</div>` : ''}
+      ${filtered.length > 200 ? `<div class="mon-empty">�?�?�?азаЅ�? �?етІ�?е 200 из ${filtered.length}</div>` : ''}
     `;
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monExportLogs">в¬‡ Р­РєСЃРїРѕСЂС‚ Р»РѕРіРѕРІ</button>
-      <button class="monitor-btn primary" id="monDownloadAudit">в¬‡ РЎРєР°С‡Р°С‚СЊ Р°СѓРґРёС‚</button>
-      <button class="monitor-btn" id="monCopyAudit">рџ“‹ РљРѕРїРёСЂРѕРІР°С‚СЊ</button>
-      <button class="monitor-btn danger" id="monClearLogs">рџ—‘ РћС‡РёСЃС‚РёС‚СЊ Р»РѕРіРё</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ РћР±РЅРѕРІРёС‚СЊ</button>
+      <button class="monitor-btn primary" id="monExportLogs">�? Э�?у�?�?т�? л�?�?�?І</button>
+      <button class="monitor-btn primary" id="monDownloadAudit">�? Ў�?а�?а�?ъ а�?�?и�?</button>
+      <button class="monitor-btn" id="monCopyAudit">�??? �?�?�?ит�?Іа�?ъ</button>
+      <button class="monitor-btn danger" id="monClearLogs">�??? �?�?иу�?и�?ъ л�?�?и</button>
+      <button class="monitor-btn" id="monRefresh">�??? �?бЅ�?Іи�?ъ</button>
     `;
 
     document.getElementById('logSearch').oninput = (e) => {
@@ -1953,11 +1954,11 @@ const Monitor = (() => {
           counts: data.counts,
           details: { pending: data.pending, lost: data.lost }
         });
-        toast(`РђСѓРґРёС‚: ${data.counts.events} СЃРѕР±С‹С‚РёР№${data.pending ? ` (+${data.pending} РІ РѕС‡РµСЂРµРґРё)` : ''}`);
+        toast(`�?�?�?и�?: ${data.counts.events} у�?б�?�?и�?${data.pending ? ` (+${data.pending} І �?�?ете�?и)` : ''}`);
       } catch (e) {
         Audit.error('export', e, { action: 'exportAudit' });
         Audit.log({ type: 'EXPORT_AUDIT', source: 'export', result: 'error', details: { message: (e && (e.message || e.name)) || String(e) } });
-        toast('РћС€РёР±РєР° РІС‹РіСЂСѓР·РєРё Р°СѓРґРёС‚Р°');
+        toast('�?�?иб�?а І�?�?т�?з�?и а�?�?и�?а');
       }
     };
     document.getElementById('monCopyAudit').onclick = async () => {
@@ -1965,14 +1966,14 @@ const Monitor = (() => {
       try { json = await Audit.copy(); }
       catch (e) {
         Audit.error('export', e, { action: 'copyAudit' });
-        toast('РћС€РёР±РєР° Р°СѓРґРёС‚Р°');
+        toast('�?�?иб�?а а�?�?и�?а');
         return;
       }
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
         try {
           await navigator.clipboard.writeText(json);
           Audit.log({ type: 'EXPORT_AUDIT', source: 'export', result: 'ok', details: { method: 'clipboard' } });
-          toast('РђСѓРґРёС‚ СЃРєРѕРїРёСЂРѕРІР°РЅ');
+          toast('�?�?�?и�? у�?�?�?ит�?ІаЅ');
           return;
         } catch (e) {
           console.error('[audit] clipboard failed:', e);
@@ -1981,7 +1982,7 @@ const Monitor = (() => {
       }
       if (typeof navigator.share === 'function') {
         try {
-          await navigator.share({ title: 'Р–РёРІРѕР№ Р±Р»РѕРєРЅРѕС‚ вЂ” Р°СѓРґРёС‚', text: json });
+          await navigator.share({ title: '�?иІ�?�? бл�?�?Ѕ�?�? �? а�?�?и�?', text: json });
           Audit.log({ type: 'EXPORT_AUDIT', source: 'export', result: 'ok', details: { method: 'share' } });
           return;
         } catch (e) {
@@ -1993,12 +1994,12 @@ const Monitor = (() => {
       Audit.log({ type: 'EXPORT_AUDIT', source: 'export', result: 'ok', details: { method: 'textarea' } });
     };
     document.getElementById('monClearLogs').onclick = async () => {
-      if (!confirm('РЈРґР°Р»РёС‚СЊ РІСЃРµ Р»РѕРіРё? Р­С‚Рѕ РґРµР№СЃС‚РІРёРµ РЅРµРѕР±СЂР°С‚РёРјРѕ.')) return;
+      if (!confirm('Ј�?али�?ъ Іуе л�?�?и? Э�?�? �?е�?у�?Іие Ѕе�?бта�?и�?�?.')) return;
       try {
         await DB.clearLogs();
-        toast('Р›РѕРіРё РѕС‡РёС‰РµРЅС‹');
+        toast('�?�?�?и �?�?и�?еЅ�?');
         renderTab();
-      } catch (err) { Audit.error('db', err, { action: 'clearLogs' }); toast('РћС€РёР±РєР°: ' + err.message); }
+      } catch (err) { Audit.error('db', err, { action: 'clearLogs' }); toast('�?�?иб�?а: ' + err.message); }
     };
     document.getElementById('monRefresh').onclick = () => renderTab();
   }
@@ -2007,43 +2008,43 @@ const Monitor = (() => {
     const backups = await DB.listBackups();
 
     body.innerHTML = `
-      <div class="mon-section-title">Р РµР·РµСЂРІРЅС‹Рµ РєРѕРїРёРё (${backups.length})</div>
-      ${backups.length === 0 ? '<div class="mon-empty">РќРµС‚ СЂРµР·РµСЂРІРЅС‹С… РєРѕРїРёР№</div>' : backups.map(b => {
+      <div class="mon-section-title">РезетІЅ�?е �?�?�?ии (${backups.length})</div>
+      ${backups.length === 0 ? '<div class="mon-empty">�?е�? тезетІЅ�?�? �?�?�?и�?</div>' : backups.map(b => {
         const date = new Date(b.exportedAt).toLocaleString('ru-RU');
         const noteCount = (b.notes || []).length;
         return `<div class="mon-backup-item">
           <div class="mon-backup-meta">
-            <span class="k">Р”Р°С‚Р°:</span> <span class="v">${escapeHtml(date)}</span> В·
-            <span class="k">РџСЂРёС‡РёРЅР°:</span> <span class="v">${escapeHtml(b.reason || 'manual')}</span> В·
-            <span class="k">Р—Р°РјРµС‚РѕРє:</span> <span class="v">${noteCount}</span>
+            <span class="k">�?а�?а:</span> <span class="v">${escapeHtml(date)}</span> ·
+            <span class="k">�?ти�?иЅа:</span> <span class="v">${escapeHtml(b.reason || 'manual')}</span> ·
+            <span class="k">�?а�?е�?�?�?:</span> <span class="v">${noteCount}</span>
           </div>
           <div class="mon-backup-actions">
-            <button class="monitor-btn primary" data-restore-id="${escapeHtml(String(b.id))}">Р’РѕСЃСЃС‚Р°РЅРѕРІРёС‚СЊ</button>
-            <button class="monitor-btn danger" data-delete-id="${escapeHtml(String(b.id))}">РЈРґР°Р»РёС‚СЊ</button>
+            <button class="monitor-btn primary" data-restore-id="${escapeHtml(String(b.id))}">�?�?уу�?аЅ�?Іи�?ъ</button>
+            <button class="monitor-btn danger" data-delete-id="${escapeHtml(String(b.id))}">Ј�?али�?ъ</button>
           </div>
         </div>`;
       }).join('')}
     `;
 
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monCreateBackup">рџ“¦ РЎРѕР·РґР°С‚СЊ РєРѕРїРёСЋ</button>
-      <button class="monitor-btn danger" id="monReplaceAll">вљ  Р—Р°РјРµРЅРёС‚СЊ РІСЃС‘</button>
-      <button class="monitor-btn danger" id="monResetAll">рџ”„ РЎР±СЂРѕСЃРёС‚СЊ РІСЃС‘</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ РћР±РЅРѕРІРёС‚СЊ</button>
+      <button class="monitor-btn primary" id="monCreateBackup">�??� Ў�?з�?а�?ъ �?�?�?иы</button>
+      <button class="monitor-btn danger" id="monReplaceAll">�?� �?а�?еЅи�?ъ Іу�?</button>
+      <button class="monitor-btn danger" id="monResetAll">�??? Ўбт�?уи�?ъ Іу�?</button>
+      <button class="monitor-btn" id="monRefresh">�??? �?бЅ�?Іи�?ъ</button>
     `;
 
     document.getElementById('monCreateBackup').onclick = async () => {
       try {
         const backupId = await DB.createBackup('manual');
         Audit.log({ type: 'BACKUP', source: 'ui', result: 'ok', backupId, reason: 'manual' });
-        toast('Р РµР·РµСЂРІРЅР°СЏ РєРѕРїРёСЏ СЃРѕР·РґР°РЅР°');
+        toast('РезетІЅая �?�?�?ия у�?з�?аЅа');
         renderTab();
-      } catch (err) { Audit.error('db', err, { action: 'createBackup' }); toast('РћС€РёР±РєР°: ' + err.message); }
+      } catch (err) { Audit.error('db', err, { action: 'createBackup' }); toast('�?�?иб�?а: ' + err.message); }
     };
 
     document.getElementById('monReplaceAll').onclick = async () => {
-      if (!confirm('Р’С‹ СѓРІРµСЂРµРЅС‹? Р’СЃРµ С‚РµРєСѓС‰РёРµ РґР°РЅРЅС‹Рµ Р±СѓРґСѓС‚ Р·Р°РјРµРЅРµРЅС‹. Р РµР·РµСЂРІРЅР°СЏ РєРѕРїРёСЏ Р±СѓРґРµС‚ СЃРѕР·РґР°РЅР° Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё.')) return;
-      if (!confirm('Р­С‚Рѕ РґРµР№СЃС‚РІРёРµ РЅРµРѕР±СЂР°С‚РёРјРѕ. РџСЂРѕРґРѕР»Р¶РёС‚СЊ?')) return;
+      if (!confirm('�?�? �?ІетеЅ�?? �?уе �?е�?�?�?ие �?аЅЅ�?е б�?�?�?�? за�?еЅеЅ�?. РезетІЅая �?�?�?ия б�?�?е�? у�?з�?аЅа аІ�?�?�?а�?и�?еу�?и.')) return;
+      if (!confirm('Э�?�? �?е�?у�?Іие Ѕе�?бта�?и�?�?. �?т�?�?�?лжи�?ъ?')) return;
       try {
         const backupId = await DB.createBackup('replace-all');
         const input = document.createElement('input');
@@ -2059,17 +2060,17 @@ const Monitor = (() => {
             data = JSON.parse(text);
           } catch (err) {
             Audit.error('import', err, { action: 'replaceAllParse' });
-            toast('РћС€РёР±РєР° СЂР°Р·Р±РѕСЂР° С„Р°Р№Р»Р°: ' + (err.message || String(err)));
+            toast('�?�?иб�?а тазб�?та �?а�?ла: ' + (err.message || String(err)));
             return;
           }
-          // Р’Р°Р»РёРґР°С†РёСЏ СЃ РїРѕРјРѕС‰СЊСЋ import-РјРѕРґСѓР»СЏ
+          // �?али�?а�?ия у �?�?�?�?�?ъы import-�?�?�?�?ля
           const { validateImport, validateExport } = await import('./js/import.js');
           let importContent, importCounts;
           const manifestValidation = validateExport(data);
           if (manifestValidation.errors.length > 0) {
             const val = validateImport(data);
             if (val.errors.length > 0) {
-              toast('РРјРїРѕСЂС‚ РѕС‚РєР»РѕРЅС‘РЅ: ' + val.errors[0]);
+              toast('И�?�?�?т�? �?�?�?л�?Ѕ�?Ѕ: ' + val.errors[0]);
               return;
             }
             importContent = val.content;
@@ -2079,7 +2080,7 @@ const Monitor = (() => {
             importCounts = manifestValidation.counts;
           }
           if (!importContent) {
-            toast('РќРµС‚ РґР°РЅРЅС‹С… РґР»СЏ РёРјРїРѕСЂС‚Р°');
+            toast('�?е�? �?аЅЅ�?�? �?ля и�?�?�?т�?а');
             return;
           }
           const plan = {
@@ -2094,69 +2095,69 @@ const Monitor = (() => {
             await loadNotes();
             await render();
             renderTab();
-            toast('Р”Р°РЅРЅС‹Рµ Р·Р°РјРµРЅРµРЅС‹');
+            toast('�?аЅЅ�?е за�?еЅеЅ�?');
           } catch (err) {
             Audit.error('db', err, { action: 'replaceAllApply' });
-            toast('РћС€РёР±РєР° Р·Р°РјРµРЅС‹: ' + err.message);
+            toast('�?�?иб�?а за�?еЅ�?: ' + err.message);
           }
         };
         input.click();
-      } catch (err) { Audit.error('db', err, { action: 'replaceAllBackup' }); toast('РћС€РёР±РєР°: ' + err.message); }
+      } catch (err) { Audit.error('db', err, { action: 'replaceAllBackup' }); toast('�?�?иб�?а: ' + err.message); }
     };
 
     document.getElementById('monResetAll').onclick = async () => {
-      if (!confirm('РЎР±СЂРѕСЃРёС‚СЊ РІСЃРµ РґР°РЅРЅС‹Рµ Рє РЅР°С‡Р°Р»СЊРЅРѕРјСѓ СЃРѕСЃС‚РѕСЏРЅРёСЋ? Р’СЃРµ Р·Р°РјРµС‚РєРё, РѕР±СѓС‡РµРЅРёРµ Рё Р»РѕРіРё Р±СѓРґСѓС‚ СѓРґР°Р»РµРЅС‹.')) return;
-      const confirmWord = prompt('Р’РІРµРґРёС‚Рµ СЃР»РѕРІРѕ "РЎР‘Р РћРЎ" РґР»СЏ РїРѕРґС‚РІРµСЂР¶РґРµРЅРёСЏ:');
-      if (confirmWord !== 'РЎР‘Р РћРЎ') {
-        toast('РЎР±СЂРѕСЃ РѕС‚РјРµРЅС‘РЅ');
+      if (!confirm('Ўбт�?уи�?ъ Іуе �?аЅЅ�?е �? Ѕа�?алъЅ�?�?�? у�?у�?�?яЅиы? �?уе за�?е�?�?и, �?б�?�?еЅие и л�?�?и б�?�?�?�? �?�?алеЅ�?.')) return;
+      const confirmWord = prompt('�?Іе�?и�?е ул�?І�? "Ў�?Р�?Ў" �?ля �?�?�?�?Іетж�?еЅия:');
+      if (confirmWord !== 'Ў�?Р�?Ў') {
+        toast('Ўбт�?у �?�?�?еЅ�?Ѕ');
         return;
       }
       try {
         const backupId = await DB.createBackup('reset');
         await DB.clearAll();
         state.notes = [];
-        const seeds = ['РїРѕР·РІРѕРЅРёС‚СЊ РјР°РјРµ РґРѕ 20', 'РєСѓРїРёС‚СЊ РјРѕР»РѕРєРѕ', 'РґРѕС‡РёС‚Р°С‚СЊ РѕС‚С‡С‘С‚ Р·Р°РІС‚СЂР° РІ 11', 'Р·Р°РїРёСЃР°С‚СЊСЃСЏ Рє Р·СѓР±Сѓ РІ РїСЏС‚РЅРёС†Сѓ', 'РїРѕРґРєР°С‡Р°Р№ С€РёРЅС‹'];
+        const seeds = ['�?�?зІ�?Ѕи�?ъ �?а�?е �?�? 20', '�?�?�?и�?ъ �?�?л�?�?�?', '�?�?�?и�?а�?ъ �?�?�?�?�? заІ�?та І 11', 'за�?иуа�?ъуя �? з�?б�? І �?я�?Ѕи�?�?', '�?�?�?�?а�?а�? �?иЅ�?'];
         for (const text of seeds) {
           try { await addNote(text); }
           catch (e) { console.error('seed note error:', e); Audit.error('note', e, { action: 'resetSeed' }); }
         }
         Audit.log({ ts: Date.now(), type: 'RESET', source: 'ui', result: 'ok', backupId });
-        toast('РЎР±СЂРѕСЃ РІС‹РїРѕР»РЅРµРЅ');
+        toast('Ўбт�?у І�?�?�?лЅеЅ');
         renderTab();
       } catch (err) {
         Audit.error('db', err, { action: 'resetToDefault' });
-        toast('РћС€РёР±РєР° СЃР±СЂРѕСЃР°: ' + err.message);
+        toast('�?�?иб�?а убт�?уа: ' + err.message);
       }
     };
 
-    // Р’РѕСЃСЃС‚Р°РЅРѕРІР»РµРЅРёРµ Р±СЌРєР°РїР°
+    // �?�?уу�?аЅ�?ІлеЅие бь�?а�?а
     body.querySelectorAll('[data-restore-id]').forEach(btn => {
       btn.onclick = async () => {
         const id = Number(btn.dataset.restoreId);
-        if (!confirm('Р’РѕСЃСЃС‚Р°РЅРѕРІРёС‚СЊ РґР°РЅРЅС‹Рµ РёР· СЌС‚РѕР№ СЂРµР·РµСЂРІРЅРѕР№ РєРѕРїРёРё? РўРµРєСѓС‰РёРµ РґР°РЅРЅС‹Рµ Р±СѓРґСѓС‚ Р·Р°РјРµРЅРµРЅС‹.')) return;
-        if (!confirm('Р­С‚Рѕ РґРµР№СЃС‚РІРёРµ РЅРµРѕР±СЂР°С‚РёРјРѕ. РџСЂРѕРґРѕР»Р¶РёС‚СЊ?')) return;
+        if (!confirm('�?�?уу�?аЅ�?Іи�?ъ �?аЅЅ�?е из ь�?�?�? тезетІЅ�?�? �?�?�?ии? �?е�?�?�?ие �?аЅЅ�?е б�?�?�?�? за�?еЅеЅ�?.')) return;
+        if (!confirm('Э�?�? �?е�?у�?Іие Ѕе�?бта�?и�?�?. �?т�?�?�?лжи�?ъ?')) return;
         try {
           await DB.restoreBackup(id);
           Audit.log({ ts: Date.now(), type: 'RESTORE_BACKUP', source: 'ui', result: 'ok', backupId: id });
           await loadNotes();
           await render();
-          toast('Р‘СЌРєР°Рї РІРѕСЃСЃС‚Р°РЅРѕРІР»РµРЅ');
+          toast('�?ь�?а�? І�?уу�?аЅ�?ІлеЅ');
           renderTab();
-        } catch (err) { Audit.error('db', err, { action: 'restoreBackup' }); toast('РћС€РёР±РєР°: ' + err.message); }
+        } catch (err) { Audit.error('db', err, { action: 'restoreBackup' }); toast('�?�?иб�?а: ' + err.message); }
       };
     });
 
-    // РЈРґР°Р»РµРЅРёРµ Р±СЌРєР°РїР°
+    // Ј�?алеЅие бь�?а�?а
     body.querySelectorAll('[data-delete-id]').forEach(btn => {
       btn.onclick = async () => {
         const id = Number(btn.dataset.deleteId);
-        if (!confirm('РЈРґР°Р»РёС‚СЊ СЌС‚Сѓ СЂРµР·РµСЂРІРЅСѓСЋ РєРѕРїРёСЋ?')) return;
+        if (!confirm('Ј�?али�?ъ ь�?�? тезетІЅ�?ы �?�?�?иы?')) return;
         try {
           await DB.deleteBackup(id);
           Audit.log({ ts: Date.now(), type: 'DELETE_BACKUP', source: 'ui', result: 'ok', backupId: id });
-          toast('Р‘СЌРєР°Рї СѓРґР°Р»С‘РЅ');
+          toast('�?ь�?а�? �?�?ал�?Ѕ');
           renderTab();
-        } catch (err) { Audit.error('db', err, { action: 'deleteBackup' }); toast('РћС€РёР±РєР°: ' + err.message); }
+        } catch (err) { Audit.error('db', err, { action: 'deleteBackup' }); toast('�?�?иб�?а: ' + err.message); }
       };
     });
   }
@@ -2179,7 +2180,7 @@ const Monitor = (() => {
     if (!wrap) {
       wrap = document.createElement('div');
       wrap.id = 'auditJsonBox';
-      wrap.innerHTML = '<div class="mon-section-title">РђСѓРґРёС‚ JSON вЂ” РІС‹РґРµР»РёС‚Рµ Рё СЃРєРѕРїРёСЂСѓР№С‚Рµ</div><textarea class="audit-json" id="auditJsonText" readonly></textarea>';
+      wrap.innerHTML = '<div class="mon-section-title">�?�?�?и�? JSON �? І�?�?ели�?е и у�?�?�?ит�?�?�?е</div><textarea class="audit-json" id="auditJsonText" readonly></textarea>';
       const body = document.getElementById('monitorBody');
       if (body) body.appendChild(wrap);
     }
@@ -2203,8 +2204,8 @@ const Monitor = (() => {
       });
       downloadJSON(data, 'livenotepad-full');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { notes: data.counts.notes, evidence: data.counts.evidence, meta: data.counts.meta, logs: data.counts.logs }, mode: 'all' });
-      toast('РџРѕР»РЅС‹Р№ СЌРєСЃРїРѕСЂС‚ СЃРѕС…СЂР°РЅС‘РЅ');
-    } catch (e) { Audit.error('export', e, { action: 'exportAll' }); toast('РћС€РёР±РєР°: ' + e.message); }
+      toast('�?�?лЅ�?�? ь�?у�?�?т�? у�?�?таЅ�?Ѕ');
+    } catch (e) { Audit.error('export', e, { action: 'exportAll' }); toast('�?�?иб�?а: ' + e.message); }
   }
 
   const importAll = async () => {
@@ -2224,50 +2225,50 @@ const Monitor = (() => {
         data = JSON.parse(text);
       } catch (err) {
         Audit.error('import', err, { action: 'importParse' });
-        toast('РћС€РёР±РєР° РёРјРїРѕСЂС‚Р°: ' + safeError(err));
+        toast('�?�?иб�?а и�?�?�?т�?а: ' + safeError(err));
         return;
       }
 
-      // Р’Р°Р»РёРґР°С†РёСЏ РјР°РЅРёС„РµСЃС‚Р° (С„РѕСЂРјР°С‚ 4)
+      // �?али�?а�?ия �?аЅи�?еу�?а (�?�?т�?а�? 4)
       let importContent;
       let importCounts;
       const manifestValidation = validateExport(data);
       if (manifestValidation.errors.length > 0) {
-        // Р•СЃР»Рё РјР°РЅРёС„РµСЃС‚ РЅРµ РїСЂРѕС€С‘Р» вЂ” РїСЂРѕР±СѓРµРј СЃС‚Р°СЂС‹Р№ validateImport
+        // �?ули �?аЅи�?еу�? Ѕе �?т�?�?�?л �? �?т�?б�?е�? у�?ат�?�? validateImport
         const val = validateImport(data);
         if (val.errors.length > 0) {
           Audit.log({ type: 'IMPORT', source: 'ui', result: 'error', mode: 'merge', details: { message: val.errors[0], errors: val.errors.slice(0, 10) } });
-          toast('РРјРїРѕСЂС‚ РѕС‚РєР»РѕРЅС‘РЅ: ' + val.errors[0]);
+          toast('И�?�?�?т�? �?�?�?л�?Ѕ�?Ѕ: ' + val.errors[0]);
           return;
         }
         importContent = val.content;
         importCounts = val.counts;
-        // checksum РґР»СЏ Р»РµРіР°СЃРё-С„Р°Р№Р»РѕРІ РЅРµ РїСЂРѕРІРµСЂСЏРµРј
+        // checksum �?ля ле�?ауи-�?а�?л�?І Ѕе �?т�?Іетяе�?
       } else {
         importContent = manifestValidation.content;
         importCounts = manifestValidation.counts;
 
-        // РџСЂРѕРІРµСЂРєР° checksum
+        // �?т�?Іет�?а checksum
         const exportId = data.exportId;
-        if (data.checksum !== undefined && manifestValidation.warnings.some(w => w.includes('checksum') && w.includes('РЅРµ СЃРѕРІРїР°РґР°РµС‚'))) {
-          if (!confirm('РџСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ: checksum С„Р°Р№Р»Р° РЅРµ СЃРѕРІРїР°РґР°РµС‚. Р”Р°РЅРЅС‹Рµ РјРѕРіР»Рё Р±С‹С‚СЊ РїРѕРІСЂРµР¶РґРµРЅС‹.\n\nРРјРїРѕСЂС‚РёСЂРѕРІР°С‚СЊ Р±РµР· РїСЂРѕРІРµСЂРєРё (С‚РѕР»СЊРєРѕ РѕР±СЉРµРґРёРЅРёС‚СЊ)?')) return;
+        if (data.checksum !== undefined && manifestValidation.warnings.some(w => w.includes('checksum') && w.includes('Ѕе у�?І�?а�?ае�?'))) {
+          if (!confirm('�?те�?�?�?теж�?еЅие: checksum �?а�?ла Ѕе у�?І�?а�?ае�?. �?аЅЅ�?е �?�?�?ли б�?�?ъ �?�?Ітеж�?еЅ�?.\n\nИ�?�?�?т�?ит�?Іа�?ъ без �?т�?Іет�?и (�?�?лъ�?�? �?бще�?иЅи�?ъ)?')) return;
         }
-        if (data.checksum === undefined && manifestValidation.warnings.some(w => w.includes('checksum') && w.includes('РѕС‚СЃСѓС‚СЃС‚РІСѓРµС‚'))) {
-          if (!confirm('Р¤Р°Р№Р» РЅРµ СЃРѕРґРµСЂР¶РёС‚ checksum (С†РµР»РѕСЃС‚РЅРѕСЃС‚СЊ РЅРµ РїРѕРґС‚РІРµСЂР¶РґРµРЅР°).\n\nРџСЂРѕРґРѕР»Р¶РёС‚СЊ РёРјРїРѕСЂС‚?')) return;
+        if (data.checksum === undefined && manifestValidation.warnings.some(w => w.includes('checksum') && w.includes('�?�?у�?�?у�?І�?е�?'))) {
+          if (!confirm('Фа�?л Ѕе у�?�?етжи�? checksum (�?ел�?у�?Ѕ�?у�?ъ Ѕе �?�?�?�?Іетж�?еЅа).\n\n�?т�?�?�?лжи�?ъ и�?�?�?т�??')) return;
         }
       }
 
-      // РћР±СЉРµРґРёРЅСЏРµРј warnings РёР· РѕР±РѕРёС… РІР°Р»РёРґР°С‚РѕСЂРѕРІ
+      // �?бще�?иЅяе�? warnings из �?б�?и�? Іали�?а�?�?т�?І
       let allWarnings = manifestValidation.errors.length === 0 ? manifestValidation.warnings : [];
       if (manifestValidation.errors.length > 0) {
         const val = validateImport(data);
         allWarnings = val.warnings;
       }
       if (allWarnings.length > 0) {
-        if (!confirm('РџСЂРµРґСѓРїСЂРµР¶РґРµРЅРёСЏ РёРјРїРѕСЂС‚Р°:\n' + allWarnings.join('\n') + '\n\nРџСЂРѕРґРѕР»Р¶РёС‚СЊ?')) return;
+        if (!confirm('�?те�?�?�?теж�?еЅия и�?�?�?т�?а:\n' + allWarnings.join('\n') + '\n\n�?т�?�?�?лжи�?ъ?')) return;
       }
 
-      // Р’С‹С‡РёСЃР»СЏРµРј fileHash РґР»СЏ IMPORT СЃРѕР±С‹С‚РёСЏ
+      // �?�?�?иуляе�? fileHash �?ля IMPORT у�?б�?�?ия
       let fileHash = null;
       try {
         fileHash = computeFileHash(fileBytes, data.exportId || 'unknown');
@@ -2302,14 +2303,14 @@ const Monitor = (() => {
             logs: importContent.training_log
           }
         );
-        const summary = `РЎР»РёСЏРЅРёРµ Р±РµР· СѓРґР°Р»РµРЅРёСЏ:\n`
-          + `Р·Р°РјРµС‚РєРё: +${plan.stats.notesAdded}, РѕР±РЅРѕРІРёС‚СЃСЏ ${plan.stats.notesUpdated}\n`
-          + `evidence: +${plan.stats.evidenceAdded}, РѕР±РЅРѕРІРёС‚СЃСЏ ${plan.stats.evidenceUpdated}\n`
-          + `meta РїРµСЂРµСЃС‡РёС‚Р°РЅРѕ: ${plan.stats.metaRecomputed}\n`
-          + `Р»РѕРіРѕРІ: +${plan.stats.logsAdded}\n\nРџСЂРѕРґРѕР»Р¶РёС‚СЊ?`;
+        const summary = `ЎлияЅие без �?�?алеЅия:\n`
+          + `за�?е�?�?и: +${plan.stats.notesAdded}, �?бЅ�?Іи�?уя ${plan.stats.notesUpdated}\n`
+          + `evidence: +${plan.stats.evidenceAdded}, �?бЅ�?Іи�?уя ${plan.stats.evidenceUpdated}\n`
+          + `meta �?етеу�?и�?аЅ�?: ${plan.stats.metaRecomputed}\n`
+          + `л�?�?�?І: +${plan.stats.logsAdded}\n\n�?т�?�?�?лжи�?ъ?`;
         if (!confirm(summary)) return;
       } catch (err) {
-        toast('РћС€РёР±РєР° РёРјРїРѕСЂС‚Р°: ' + safeError(err));
+        toast('�?�?иб�?а и�?�?�?т�?а: ' + safeError(err));
         logImportError(err);
         return;
       }
@@ -2318,7 +2319,7 @@ const Monitor = (() => {
       try {
         await DB.mergeAll(plan);
       } catch (err) {
-        toast('РћС€РёР±РєР° РёРјРїРѕСЂС‚Р°: ' + safeError(err));
+        toast('�?�?иб�?а и�?�?�?т�?а: ' + safeError(err));
         logImportError(err);
         return;
       }
@@ -2330,19 +2331,19 @@ const Monitor = (() => {
       } catch (err) {
         console.error('import post-processing error:', err);
         Audit.error('render', err, { action: 'importPostRender' });
-        toast('РРјРїРѕСЂС‚ РїСЂРёРјРµРЅС‘РЅ, РЅРѕ СЌРєСЂР°РЅ РЅРµ РѕР±РЅРѕРІРёР»СЃСЏ');
+        toast('И�?�?�?т�? �?ти�?еЅ�?Ѕ, Ѕ�? ь�?таЅ Ѕе �?бЅ�?Іилуя');
         return;
       }
-      toast('РРјРїРѕСЂС‚ Р·Р°РІРµСЂС€С‘РЅ');
+      toast('И�?�?�?т�? заІет�?�?Ѕ');
     };
     input.click();
   }
 
   const resetToDefault = async () => {
-    if (!confirm('РЎР±СЂРѕСЃРёС‚СЊ РІСЃРµ РґР°РЅРЅС‹Рµ Рє РЅР°С‡Р°Р»СЊРЅРѕРјСѓ СЃРѕСЃС‚РѕСЏРЅРёСЋ? Р’СЃРµ Р·Р°РјРµС‚РєРё, РѕР±СѓС‡РµРЅРёРµ Рё Р»РѕРіРё Р±СѓРґСѓС‚ СѓРґР°Р»РµРЅС‹.')) return;
-    const confirmWord = prompt('Р’РІРµРґРёС‚Рµ СЃР»РѕРІРѕ "РЎР‘Р РћРЎ" РґР»СЏ РїРѕРґС‚РІРµСЂР¶РґРµРЅРёСЏ:');
-    if (confirmWord !== 'РЎР‘Р РћРЎ') {
-      toast('РЎР±СЂРѕСЃ РѕС‚РјРµРЅС‘РЅ');
+    if (!confirm('Ўбт�?уи�?ъ Іуе �?аЅЅ�?е �? Ѕа�?алъЅ�?�?�? у�?у�?�?яЅиы? �?уе за�?е�?�?и, �?б�?�?еЅие и л�?�?и б�?�?�?�? �?�?алеЅ�?.')) return;
+    const confirmWord = prompt('�?Іе�?и�?е ул�?І�? "Ў�?Р�?Ў" �?ля �?�?�?�?Іетж�?еЅия:');
+    if (confirmWord !== 'Ў�?Р�?Ў') {
+      toast('Ўбт�?у �?�?�?еЅ�?Ѕ');
       return;
     }
     try {
@@ -2350,19 +2351,19 @@ const Monitor = (() => {
       await DB.clearAll();
       state.notes = [];
       
-      // Р—Р°РіСЂСѓР¶Р°РµРј seed-Р·Р°РјРµС‚РєРё
-      const seeds = ['РїРѕР·РІРѕРЅРёС‚СЊ РјР°РјРµ РґРѕ 20', 'РєСѓРїРёС‚СЊ РјРѕР»РѕРєРѕ', 'РґРѕС‡РёС‚Р°С‚СЊ РѕС‚С‡С‘С‚ Р·Р°РІС‚СЂР° РІ 11', 'Р·Р°РїРёСЃР°С‚СЊСЃСЏ Рє Р·СѓР±Сѓ РІ РїСЏС‚РЅРёС†Сѓ', 'РїРѕРґРєР°С‡Р°Р№ С€РёРЅС‹'];
+      // �?а�?т�?жае�? seed-за�?е�?�?и
+      const seeds = ['�?�?зІ�?Ѕи�?ъ �?а�?е �?�? 20', '�?�?�?и�?ъ �?�?л�?�?�?', '�?�?�?и�?а�?ъ �?�?�?�?�? заІ�?та І 11', 'за�?иуа�?ъуя �? з�?б�? І �?я�?Ѕи�?�?', '�?�?�?�?а�?а�? �?иЅ�?'];
       for (const text of seeds) {
         try { await addNote(text); }
         catch (e) { console.error('seed note error:', e); Audit.error('note', e, { action: 'resetSeed' }); }
       }
       
       Audit.log({ ts: Date.now(), type: 'RESET', source: 'ui', result: 'ok', backupId });
-      toast('РЎР±СЂРѕСЃ РІС‹РїРѕР»РЅРµРЅ');
+      toast('Ўбт�?у І�?�?�?лЅеЅ');
       renderTab();
     } catch (err) {
       Audit.error('db', err, { action: 'resetToDefault' });
-      toast('РћС€РёР±РєР° СЃР±СЂРѕСЃР°: ' + err.message);
+      toast('�?�?иб�?а убт�?уа: ' + err.message);
     }
   }
 
@@ -2378,8 +2379,8 @@ const Monitor = (() => {
       });
       downloadJSON(data, 'livenotepad-notes');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { notes: data.counts.notes }, mode: 'notes' });
-      toast(`Р­РєСЃРїРѕСЂС‚РёСЂРѕРІР°РЅРѕ ${data.counts.notes} Р·Р°РјРµС‚РѕРє`);
-    } catch (e) { Audit.error('export', e, { action: 'exportNotes' }); toast('РћС€РёР±РєР°: ' + e.message); }
+      toast(`Э�?у�?�?т�?ит�?ІаЅ�? ${data.counts.notes} за�?е�?�?�?`);
+    } catch (e) { Audit.error('export', e, { action: 'exportNotes' }); toast('�?�?иб�?а: ' + e.message); }
   }
 
   const exportLearning = async () => {
@@ -2394,8 +2395,8 @@ const Monitor = (() => {
       });
       downloadJSON(data, 'livenotepad-learning');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { evidence: data.counts.evidence, meta: data.counts.meta }, mode: 'learning' });
-      toast('РћР±СѓС‡РµРЅРёРµ СЌРєСЃРїРѕСЂС‚РёСЂРѕРІР°РЅРѕ');
-    } catch (e) { Audit.error('export', e, { action: 'exportLearning' }); toast('РћС€РёР±РєР°: ' + e.message); }
+      toast('�?б�?�?еЅие ь�?у�?�?т�?ит�?ІаЅ�?');
+    } catch (e) { Audit.error('export', e, { action: 'exportLearning' }); toast('�?�?иб�?а: ' + e.message); }
   }
 
   const exportLearningJSONL = async () => {
@@ -2429,8 +2430,8 @@ const Monitor = (() => {
       document.body.removeChild(a);
       setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ } }, 1000);
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { evidence: evidence.length, meta: meta.length }, mode: 'jsonl' });
-      toast(`JSONL СЌРєСЃРїРѕСЂС‚РёСЂРѕРІР°РЅ: ${evidence.length} СЃС‚СЂРѕРє`);
-    } catch (e) { Audit.error('export', e, { action: 'exportLearningJSONL' }); toast('РћС€РёР±РєР°: ' + e.message); }
+      toast(`JSONL ь�?у�?�?т�?ит�?ІаЅ: ${evidence.length} у�?т�?�?`);
+    } catch (e) { Audit.error('export', e, { action: 'exportLearningJSONL' }); toast('�?�?иб�?а: ' + e.message); }
   }
 
   const exportLogs = async () => {
@@ -2445,47 +2446,47 @@ const Monitor = (() => {
       });
       downloadJSON(data, 'livenotepad-logs');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { logs: data.counts.logs }, mode: 'logs' });
-      toast(`Р­РєСЃРїРѕСЂС‚РёСЂРѕРІР°РЅРѕ ${data.counts.logs} Р·Р°РїРёСЃРµР№`);
-    } catch (e) { Audit.error('export', e, { action: 'exportLogs' }); toast('РћС€РёР±РєР°: ' + e.message); }
+      toast(`Э�?у�?�?т�?ит�?ІаЅ�? ${data.counts.logs} за�?иуе�?`);
+    } catch (e) { Audit.error('export', e, { action: 'exportLogs' }); toast('�?�?иб�?а: ' + e.message); }
   }
 
   async function renderSettings(body, footer) {
     Audit.log({ type: 'UI', details: { action: 'settingsOpen' } });
 
     body.innerHTML = `
-      <div class="mon-section-title">РќР°СЃС‚СЂРѕР№РєРё</div>
+      <div class="mon-section-title">�?ау�?т�?�?�?и</div>
             <div class="mon-item">
-              <span class="k">Р’РµСЂСЃРёСЏ РїСЂРёР»РѕР¶РµРЅРёСЏ:</span> <span class="v" id="appVersion" style="cursor:pointer" onclick="window.handleVersionTap()">${APP_VERSION}</span>
+              <span class="k">�?етуия �?тил�?жеЅия:</span> <span class="v" id="appVersion" style="cursor:pointer" onclick="window.handleVersionTap()">${APP_VERSION}</span>
             </div>
             <div class="setting-row">
-              <label for="moodBiasSlider" class="setting-label">РҐР°СЂР°РєС‚РµСЂ Р»РёСЃС‚Р°</label>
+              <label for="moodBiasSlider" class="setting-label">�?ата�?�?ет лиу�?а</label>
               <input
                 id="moodBiasSlider"
                 type="range"
                 min="-1" max="1" step="0.1"
                 value="0"
-                aria-label="РҐР°СЂР°РєС‚РµСЂ Р»РёСЃС‚Р°"
+                aria-label="�?ата�?�?ет лиу�?а"
               >
-              <span id="moodBiasLabel" class="setting-value">РђРІС‚Рѕ</span>
+              <span id="moodBiasLabel" class="setting-value">�?І�?�?</span>
             </div>
           `;
 
-    const diagLabel = state.diagMode ? 'РІС‹РєР»СЋС‡РёС‚СЊ' : 'РІРєР»СЋС‡РёС‚СЊ';
+    const diagLabel = state.diagMode ? 'І�?�?лы�?и�?ъ' : 'І�?лы�?и�?ъ';
     footer.innerHTML = `
-      <button class="monitor-btn ${state.diagMode ? 'danger' : 'primary'}" id="monToggleDiagnostics">рџ©є Р”РёР°РіРЅРѕСЃС‚РёРєР° В· ${diagLabel}</button>
-      <button class="monitor-btn" id="monToggleDarkTheme">рџЊ™ РўС‘РјРЅР°СЏ С‚РµРјР°</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ РћР±РЅРѕРІРёС‚СЊ</button>
+      <button class="monitor-btn ${state.diagMode ? 'danger' : 'primary'}" id="monToggleDiagnostics">�?�? �?иа�?Ѕ�?у�?и�?а · ${diagLabel}</button>
+      <button class="monitor-btn" id="monToggleDarkTheme">�?�? �?�?�?Ѕая �?е�?а</button>
+      <button class="monitor-btn" id="monRefresh">�??? �?бЅ�?Іи�?ъ</button>
     `;
 
     document.getElementById('monToggleDiagnostics').onclick = () => {
       state.diagMode = !state.diagMode;
       document.body.classList.toggle('diag-on', state.diagMode);
       state.diagTapCount = 0;
-      toast(`Р”РёР°РіРЅРѕСЃС‚РёРєР° ${state.diagMode ? 'РІРєР»СЋС‡РµРЅР°' : 'РІС‹РєР»СЋС‡РµРЅР°'}`);
+      toast(`�?иа�?Ѕ�?у�?и�?а ${state.diagMode ? 'І�?лы�?еЅа' : 'І�?�?лы�?еЅа'}`);
       if (state.diagMode) {
-        document.getElementById('footer').textContent = `Р–РёРІРѕР№ Р±Р»РѕРєРЅРѕС‚ В· v0.4 В· РґРёР°РіРЅРѕСЃС‚РёРєР°: РІРєР»`;
+        document.getElementById('footer').textContent = `�?иІ�?�? бл�?�?Ѕ�?�? · v0.4 · �?иа�?Ѕ�?у�?и�?а: І�?л`;
       } else {
-        document.getElementById('footer').textContent = `Р–РёРІРѕР№ Р±Р»РѕРєРЅРѕС‚ В· v0.4`;
+        document.getElementById('footer').textContent = `�?иІ�?�? бл�?�?Ѕ�?�? · v0.4`;
       }
       render();
       renderTab();
@@ -2495,10 +2496,10 @@ const Monitor = (() => {
       const isDarkNow = document.documentElement.getAttribute('data-force-dark') === 'true';
       if (isDarkNow) {
         document.documentElement.removeAttribute('data-force-dark');
-        toast('РўС‘РјРЅР°СЏ С‚РµРјР°: РїРѕ СЃРёСЃС‚РµРјРµ');
+        toast('�?�?�?Ѕая �?е�?а: �?�? уиу�?е�?е');
       } else {
         document.documentElement.setAttribute('data-force-dark', 'true');
-        toast('РўС‘РјРЅР°СЏ С‚РµРјР°: РІРєР»СЋС‡РµРЅР°');
+        toast('�?�?�?Ѕая �?е�?а: І�?лы�?еЅа');
       }
       renderTab();
     };
@@ -2538,7 +2539,7 @@ document.querySelectorAll('.monitor-tab').forEach(tab => {
   });
 });
 
-// в”Ђв”Ђ РЎРјРµРЅР° РґРЅСЏ: РїРѕР»РЅРѕС‡СЊ Рё РІРѕР·РІСЂР°С‚ РІ РїСЂРёР»РѕР¶РµРЅРёРµ в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+// �?��?� Ў�?еЅа �?Ѕя: �?�?лЅ�?�?ъ и І�?зІта�? І �?тил�?жеЅие �?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?��?�
 let lastDay = startOfDay(Date.now());
 let midnightTimer = null;
 
@@ -2547,7 +2548,7 @@ async function onDayRollover(showToast = false) {
   if (today === lastDay) return false;
   lastDay = today;
   await render();
-  if (showToast) toast('РќРѕРІС‹Р№ Р»РёСЃС‚');
+  if (showToast) toast('�?�?І�?�? лиу�?');
   return true;
 }
 
@@ -2594,7 +2595,7 @@ window.addEventListener('pageshow', e => {
 });
 window.addEventListener('focus', onResume);
 
-// РљР»Р°РІРёР°С‚СѓСЂР°: РїРµСЂРµРєР»СЋС‡РµРЅРёРµ Р»РёСЃС‚РѕРІ
+// �?лаІиа�?�?та: �?ете�?лы�?еЅие лиу�?�?І
 document.addEventListener('keydown', e => {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -2608,7 +2609,7 @@ document.addEventListener('keydown', e => {
   switchSheetBy(e.key === 'ArrowRight' ? 1 : -1);
 });
 
-// РџРѕР»РѕСЃРєР° Р»РёСЃС‚РѕРІ: Р¶РµСЃС‚С‹ Рё РєР»РёРєРё
+// �?�?л�?у�?а лиу�?�?І: жеу�?�? и �?ли�?и
 {
   const bar = document.getElementById('sheetBar');
   let barStart = null, barMoved = false;
@@ -2640,7 +2641,7 @@ document.addEventListener('keydown', e => {
   });
   bar.addEventListener('pointercancel', () => { barStart = null; });
 
-  // РўРѕС‡РєРё вЂ” РґРµР»РµРіРёСЂРѕРІР°РЅРёРµ
+  // �?�?�?�?и �? �?еле�?ит�?ІаЅие
   document.getElementById('sheetDots').addEventListener('click', e => {
     const btn = e.target.closest('[data-sheet]');
     if (!btn) return;
@@ -2648,12 +2649,12 @@ document.addEventListener('keydown', e => {
     switchSheetTo(btn.dataset.sheet === 'main' ? null : btn.dataset.sheet);
   });
 
-  // РЎС‚СЂРµР»РєРё
+  // Ў�?тел�?и
   document.getElementById('sheetPrev').addEventListener('click', () => switchSheetBy(-1));
   document.getElementById('sheetNext').addEventListener('click', () => switchSheetBy(1));
 }
 
-// Р“Р»РѕР±Р°Р»СЊРЅС‹Р№ РїРµСЂРµС…РІР°С‚: runtime-РѕС€РёР±РєРё Рё РЅРµРѕР±СЂР°Р±РѕС‚Р°РЅРЅС‹Рµ РїСЂРѕРјРёСЃС‹.
+// �?л�?балъЅ�?�? �?ете�?Іа�?: runtime-�?�?иб�?и и Ѕе�?бтаб�?�?аЅЅ�?е �?т�?�?иу�?.
 window.addEventListener('error', e => {
   const err = e && (e.error || e.message);
   Audit.error('window', err, { action: 'windowError', file: e && e.filename, line: e && e.lineno, column: e && e.colno });
@@ -2676,11 +2677,11 @@ window.addEventListener('beforeunload', () => {
                 const insets = safeAreaInsets();
                 document.documentElement.style.setProperty('--safe-area-top', insets.top + 'px');
 
-                // DL-007: РµРґРёРЅСЃС‚РІРµРЅРЅР°СЏ С‚РѕС‡РєР° РїР»Р°С‚С„РѕСЂРјРµРЅРЅС‹С… listeners (РЅРёРєР°РєРёС… if(isAPK) РІРЅРµ control.js).
+                // DL-007: е�?иЅу�?ІеЅЅая �?�?�?�?а �?ла�?�?�?т�?еЅЅ�?�? listeners (Ѕи�?а�?и�? if(isAPK) ІЅе control.js).
                 const control = installControlSystem(
                   {
                     capacitor: window.Capacitor,
-                    host: window.__DOM_HOST__ ?? undefined, // EXT-С…РѕСЃС‚ РІС‹СЃС‚Р°РІР»СЏРµС‚ С„Р»Р°Рі РґРѕ РёРјРїРѕСЂС‚Р°
+                    host: window.__DOM_HOST__ ?? undefined, // EXT-�?�?у�? І�?у�?аІляе�? �?ла�? �?�? и�?�?�?т�?а
                     window,
                     document,
                     safeAreaTop: insets.top,
@@ -2688,28 +2689,28 @@ window.addEventListener('beforeunload', () => {
                   },
                   {
                     onBack: () => {
-                      // APK: hardware back в†’ Р·Р°РєСЂС‹С‚СЊ РјРѕРЅРёС‚РѕСЂ / РєР°РїСЃСѓР»Сѓ / РІС‹Р№С‚Рё
+                      // APK: hardware back �?? за�?т�?�?ъ �?�?Ѕи�?�?т / �?а�?у�?л�? / І�?�?�?и
                       if (state.diagMode) { state.diagMode = false; render(); return; }
                       if (state.capsuleUi.open) {
                         state.capsuleUi = toggleCapsule(state.capsuleUi, state.activeSheet, Date.now());
                         render(); return;
                       }
-                      // РґР°Р»СЊС€Рµ вЂ” СЃС‚Р°РЅРґР°СЂС‚РЅРѕРµ РїРѕРІРµРґРµРЅРёРµ (history.back РёР»Рё Capacitor exit)
+                      // �?алъ�?е �? у�?аЅ�?ат�?Ѕ�?е �?�?Іе�?еЅие (history.back или Capacitor exit)
                     },
                     onPause: () => {
-                      // APK: СЃРѕС…СЂР°РЅРёС‚СЊ С‚Рѕ, С‡С‚Рѕ РґРѕСЂРѕРіРѕ РїРµСЂРµСЃС‡РёС‚Р°С‚СЊ (РєР°РїСЃСѓР»Р°, config). Р—Р°РјРµС‚РєРё СѓР¶Рµ РІ IDB.
+                      // APK: у�?�?таЅи�?ъ �?�?, �?�?�? �?�?т�?�?�? �?етеу�?и�?а�?ъ (�?а�?у�?ла, config). �?а�?е�?�?и �?же І IDB.
                       if (state.capsuleUi.open) {
                         saveConfig(window.localStorage, state.mlConfig);
                       }
                     },
                     onResume: () => {
-                      render(); // РїРµСЂРµСЃС‡РёС‚Р°С‚СЊ mood/РєР°РїСЃСѓР»С‹ РїРѕСЃР»Рµ РІРѕР·РІСЂР°С‚Р°
+                      render(); // �?етеу�?и�?а�?ъ mood/�?а�?у�?л�? �?�?уле І�?зІта�?а
                     },
                   }
                 );
                       state.controlProfile = control.profile;
 
-                      // DL-008: РєР»Р°РІРёР°С‚СѓСЂРЅС‹Р№ СЃР»РѕР№ вЂ” РјРѕРґСѓР»СЊ installShortcuts (Р·Р°РјРµРЅСЏРµС‚ РёРЅР»Р°Р№РЅ В§5.4 DL-007; РґСѓР±Р»СЏ Esc-РѕР±СЂР°Р±РѕС‚С‡РёРєРѕРІ РЅРµС‚).
+                      // DL-008: �?лаІиа�?�?тЅ�?�? ул�?�? �? �?�?�?�?лъ installShortcuts (за�?еЅяе�? иЅла�?Ѕ §5.4 DL-007; �?�?бля Esc-�?бтаб�?�?�?и�?�?І Ѕе�?).
                       function focusNoteByDelta(delta) {
                         const els = Array.from(document.querySelectorAll('.note[data-id]'));
                         if (els.length === 0) return;
@@ -2741,7 +2742,7 @@ window.addEventListener('beforeunload', () => {
                             }
                           },
                           [SHORTCUT_ACTIONS.UNDO]: () => {
-                            // РўРѕС‡РєР° СЂР°СЃС€РёСЂРµРЅРёСЏ: РїСЂРёР»РѕР¶РµРЅРёРµ РјРѕР¶РµС‚ РІС‹СЃС‚Р°РІРёС‚СЊ window.__undo
+                            // �?�?�?�?а тау�?итеЅия: �?тил�?жеЅие �?�?же�? І�?у�?аІи�?ъ window.__undo
                             if (typeof window.__undo === 'function') window.__undo();
                           },
                           [SHORTCUT_ACTIONS.PREV_NOTE]: () => focusNoteByDelta(-1),
@@ -2756,7 +2757,7 @@ window.addEventListener('beforeunload', () => {
                             render();
                           },
                           [SHORTCUT_ACTIONS.HELP]: () => {
-                            toast('Esc вЂ” Р·Р°РєСЂС‹С‚СЊ В· в†‘/в†“ вЂ” РЅР°РІРёРіР°С†РёСЏ В· N вЂ” РЅРѕРІР°СЏ В· Ctrl/Cmd+Z вЂ” РѕС‚РјРµРЅР° В· Ctrl/Cmd+M вЂ” РјРѕРЅРёС‚РѕСЂ');
+                            toast('Esc �? за�?т�?�?ъ · �??/�?? �? ЅаІи�?а�?ия · N �? Ѕ�?Іая · Ctrl/Cmd+Z �? �?�?�?еЅа · Ctrl/Cmd+M �? �?�?Ѕи�?�?т');
                           },
                         },
                         () => ({
@@ -2798,7 +2799,7 @@ window.addEventListener('beforeunload', () => {
     }
     if (state.notes.length === 0) {
       console.log('[INIT] No notes found, adding seeds...');
-      const seeds = ['РїРѕР·РІРѕРЅРёС‚СЊ РјР°РјРµ РґРѕ 20', 'РєСѓРїРёС‚СЊ РјРѕР»РѕРєРѕ', 'РґРѕС‡РёС‚Р°С‚СЊ РѕС‚С‡С‘С‚ Р·Р°РІС‚СЂР° РІ 11', 'Р·Р°РїРёСЃР°С‚СЊСЃСЏ Рє Р·СѓР±Сѓ РІ РїСЏС‚РЅРёС†Сѓ', 'РїРѕРґРєР°С‡Р°Р№ С€РёРЅС‹'];
+      const seeds = ['�?�?зІ�?Ѕи�?ъ �?а�?е �?�? 20', '�?�?�?и�?ъ �?�?л�?�?�?', '�?�?�?и�?а�?ъ �?�?�?�?�? заІ�?та І 11', 'за�?иуа�?ъуя �? з�?б�? І �?я�?Ѕи�?�?', '�?�?�?�?а�?а�? �?иЅ�?'];
       for (const text of seeds) {
         try { 
           await addNote(text); 
@@ -2811,7 +2812,7 @@ window.addEventListener('beforeunload', () => {
       }
     }
     console.log('[INIT] Initialization complete');
-    // Capacitor native init (РЅРµ Р±Р»РѕРєРёСЂСѓРµС‚, С‚РёС…Рѕ РїР°РґР°РµС‚ РµСЃР»Рё РЅРµ РЅР°С‚РёРІРЅРѕРµ РѕРєРЅРѕ)
+    // Capacitor native init (Ѕе бл�?�?ит�?е�?, �?и�?�? �?а�?ае�? еули Ѕе Ѕа�?иІЅ�?е �?�?Ѕ�?)
     try {
       const { initCapacitor, shareNote, isNative, hapticLight, hapticSuccess, scheduleOverdueCheck } = await import('./js/capacitor.js');
       window.__shareNote = shareNote;
@@ -2821,31 +2822,31 @@ window.addEventListener('beforeunload', () => {
       window.__scheduleOverdueCheck = scheduleOverdueCheck;
       await initCapacitor();
       scheduleOverdueCheck(state.notes);
-    } catch (_) { /* ignore вЂ” РЅРµ Capacitor */ }
+    } catch (_) { /* ignore �? Ѕе Capacitor */ }
   } catch (e) {
     console.error('[INIT] Initialization error:', e);
     Audit.error('db', e, { action: 'appInit' });
     const list = document.getElementById('list');
     if (list) {
       list.innerHTML = `<div class="empty" style="color:var(--overdue)">
-        <div class="greeting">РћС€РёР±РєР° РёРЅРёС†РёР°Р»РёР·Р°С†РёРё</div>
+        <div class="greeting">�?�?иб�?а иЅи�?иализа�?ии</div>
         ${escapeHtml(e.message)}<br><br>
-        <strong>Р РµС€РµРЅРёРµ:</strong> РѕС‚РєСЂРѕР№С‚Рµ С„Р°Р№Р» С‡РµСЂРµР· Р»РѕРєР°Р»СЊРЅС‹Р№ СЃРµСЂРІРµСЂ:<br>
+        <strong>Ре�?еЅие:</strong> �?�?�?т�?�?�?е �?а�?л �?етез л�?�?алъЅ�?�? уетІет:<br>
         <code style="font-size:11px; background:rgba(0,0,0,0.05); padding:4px 8px; border-radius:4px; display:inline-block; margin-top:8px;">
           python -m http.server 8080
         </code><br>
-        Р·Р°С‚РµРј <code style="font-size:11px;">http://localhost:8080</code>
+        за�?е�? <code style="font-size:11px;">http://localhost:8080</code>
       </div>`;
     }
   }
 })();
 
-// DL-006: СЌРєСЃРїРѕСЂС‚/РѕС‡РёСЃС‚РєР° Р¶СѓСЂРЅР°Р»Р° РѕР±СѓС‡РµРЅРёСЏ (РєРѕРЅСЃРѕР»СЊ Р±СЂР°СѓР·РµСЂР°).
+// DL-006: ь�?у�?�?т�?/�?�?иу�?�?а ж�?тЅала �?б�?�?еЅия (�?�?Ѕу�?лъ бта�?зета).
 window.__exportTraining = () => exportTrainingLog(window.localStorage);
 window.__clearTraining = () => { clearTrainingLog(window.localStorage); };
 
-// Р РµРіРёСЃС‚СЂР°С†РёСЏ service worker: app shell РІ РєСЌС€Рµ, РѕС„Р»Р°Р№РЅ-РїРµСЂРµР·Р°РїСѓСЃРє.
-// РџРѕСЃР»Рµ РѕРїСЂРµРґРµР»РµРЅРёСЏ Audit, С‡С‚РѕР±С‹ РЅРµ Р±С‹Р»Рѕ TDZ.
+// Ре�?иу�?та�?ия service worker: app shell І �?ь�?е, �?�?ла�?Ѕ-�?етеза�?�?у�?.
+// �?�?уле �?�?те�?елеЅия Audit, �?�?�?б�? Ѕе б�?л�? TDZ.
 if ('serviceWorker' in navigator) {
   const register = () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
     .catch(err => { try { Audit.error('pwa', err, { action: 'registerSW' }); } catch (_) {} });
