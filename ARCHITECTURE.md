@@ -102,7 +102,7 @@ Single-device, single-user scale (hundreds–thousands of notes). App column cap
 
 ## 12. Development Workflow
 
-`npm install` once → `npm test` (`node --test`, 668 tests / 668 pass / 0 fail in the working tree as of 2026-12-12 — real `node --test` output, never a remembered count; the stale 390/362/613/660/664/666 figures are the drift class this repo already has) → `npm run dev` Version rule ML-13: `package.json` version, `<title>`, and `const APP_VERSION` change together; bumping one alone makes the cache-bust check and the release identity disagree. Gate reads actual `node --test` output, never a remembered count (the stale 390/362 vs actual 613 drift is the exact failure class).
+`npm install` once → `npm test` (`node --test`, 668 tests / 668 pass / 0 fail in the working tree as of 2026-12-12 — real `node --test` output, never a remembered count; the stale 390/362/613/660/664/666 figures are the drift class this repo already has) → `npm run dev` Version rule ML-13: `package.json` version, `<title>`, and `APP_VERSION` change together; `APP_VERSION` lives once (canonical in `www/js/constants.js`, re-exported by `app.js`, no second literal; audit's `DEFAULT_APP_VERSION` read from it). Bumping one alone makes the cache-bust check and the release identity disagree. Gate reads actual `node --test` output, never a remembered count (the stale 390/362 vs actual 613 drift is the exact failure class).
 
 ## 13. Testing Strategy
 
@@ -137,7 +137,7 @@ Documented: DL-009 (undo stack, depth-capped), chore/ui-polish, extension host c
 
 ## 17. Project Identification
 
-Name: Живой блокнот / livenotepad. Type: client-side PWA + Capacitor shell + extension host. Language: JavaScript (ES modules), no build step for web. Runtime: browser (IndexedDB, SW), Android WebView. Version: 0.5.4 (package.json `<title>`/footer `const APP_VERSION` — all three bumped 0.5.0→0.5.1→0.5.2→0.5.3→0.5.4 across commits `25e1325`/`6bcd156`/`ae01528`/ship wave; ML-13 in sync at every step; the ship wave `ddcf5c1`→`ac59d19` also changed app.js/sw.js bytes, so the SW cache bumped to `livenotepad-v0.54` in the same commit — guardrail "never ship without bumping the SW cache version" satisfied; after the gh-pages deploy the served site is v0.54). sw cache `livenotepad-v0.54`. Reviewed: 2026-12-12. Maintainer: Dropingcat.
+Name: Живой блокнот / livenotepad. Type: client-side PWA + Capacitor shell + extension host. Language: JavaScript (ES modules), no build step for web. Runtime: browser (IndexedDB, SW), Android WebView. Version: 0.5.4 (package.json `<title>`/footer `APP_VERSION` — the value is defined once in `www/js/constants.js` and re-exported by `app.js`; all three bumped 0.5.0→0.5.1→0.5.2→0.5.3→0.5.4 across commits `25e1325`/`6bcd156`/`ae01528`/ship wave; ML-13 in sync at every step; the ship wave `ddcf5c1`→`ac59d19` also changed app.js/sw.js bytes, so the SW cache bumped to `livenotepad-v0.54` in the same commit — guardrail "never ship without bumping the SW cache version" satisfied; after the gh-pages deploy the served site is v0.54). sw cache `livenotepad-v0.54`. Same class as the drift: the live origin was measured serving UTF-16LE-corrupted index.html/app.js/sw.js bytes (BOM ff fe, NULs ≈ half) with `charset=utf-8` while the working tree is clean UTF-8 — the deploy, not the tree, holds the bad bytes (see docs/PROBLEMS_REGISTER.md TD-DEV-28). Reviewed: 2026-12-12. Maintainer: Dropingcat.
 
 ## 18. Glossary
 
