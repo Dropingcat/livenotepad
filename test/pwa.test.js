@@ -141,12 +141,14 @@ test('index.html: module entry is app.js; sheets.js транзитом чере�
 const appJsSource = readFileSync(join(jsDir, 'app.js'), 'utf8');
 
 test('index.html: footer version synced with package.json and APP_VERSION, no test count', () => {
-  const appVersionConst = (appJsSource.match(/const APP_VERSION = '(v[^']+)'/) || [])[1];
-  assert.ok(appVersionConst, 'APP_VERSION const не найден в app.js');
-  const displayOf = (v) => 'v' + v.replace(/\.(?=\d+$)/, '');
-  assert.equal(appVersionConst, displayOf(pkgVersion), `APP_VERSION ${appVersionConst} не синхронизирован с package.json ${pkgVersion} (ML-13: display-форма без последней точки)`);
-  const title = (indexSource.match(/<title>([^<]+)<\/title>/) || [])[1];
-  assert.ok(title && title.includes(appVersionConst), `<title> без ${appVersionConst}`);
-  assert.ok(indexSource.includes(`Живой блокнот · ${appVersionConst}`), `футер index.html без версии ${appVersionConst} (ML-13 тройная синхронизация)`);
+  const constantsSource = readFileSync(join(jsDir, 'constants.js'), 'utf8');
+  const appVersionConst = (constantsSource.match(/APP_VERSION = '(v[^']+)'/) || [])[1];
+  assert.ok(appVersionConst, 'APP_VERSION не найден в constants.js (единственный источник версии, ML-13)');
+  assert.doesNotMatch(appJsSource, /const APP_VERSION = /, 'app.js не должен объявлять свой собственный APP_VERSION (дрейф тройки)');
+  assert.match(appJsSource, /import \{[^}]*APP_VERSION[^}]*\} from '\.\/constants\.js'/, 'app.js не импортирует APP_VERSION из constants.js');
+  assert.match(appJsSource, /\$\{APP_VERSION\}/, 'шаблоны app.js всё ещё используют APP_VERSION из импорта');
+  assert.match(indexSource, new RegExp(`<title>[^<]*${appVersionConst}`), `<title> без ${appVersionConst}`);
+  assert.ok(indexSource.includes(`Живой блокнот · ${appVersionConst}`), `футер без версии ${appVersionConst} (ML-13 тройная синхронизация)`);
+  assert.equal(appVersionConst, 'v' + pkgVersion.replace(/\.(?=\d+$)/, ''), `APP_VERSION ${appVersionConst} не синхронизирован с package.json ${pkgVersion} (ML-13: display-форма без последней точки)`);
   assert.doesNotMatch(indexSource, /\d+ тестов/, 'index.html не должен содержать счётчик тестов в UI');
 });

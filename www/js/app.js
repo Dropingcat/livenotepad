@@ -1,5 +1,5 @@
 ﻿
-import { TUNING, BRANCHES, BRANCH_KEYS } from './constants.js';
+import { APP_VERSION, TUNING, BRANCHES, BRANCH_KEYS } from './constants.js';
 import { Tokenizer } from './stemmer.js';
 import { SeedsClassifier, fallbackGuard } from './classifier.js';
 import { DueParser } from './due-parser.js';
@@ -41,8 +41,6 @@ import {
 } from './audit.js';
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './action-log.js';
 import { UserOverrideService } from './learning-service.js';
-
-const APP_VERSION = 'v0.54';
 
 export { APP_VERSION };
 
@@ -593,6 +591,8 @@ function collectContext(text) {
 }
 
 const state = typeof window !== 'undefined' ? { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null, shortcutsActive: false } : null;
+
+let sheetRenderSeq = 0;
 const addQueue = createSerialQueue();
 
 function liveSheet() { return filterLiveSheet(state.notes, Date.now()); }
@@ -946,6 +946,8 @@ function checkSheetDisappear(prevActive) {
 }
 
 async function render() {
+  const seq = ++sheetRenderSeq;
+  if (seq !== sheetRenderSeq) return;
   document.getElementById('dateTitle').textContent = 'Сегодня';
   document.getElementById('dateSub').textContent = formatDate(Date.now());
   const list = document.getElementById('list');
@@ -1641,6 +1643,8 @@ const Monitor = (() => {
   let currentTab = 'overview';
   let logFilter = 'ALL';
   let logSearch = '';
+  let monitorRenderSeq = 0;
+  let activeRenderSeq = 0;
 
   function open() {
     document.getElementById('monitorBackdrop').classList.add('visible');
@@ -1716,30 +1720,35 @@ const Monitor = (() => {
     }
 
   async function renderTab() {
+    const seq = ++monitorRenderSeq;
+    activeRenderSeq = seq;
     const body = document.getElementById('monitorBody');
     const footer = document.getElementById('monitorFooter');
+    if (seq !== activeRenderSeq) return;
     body.innerHTML = '<div class="mon-empty">Загрузка...</div>';
     footer.innerHTML = '';
 
     try {
-      if (currentTab === 'overview') await renderOverview(body, footer);
-      else if (currentTab === 'notes') await renderNotes(body, footer);
-      else if (currentTab === 'learning') { await renderLearning(body, footer); body.insertAdjacentHTML('beforeend', renderLearningTab()); }
-      else if (currentTab === 'logs') await renderLogs(body, footer);
-      else if (currentTab === 'backups') await renderBackups(body, footer);
-      else if (currentTab === 'settings') await renderSettings(body, footer);
+      if (currentTab === 'overview') await renderOverview(body, footer, seq);
+      else if (currentTab === 'notes') await renderNotes(body, footer, seq);
+      else if (currentTab === 'learning') { await renderLearning(body, footer, seq); if (seq !== monitorRenderSeq) return; body.insertAdjacentHTML('beforeend', renderLearningTab()); }
+      else if (currentTab === 'logs') await renderLogs(body, footer, seq);
+      else if (currentTab === 'backups') await renderBackups(body, footer, seq);
+      else if (currentTab === 'settings') await renderSettings(body, footer, seq);
     } catch (e) {
+      if (seq !== activeRenderSeq) return;
       console.error('Monitor render error:', e);
       Audit.error('render', e, { action: 'monitorRenderTab', tab: currentTab });
       body.innerHTML = `<div class="mon-empty" style="color:var(--overdue)">Ошибка: ${escapeHtml(e.message)}</div>`;
     }
   }
 
-  async function renderOverview(body, footer) {
+  async function renderOverview(body, footer, seq) {
     const notes = await DB.getAllNotes();
     const evidence = await DB.getAllEvidence();
     const meta = await DB.getAllMeta();
     const logs = await DB.getAllLogs();
+    if (seq !== monitorRenderSeq) return;
     const now = Date.now();
     const active = notes.filter(n => !n.deletedAt);
     const open = active.filter(n => n.completedAt === null);
@@ -1801,8 +1810,9 @@ const Monitor = (() => {
     document.getElementById('monRefresh').onclick = () => renderTab();
   }
 
-  async function renderNotes(body, footer) {
+  async function renderNotes(body, footer, seq) {
     const notes = await DB.getAllNotes();
+    if (seq !== monitorRenderSeq) return;
     const now = Date.now();
     const active = notes.filter(n => !n.deletedAt).sort((a,b) => b.createdAt - a.createdAt);
 
@@ -1833,9 +1843,10 @@ const Monitor = (() => {
     document.getElementById('monRefresh').onclick = () => renderTab();
   }
 
-  async function renderLearning(body, footer) {
+  async function renderLearning(body, footer, seq) {
     const meta = await DB.getAllMeta();
     const evidence = await DB.getAllEvidence();
+    if (seq !== monitorRenderSeq) return;
 
     const confirmed = meta.filter(m => m.state === 'CONFIRMED' && !m.userCurated).sort((a,b) => b.distinctNotes - a.distinctNotes);
     const overrides = meta.filter(m => m.userCurated).sort((a,b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -1946,19 +1957,21 @@ const Monitor = (() => {
     document.getElementById('monRefresh').onclick = () => renderTab();
   }
 
-  async function renderLogs(body, footer) {
+  async function renderLogs(body, footer, seq) {
     const logs = await DB.getAllLogs();
+    if (seq !== monitorRenderSeq) return;
     const sorted = [...logs].sort((a,b) => b.ts - a.ts);
 
     const types = typeFilterTypes();
     let filtered = logFilter === 'ALL' ? sorted : sorted.filter(l => l.type === logFilter);
     if (logSearch) {
       const q = logSearch.toLowerCase();
-      filtered = filtered.filter(l => 
-        (l.text && l.text.toLowerCase().includes(q)) ||
-        (l.branch && l.branch.toLowerCase().includes(q)) ||
-        (l.from && l.from.toLowerCase().includes(q)) ||
-        (l.to && l.to.toLowerCase().includes(q)) ||
+      const strMatch = (v) => (typeof v === 'string' && v.toLowerCase().includes(q)) || String(v || '').toLowerCase().includes(q);
+      filtered = filtered.filter(l =>
+        strMatch(l.text) ||
+        strMatch(l.branch) ||
+        strMatch(l.from) ||
+        strMatch(l.to) ||
         String(l.noteId).toLowerCase().includes(q)
       );
     }
@@ -2508,7 +2521,8 @@ const Monitor = (() => {
     } catch (e) { Audit.error('export', e, { action: 'exportLogs' }); toast('Ошибка: ' + e.message); }
   }
 
-  async function renderSettings(body, footer) {
+  async function renderSettings(body, footer, seq) {
+    if (seq !== monitorRenderSeq) return;
     Audit.log({ type: 'UI', details: { action: 'settingsOpen' } });
 
     body.innerHTML = `
