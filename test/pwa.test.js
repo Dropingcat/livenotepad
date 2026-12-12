@@ -123,7 +123,7 @@ test('index.html: nav aria-label, sheets.js импортирован из app.js
   const appJsSource = readFileSync(join(jsDir, 'app.js'), 'utf8');
   assert.match(appJsSource, /from '\.\/sheets\.js'/, 'app.js не импортирует ./sheets.js (путь относительно www/js/)');
   assert.doesNotMatch(indexSource, /sheets\.js/, 'index.html не должен импортировать sheets.js');
-  assert.match(indexSource, /<footer id="footer">[^<]*v0\.52<\/footer>/, 'футер index.html без v0.52');
+  assert.match(indexSource, /<footer id="footer">[^<]*v0\.53<\/footer>/, 'футер index.html без v0.53');
 });
 
 test('index.html: nav with correct aria-label', () => {
