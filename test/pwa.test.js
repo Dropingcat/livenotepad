@@ -118,12 +118,12 @@ test('sw.js: network-first и офлайн-fallback на index.html', () => {
   assert.match(swSource, /url\.origin !== self\.location\.origin/, 'нет проверки same-origin');
 });
 
-test('index.html: nav aria-label, sheets.js импортирован из app.js, футер v0.51', () => {
+test('index.html: nav aria-label, sheets.js импортирован из app.js, футер синхронизирован (без номера версии)', () => {
   assert.match(indexSource, /<nav[^>]*aria-label="Листы"/, 'nav без aria-label="Листы"');
   const appJsSource = readFileSync(join(jsDir, 'app.js'), 'utf8');
   assert.match(appJsSource, /from '\.\/sheets\.js'/, 'app.js не импортирует ./sheets.js (путь относительно www/js/)');
   assert.doesNotMatch(indexSource, /sheets\.js/, 'index.html не должен импортировать sheets.js');
-  assert.match(indexSource, /<footer id="footer">[^<]*v0\.53<\/footer>/, 'футер index.html без v0.53');
+  assert.match(indexSource, /<footer id="footer">[^<]*v0\.54<\/footer>/, 'футер index.html без v0.54');
 });
 
 test('index.html: nav with correct aria-label', () => {

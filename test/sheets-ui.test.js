@@ -38,7 +38,7 @@ test('index.html: footer version synced with package.json, no test count', () =>
   assert.ok(!indexSource.includes('тестов'), 'footer still contains test count word');
 });
 
-test('sw.js: cache version v0.51 (display-form), includes sheets.js', () => {
-  assert.match(swSource, /'v0.53'/, 'SW cache not the v0.53 display-form of package.json 0.5.3');
+test('sw.js: cache version tracks package display-form, includes sheets.js', () => {
+  assert.match(swSource, /'v0.54'/, 'SW cache not the v0.54 display-form of package.json 0.5.4');
   assert.match(swSource, /sheets\.js/, 'SW ASSETS missing sheets.js');
 });

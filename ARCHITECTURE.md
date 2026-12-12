@@ -137,7 +137,7 @@ Documented: DL-009 (undo stack, depth-capped), chore/ui-polish, extension host c
 
 ## 17. Project Identification
 
-Name: Живой блокнот / livenotepad. Type: client-side PWA + Capacitor shell + extension host. Language: JavaScript (ES modules), no build step for web. Runtime: browser (IndexedDB, SW), Android WebView. Version: 0.5.3 (package.json `<title>`/footer `const APP_VERSION` — all three bumped 0.5.0→0.5.1→0.5.2→0.5.3 across commits `25e1325`/`6bcd156`/`ae01528`; ML-13 in sync at every step; `ae01528` also bumped the SW cache to `livenotepad-v0.53` and shipped the P0 `effectiveBranch` fix bytes to `gh-pages` `feb0e14` — the served site is v0.53, raw `origin/main` still v0.51 until PR #3 merges). sw cache `livenotepad-v0.53`. Reviewed: 2026-12-12. Maintainer: Dropingcat.
+Name: Живой блокнот / livenotepad. Type: client-side PWA + Capacitor shell + extension host. Language: JavaScript (ES modules), no build step for web. Runtime: browser (IndexedDB, SW), Android WebView. Version: 0.5.4 (package.json `<title>`/footer `const APP_VERSION` — all three bumped 0.5.0→0.5.1→0.5.2→0.5.3→0.5.4 across commits `25e1325`/`6bcd156`/`ae01528`/ship wave; ML-13 in sync at every step; the ship wave `ddcf5c1`→`ac59d19` also changed app.js/sw.js bytes, so the SW cache bumped to `livenotepad-v0.54` in the same commit — guardrail "never ship without bumping the SW cache version" satisfied; after the gh-pages deploy the served site is v0.54). sw cache `livenotepad-v0.54`. Reviewed: 2026-12-12. Maintainer: Dropingcat.
 
 ## 18. Glossary
 
