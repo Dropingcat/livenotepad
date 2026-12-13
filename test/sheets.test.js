@@ -39,29 +39,38 @@ test('computeSheets: 5 active in rabota → 1 sheet', () => {
   assert.equal(sheets[0].count, 5);
 });
 
-test('computeSheets: 6 active in rabota → 2 sheets, main empty', () => {
+test('computeSheets: 6 active in rabota → 1 sheet (main only)', () => {
   const notes = [];
   for (let i = 0; i < 6; i++) notes.push(note('r' + i, { branch: 'rabota' }));
+  const sheets = computeSheets(notes);
+  assert.equal(sheets.length, 1);
+  assert.equal(sheets[0].key, null);
+  assert.equal(sheets[0].count, 6);
+});
+
+test('computeSheets: 7 active in rabota → 2 sheets, main plus rabota', () => {
+  const notes = [];
+  for (let i = 0; i < 7; i++) notes.push(note('r' + i, { branch: 'rabota' }));
   const sheets = computeSheets(notes);
   assert.equal(sheets.length, 2);
   assert.equal(sheets[0].key, null);
   assert.equal(sheets[0].count, 0);
   assert.equal(sheets[1].key, 'rabota');
   assert.equal(sheets[1].title, 'Работа');
-  assert.equal(sheets[1].count, 6);
+  assert.equal(sheets[1].count, 7);
 });
 
-test('computeSheets: 6 with one completed → 1 sheet', () => {
+test('computeSheets: 7 with one completed → 1 sheet', () => {
   const notes = [];
-  for (let i = 0; i < 5; i++) notes.push(note('r' + i, { branch: 'rabota' }));
-  notes.push(note('r5', { branch: 'rabota', completedAt: Date.now() }));
+  for (let i = 0; i < 6; i++) notes.push(note('r' + i, { branch: 'rabota' }));
+  notes.push(note('r6', { branch: 'rabota', completedAt: Date.now() }));
   assert.equal(computeSheets(notes).length, 1);
 });
 
-test('computeSheets: 6 with one deleted → 1 sheet', () => {
+test('computeSheets: 7 with one deleted → 1 sheet', () => {
   const notes = [];
-  for (let i = 0; i < 5; i++) notes.push(note('r' + i, { branch: 'rabota' }));
-  notes.push(note('r5', { branch: 'rabota', deletedAt: Date.now() }));
+  for (let i = 0; i < 6; i++) notes.push(note('r' + i, { branch: 'rabota' }));
+  notes.push(note('r6', { branch: 'rabota', deletedAt: Date.now() }));
   assert.equal(computeSheets(notes).length, 1);
 });
 
@@ -82,22 +91,22 @@ test('computeSheets: unknown branch stays on main', () => {
 
 test('computeSheets: order is BRANCH_KEYS regardless of counts', () => {
   const notes = [];
-  for (let i = 0; i < 10; i++) notes.push(note('r' + i, { branch: 'rabota' }));
+  for (let i = 0; i < 7; i++) notes.push(note('r' + i, { branch: 'rabota' }));
   for (let i = 0; i < 7; i++) notes.push(note('b' + i, { branch: 'byt' }));
   for (let i = 0; i < 9; i++) notes.push(note('z' + i, { branch: 'zdorovie' }));
-  const sheets = computeSheets(notes, 5);
+  const sheets = computeSheets(notes, 6);
   const keys = sheets.slice(1).map(s => s.key);
   assert.deepEqual(keys, ['rabota', 'byt', 'zdorovie']);
 });
 
 test('computeSheets: sum of counts = total active, each active on exactly one sheet', () => {
   const notes = [];
-  for (let i = 0; i < 6; i++) notes.push(note('r' + i, { branch: 'rabota' }));
+  for (let i = 0; i < 7; i++) notes.push(note('r' + i, { branch: 'rabota' }));
   for (let i = 0; i < 3; i++) notes.push(note('b' + i, { branch: 'byt' }));
-  for (let i = 0; i < 6; i++) notes.push(note('z' + i, { branch: 'zdorovie' }));
-  const sheets = computeSheets(notes, 5);
+  for (let i = 0; i < 7; i++) notes.push(note('z' + i, { branch: 'zdorovie' }));
+  const sheets = computeSheets(notes, 6);
   const total = sheets.reduce((s, x) => s + x.count, 0);
-  assert.equal(total, 15);
+  assert.equal(total, 17);
   assert.equal(sheets[0].count, 3);
 });
 

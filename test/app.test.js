@@ -34,6 +34,16 @@ test('app.js: attachNoteHandlers matches capsule rows (capsule-note base class, 
   assert.ok(!body.slice(0, body.indexOf('const id = el.dataset.id;')).includes("addEventListener('click'"), 'attachNoteHandlers binds no per-element click (mouseup/touchend toggle stays single-path)');
 });
 
+test('app.js: capsule-move binding exists once and calls openBranchMenu', () => {
+  const src = readFileSync(appPath, 'utf8').replace(/\r/g, '');
+  const i = src.indexOf("list.querySelectorAll('.capsule-toggle')");
+  assert.ok(i >= 0, 'capsule-toggle loop found');
+  const block = src.slice(i, src.indexOf("list.querySelectorAll('[data-restore]')", i));
+  const moveCount = block.split('[data-action="capsule-move"]').length - 1;
+  assert.ok(moveCount === 1, 'capsule-move binding appears once next to the toggle loop');
+  assert.ok(block.includes('openBranchMenu'), 'capsule-move handler calls openBranchMenu');
+});
+
 test('app.js: focusNoteByDelta reaches capsule rows', () => {
   const src = readFileSync(appPath, 'utf8').replace(/\r/g, '');
   const i = src.indexOf('function focusNoteByDelta');
