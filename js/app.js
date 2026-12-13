@@ -1034,8 +1034,35 @@ async function render() {
     rest = open.filter(n => !isOverdue(DueStateCalculator.of(n, now)));
   }
 
+  const overdueIds = new Set(overdue.map(n => n.id));
+  const capsuleGroups = [];
+  if (activeKey !== null) {
+    if (capsule && capsule.count > 0) {
+      capsuleGroups.push({ key: activeKey, notes: capsule.notes, count: capsule.count });
+    }
+  } else {
+    const grouped = new Map();
+    const pushGrouped = (key, note) => {
+      if (overdueIds.has(note.id)) return;
+      const k = key && BRANCH_KEYS.includes(key) ? key : null;
+      if (!grouped.has(k)) grouped.set(k, []);
+      grouped.get(k).push(note);
+    };
+    for (const n of (capsule && capsule.notes) || []) {
+      pushGrouped(n.branch, n);
+    }
+    for (const n of allSheet) {
+      if (n.branch && overflow.has(n.branch) && n.completedAt === null && !n.deletedAt) {
+        pushGrouped(n.branch, n);
+      }
+    }
+    for (const [k, notes] of grouped) {
+      if (notes.length > 0) capsuleGroups.push({ key: k, notes, count: notes.length });
+    }
+  }
+
   let html = '';
-  const sheetEmpty = sheet.length === 0 && overdue.length === 0;
+  const sheetEmpty = sheet.length === 0 && overdue.length === 0 && capsuleGroups.length === 0;
   if (sheetEmpty) {
     if (activeKey === null && sheets.length > 1 && state.notes.some(n => !n.deletedAt && n.completedAt == null)) {
       html += `<div class="empty"><div class="greeting">На главном пусто.</div>Всё разложено по листам — полистай внизу.</div>`;
@@ -1048,12 +1075,12 @@ async function render() {
     if (overdue.length > 0) {
           html += `<div class="overdue-block" id="overdueBlock"><div class="overdue-head" id="overdueHead"><span>Просрочено · ${overdue.length}</span><span class="chev">›</span></div><div id="overdueBody"></div></div>`;
         }
-        if (capsule) {
-              const isOpen = state.capsuleUi.open && state.capsuleUi.branchKey === activeKey;
+        for (const capsule of capsuleGroups) {
+              const isOpen = state.capsuleUi.open && state.capsuleUi.branchKey === capsule.key;
               const toggleLabel = `${isOpen ? 'скрыть' : 'показать'} ${capsule.count} свёрнутых`;
-              html += `<div class="capsule collapsed-group" id="capsuleBlock" data-branch="${activeKey ?? ''}">`;
+              html += `<div class="capsule collapsed-group" data-branch="${capsule.key ?? ''}">`;
               html += `<div class="capsule-head">`;
-              html += `<span class="capsule-label">Капсула · ${capsule.count}</span>`;
+              html += `<span class="capsule-label">Капсула · ${capsule.key === null ? 'Без ветки' : sheetTitle(capsule.key)} · ${capsule.count}</span>`;
               html += `<button class="capsule-toggle" type="button" data-action="toggle-capsule" aria-expanded="${isOpen}">${toggleLabel}<span class="chev ${isOpen ? 'open' : ''}" aria-hidden="true">›</span></button>`;
               html += `</div>`;
               if (isOpen) {
@@ -1131,22 +1158,32 @@ async function render() {
     </div>`;
   }
   list.innerHTML = html;
-  const capsuleToggle = list.querySelector('#capsuleBlock [data-action="toggle-capsule"]');
-  if (capsuleToggle) {
+  list.querySelectorAll('.capsule-toggle').forEach(capsuleToggle => {
     capsuleToggle.onclick = (e) => {
       e.stopPropagation();
+      const capsuleEl = e.currentTarget.closest('.capsule');
+      const key = capsuleEl && capsuleEl.dataset.branch ? capsuleEl.dataset.branch : null;
       const emitUndo = shouldEmitUndo(state.capsuleUi, Date.now());
-      state.capsuleUi = toggleCapsule(state.capsuleUi, activeKey, Date.now());
-      if (emitUndo && activeKey != null) {
+      state.capsuleUi = toggleCapsule(state.capsuleUi, key, Date.now());
+      if (emitUndo && key != null) {
         const ev = makeEvent({
                   type: 'UNDO_AUTO_COLLAPSE', source: 'ui', result: 'ok',
-                  details: { sheet: activeKey },
+                  details: { sheet: key },
                 });
                 applyMlEvent(ev);
       }
       render();
     };
-  }
+  });
+  list.querySelectorAll('[data-action="capsule-move"]').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const id = e.currentTarget.closest('[data-id]')?.dataset.id;
+      if (!id) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      openBranchMenu(id, r.x + r.width / 2, r.y + r.height / 2);
+    };
+  });
   list.querySelectorAll('[data-restore]').forEach(btn => {
     btn.addEventListener('click', e => {
       e.stopPropagation();

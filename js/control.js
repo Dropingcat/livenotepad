@@ -31,8 +31,7 @@ export const CONTEXT_ACTIONS = Object.freeze({
 });
 
 export function detectControlProfile(env = {}) {
-  const host = env.host;
-  const platform = host === 'extension' ? PLATFORMS.EXT : detectPlatform(env);
+  const platform = detectPlatform(env);
 
   const input = (platform === PLATFORMS.WEB_DESKTOP || platform === PLATFORMS.EXT)
     ? INPUT_MODELS.KEYBOARD

@@ -26,6 +26,7 @@ export function renderNoteRow(note, opts = {}) {
     showDue = true,
     showPin = true,
     showCompleted = true,
+    showMove = false,
     // DL-001 compat: воспроизводят текущий sheet-шаблон renderNote() побайтово.
     swipeBg = false,
     swipeBgText = null,
@@ -66,6 +67,11 @@ export function renderNoteRow(note, opts = {}) {
     badges += `<span class="note-pin" aria-label="Закреплено">📌</span>`;
   }
 
+  let moveBtn = '';
+  if (variant === 'capsule' && showMove) {
+    moveBtn = '<button class="capsule-move" type="button" data-action="capsule-move" aria-label="перенести"></button>';
+  }
+
   let pre = '';
   if (swipeBg) {
     const label = typeof swipeBgText === 'function' ? swipeBgText(note)
@@ -76,7 +82,7 @@ export function renderNoteRow(note, opts = {}) {
     pre += `<div class="note-branch" style="${escapeHtml(branchStyleFn(note.branch) ?? '')}"></div>`;
   }
 
-  const core = `<div class="note-text">${text}</div>${badges}${typeof dueHtml === 'function' ? dueHtml(note, now) : ''}${typeof diagHtml === 'function' ? diagHtml(note, now) : ''}`;
+  const core = `<div class="note-text">${text}</div>${badges}${moveBtn}${typeof dueHtml === 'function' ? dueHtml(note, now) : ''}${typeof diagHtml === 'function' ? diagHtml(note, now) : ''}`;
   const body = bodyWrap ? `<div class="note-body">${core}</div>` : core;
 
   return `<div class="${cls}" data-id="${escapeHtml(id)}">${pre}${body}</div>`;
