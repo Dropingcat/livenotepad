@@ -2,10 +2,11 @@
 // storage инъектируется: localStorage, фейк в тестах или null.
 
 import { applyAuditEvent as applyRewardAuditEvent, shouldCountEvent } from './audit-rewards.js';
+import { APP_VERSION } from './constants.js';
 
 export const DEFAULT_DEVICE_KEY = 'livenotepad.deviceId';
 export const DEFAULT_FALLBACK_KEY = 'livenotepad.auditFallback';
-export const DEFAULT_APP_VERSION = 'v0.4';
+export const DEFAULT_APP_VERSION = APP_VERSION;
 export const AUDIT_FORMAT = 'livenotepad-audit';
 export const AUDIT_VERSION = 1;
 
@@ -180,7 +181,8 @@ export function buildAuditExport(events, meta = {}) {
   // errors — любая ошибка (тип ERROR или result:'error'); failed — только result:'error'.
   const failed = sorted.filter(e => e.result === 'error').length;
   const errors = sorted.filter(e => e.type === 'ERROR' || e.result === 'error').length;
-  const pending = Number.isFinite(m.pending) ? Math.max(0, Math.floor(m.pending)) : pendingList.length;
+  const listLen = list.length;
+  const pending = Math.max(0, merged.length - listLen);
   const lost = Number.isFinite(m.lost) ? Math.max(0, Math.floor(m.lost)) : 0;
   return {
     format: AUDIT_FORMAT,
@@ -235,7 +237,7 @@ export function createFallbackQueue(storage, key = DEFAULT_FALLBACK_KEY, limit =
       let dropped = 0;
       while (list.length > max) { list.shift(); dropped++; }
       const ok = write(list);
-      if (!ok) { lost += 1 + dropped; return false; }
+      if (!ok) { lost += 1; return false; }
       lost += dropped;
       return true;
     },
@@ -270,7 +272,7 @@ export function createFallbackQueue(storage, key = DEFAULT_FALLBACK_KEY, limit =
       let dropped = 0;
       while (merged.length > max) { merged.pop(); dropped++; }
       const ok = write(merged);
-      if (!ok) { lost += add.length; return false; }
+      if (!ok) return false;
       lost += dropped;
       return true;
     },
@@ -290,26 +292,22 @@ export function createFallbackQueue(storage, key = DEFAULT_FALLBACK_KEY, limit =
 export async function flushAuditQueue(queue, addLog) {
   let written = 0;
   let lastError = null;
-  const failed = [];
+  let failed = 0;
   const total = queue.size();
   for (let i = 0; i < total; i++) {
     const ev = queue.peek();
     if (!ev) break;
     try {
       await addLog(ev);
-      // Удаляем только успешно записанное (при падении между addLog и shift
-      // событие останется в очереди — дубль лучше потери).
-      queue.shift();
-      written++;
     } catch (err) {
-      // Сдвигаем сбойное событие, чтобы продолжить; в конце вернём в очередь.
-      queue.shift();
-      failed.push(ev);
+      failed = 1;
       lastError = err;
+      break;
     }
+    queue.shift();
+    written++;
   }
-  if (failed.length > 0) queue.restore(failed);
-  return { written, failed: failed.length, lastError };
+  return { written, failed, lastError };
   }
 
   // Применение событий аудита к ML-состоянию (вся математика — в audit-rewards.js

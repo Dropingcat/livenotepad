@@ -1,3 +1,5 @@
+export const APP_VERSION = 'v0.54';
+
 export const TUNING = Object.freeze({
   CONFLICT_RATIO_THRESHOLD: 0.55,
   HIGH_CONFIDENCE_GUARD: 0.7,
