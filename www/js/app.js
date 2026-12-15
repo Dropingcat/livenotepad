@@ -1,4 +1,4 @@
-﻿
+
 import { APP_VERSION, TUNING, BRANCHES, BRANCH_KEYS } from './constants.js';
 import { Tokenizer } from './stemmer.js';
 import { SeedsClassifier, fallbackGuard } from './classifier.js';
@@ -590,7 +590,54 @@ function collectContext(text) {
   };
 }
 
-const state = typeof window !== 'undefined' ? { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null, shortcutsActive: false } : null;
+// ── Палитры акцента: ручной выбор поверх «настроения листа» ─────────────────
+const PALETTE_KEY_APP = 'livenotepad.palette';
+const PALETTES = Object.freeze({
+  mood: { name: 'Авто · настроение' },
+  cool: { name: 'Холодная', h: 205, c: 0.05, l: 0.72 },
+  warm: { name: 'Тёплая', h: 35, c: 0.07, l: 0.72 },
+  neutral: { name: 'Нейтраль', h: 150, c: 0.02, l: 0.72 },
+  vivid: { name: 'Контраст', h: 280, c: 0.10, l: 0.70 },
+});
+function loadPalette() {
+  try {
+    const v = typeof localStorage !== 'undefined' ? localStorage.getItem(PALETTE_KEY_APP) : null;
+    return v && Object.prototype.hasOwnProperty.call(PALETTES, v) ? v : 'mood';
+  } catch (e) { return 'mood'; }
+}
+function persistPalette(key) {
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(PALETTE_KEY_APP, key); } catch (e) { /* no-op */ }
+}
+function applyPalette() {
+  const p = PALETTES[state.palette];
+  if (!p || state.palette === 'mood') return false; // «Авто» — акцент считает render() из настроения листа
+  const root = document.documentElement.style;
+  root.setProperty('--accent-h', String(p.h));
+  root.setProperty('--accent-c', p.c.toFixed(4));
+  root.setProperty('--accent-l', p.l.toFixed(4));
+  return true;
+}
+
+// ── Хранители (нативность): листик / кошка / ворона / собака ────────────────
+const GUARDIAN_KEY_APP = 'livenotepad.guardian';
+const GUARDIANS = Object.freeze({
+  listik: { name: 'Листик', emoji: '🌿', tint: '#A5D6A7' },
+  cat: { name: 'Кошка', emoji: '🐱', tint: '#FFCC80' },
+  crow: { name: 'Ворона', emoji: '🐦', tint: '#90A4AE' },
+  dog: { name: 'Собака', emoji: '🐶', tint: '#BCAAA4' },
+});
+function loadGuardian() {
+  try {
+    const v = typeof localStorage !== 'undefined' ? localStorage.getItem(GUARDIAN_KEY_APP) : null;
+    if (v === 'off') return 'off';
+    return v && Object.prototype.hasOwnProperty.call(GUARDIANS, v) ? v : 'listik';
+  } catch (e) { return 'listik'; }
+}
+function persistGuardian(key) {
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(GUARDIAN_KEY_APP, key); } catch (e) { /* no-op */ }
+}
+
+const state = typeof window !== 'undefined' ? { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), palette: loadPalette(), guardian: loadGuardian(), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null, shortcutsActive: false } : null;
 
 let sheetRenderSeq = 0;
 const addQueue = createSerialQueue();
@@ -971,8 +1018,10 @@ async function render() {
       now,
     });
     const moodVars = cssVarsForMood(mood.oklch);
-    for (const [k, v] of Object.entries(moodVars)) {
-      document.documentElement.style.setProperty(k, v);
+    if (!applyPalette()) {
+      for (const [k, v] of Object.entries(moodVars)) {
+        document.documentElement.style.setProperty(k, v);
+      }
     }
     state.lastMood = mood;
         const prevMl = state.mlHistory[state.mlHistory.length - 1];
@@ -1078,9 +1127,10 @@ async function render() {
         for (const capsule of capsuleGroups) {
               const isOpen = state.capsuleUi.open && state.capsuleUi.branchKey === capsule.key;
               const toggleLabel = `${isOpen ? 'скрыть' : 'показать'} ${capsule.count} свёрнутых`;
-              html += `<div class="capsule collapsed-group" data-branch="${capsule.key ?? ''}">`;
+              const branchColor = capsule.key && BRANCHES[capsule.key] ? `var(--branch-${capsule.key})` : 'var(--branch-none)';
+              html += `<div class="capsule collapsed-group" data-branch="${capsule.key ?? ''}" style="border-left-color: ${branchColor}">`;
               html += `<div class="capsule-head">`;
-              html += `<span class="capsule-label">Капсула · ${capsule.key === null ? 'Без ветки' : sheetTitle(capsule.key)} · ${capsule.count}</span>`;
+              html += `<span class="capsule-label" style="color: color-mix(in oklch, ${branchColor} 58%, #1a1a1a)">Капсула · ${capsule.key === null ? 'Без ветки' : sheetTitle(capsule.key)} · ${capsule.count}</span>`;
               html += `<button class="capsule-toggle" type="button" data-action="toggle-capsule" aria-expanded="${isOpen}">${toggleLabel}<span class="chev ${isOpen ? 'open' : ''}" aria-hidden="true">›</span></button>`;
               html += `</div>`;
               if (isOpen) {
@@ -1153,7 +1203,7 @@ async function render() {
   const deleted = filterBySheet(allDeleted, activeKey, overflow);
   if (deleted.length > 0) {
     html += `<div class="trash-block ${state.trashExpanded ? 'expanded' : ''}" id="trashBlock">
-      <div class="trash-head" id="trashHead"><span>Корзина · ${deleted.length}</span><span class="chev">вЂє</span></div>
+      <div class="trash-head" id="trashHead"><span>Корзина · ${deleted.length}</span><span class="chev">›</span></div>
       <div class="trash-body" id="trashBody"${state.trashExpanded ? '' : ' hidden'}>${deleted.map(renderDeleted).join('')}</div>
     </div>`;
   }
@@ -1206,8 +1256,9 @@ async function render() {
     let expanded = false;
     const renderBody = () => {
       const show = expanded ? overdue : overdue.slice(0, 2);
-      body.innerHTML = show.map(n => `<div class="overdue-item" data-id="${escapeHtml(n.id)}"><span>В· ${escapeHtml(n.text)}</span><span class="due-label">${n.dueAt ? formatDue(n.dueAt) : ''}</span></div>`).join('') + (!expanded && overdue.length > 2 ? `<div class="overdue-more" id="overdueMore">ещё ${overdue.length - 2}</div>` : '');
-      body.querySelectorAll('.overdue-item').forEach(el => el.addEventListener('click', () => toggleNote(el.dataset.id)));
+      body.innerHTML = show.map(n => `<div class="overdue-item" data-id="${escapeHtml(n.id)}"><span class="note-text">${escapeHtml(n.text)}</span><span class="due-label">${n.dueAt ? formatDue(n.dueAt) : ''}</span></div>`).join('') + (!expanded && overdue.length > 2 ? `<div class="overdue-more" id="overdueMore">ещё ${overdue.length - 2}</div>` : '');
+      // Жесты (тап/долгое нажатие/ПКМ) вешает attachNoteHandlers на .overdue-item тоже —
+      // отдельный click-обработчик не нужен (иначе двойной toggle).
       const more = document.getElementById('overdueMore');
       if (more) more.addEventListener('click', () => { expanded = true; renderBody(); });
     };
@@ -1237,7 +1288,7 @@ function renderNote(n, now) {
   let dueHtml = '';
   if (dueLabel && !closed) dueHtml = `<div class="note-due ${isOverdue(dueState) ? 'overdue' : ''}">до ${dueLabel}</div>`;
   
-  // €‘ЏђЂ‚‹…ЌЋ: Ї®¤ЇЁ±ј ±°®Є  ¦Ё§­Ё ў ¤Ё Ј­®±ІЁЄҐ
+  // ИСПРАВЛЕНО: подпись срока жизни в диагностике
   let lifetimeHtml = '';
   if (state.diagMode) {
     const age = formatTimeAgo(n.createdAt);
@@ -1266,7 +1317,7 @@ function renderDeleted(n) {
 }
 
 function attachNoteHandlers() {
-  document.querySelectorAll('.note:not(.deleted), .capsule-note:not(.deleted)').forEach(el => {
+  document.querySelectorAll('.note:not(.deleted), .capsule-note:not(.deleted), .overdue-item[data-id]').forEach(el => {
     const id = el.dataset.id;
 
     // ── Касание ──────────────────────────────────────────────────────────
@@ -1431,7 +1482,7 @@ function openBranchMenu(noteId, x, y) {
       : (sleeping ? '<span class="branch-sleep">спит</span>' : '');
     return `<div class="branch-menu-item ${isCurrent?'current':''} ${sleeping?'sleeping':''}" data-branch="${k}"><div class="branch-menu-swatch" style="${branchStyle(k)}"></div><span>${BRANCHES[k].name}</span>${tail}</div>`;
   }).join('') + `<div class="branch-menu-item clear" data-branch="">× Убрать ветку</div>`
-    + `<div class="branch-menu-item clear danger" data-action="delete"><span class="branch-menu-swatch" style="background: var(--overdue); display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--bg)">рџ—‘</span><span>Удалить</span></div>`;
+    + `<div class="branch-menu-item clear danger" data-action="delete"><span class="branch-menu-swatch" style="background: var(--overdue); display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--bg)">🗑</span><span>Удалить</span></div>`;
   menu.classList.add('visible');
   suppressMenuClickUntil = Date.now() + 150;
   const rect = menu.getBoundingClientRect();
@@ -1477,7 +1528,7 @@ function openBranchMenu(noteId, x, y) {
 function startEdit(id) {
   const note = state.notes.find(n => n.id === id);
   if (!note) return;
-  const el = document.querySelector(`.note[data-id="${CSS.escape(id)}"] .note-text`);
+  const el = document.querySelector(`[data-id="${CSS.escape(id)}"] .note-text`);
   if (!el) return;
   Audit.log({ type: 'UI', source: 'ui', result: 'ok', noteId: note.id, details: { action: 'startEdit' } });
   if (!el) return;
@@ -1529,7 +1580,13 @@ typeof document !== 'undefined' && document.addEventListener('click', e => {
 
 const PHRASES = ['Оно сейчас пропадёт…', 'Сочно? Ещё три секунды…', 'Уйдёт. Уверен?', 'Подожди, можно вернуть…', 'Уношу? Ну ладно…'];
 function showGirl() {
+  if (state.guardian === 'off') return;
+  const guardian = GUARDIANS[state.guardian] || GUARDIANS.listik;
   const girl = document.getElementById('girl');
+  const avatar = document.getElementById('girlAvatar');
+  const name = document.getElementById('girlName');
+  if (avatar) { avatar.textContent = guardian.emoji; avatar.style.background = `linear-gradient(135deg, ${guardian.tint}, ${guardian.tint}cc)`; }
+  if (name) name.textContent = guardian.name;
   document.getElementById('girlPhrase').textContent = PHRASES[Math.floor(Math.random() * PHRASES.length)];
   girl.classList.add('visible');
   const bar = document.getElementById('girlBar');
@@ -1742,11 +1799,11 @@ const Monitor = (() => {
           <div class="ml-row"><span>α</span><b>${fmt(data.config.alpha, 2)}</b></div>
         <div class="ml-row"><span>Калибровка</span><b>${calCount === 0 ? 'без изменений' : `${calCount} правк.`}</b></div>
           <div class="ml-row"><span>Обучение · записей</span><b>${train.total}</b></div>
-          <div class="ml-row"><span>‘°Ґ¤­її ­ Ј° ¤ </span><b>${train.avgReward.toFixed(3)}</b></div>
-          <div class="ml-row"><span>Средняя О±</span><b>${train.avgAlpha.toFixed(3)}</b></div>
+          <div class="ml-row"><span>Средняя награда</span><b>${train.avgReward.toFixed(3)}</b></div>
+          <div class="ml-row"><span>Средняя α</span><b>${train.avgAlpha.toFixed(3)}</b></div>
           <div class="ml-row"><span>Контекстов бандита</span><b>${banditCtx}</b></div>
-          <div class="ml-row"><span>Р‘Р°РЅРґРёС‚ РІРєР»СЋС‡С‘РЅ</span><b>${data.banditEngaged ? 'да' : 'нет'}</b></div>
-          <div class="ml-row"><span>‘®Ў»ІЁ© ¤® ўЄ«ѕ·Ґ­Ёї</span><b>${data.banditEventsRemaining}</b></div>
+          <div class="ml-row"><span>Бандит включён</span><b>${data.banditEngaged ? 'да' : 'нет'}</b></div>
+          <div class="ml-row"><span>Событий до включения</span><b>${data.banditEventsRemaining}</b></div>
           <div class="ml-spark">
             <svg viewBox="0 0 240 40" width="100%" height="40" preserveAspectRatio="none">
               <path d="${spark}" fill="none" stroke="currentColor" stroke-width="1.5"/>
@@ -1819,14 +1876,14 @@ const Monitor = (() => {
       ${(byBranch[''] || 0) > 0 ? `<div class="mon-item" style="border-left-color:var(--branch-none)"><span class="k">без ветки:</span> <span class="v">${byBranch['']}</span></div>` : ''}
       <div class="mon-section-title">Обучение</div>
       <div class="mon-item">
-        <div class="mon-section-title">‘«®ў  ў ±«®ў °Ґ:</span> <span class="v">${meta.length}</span><br>
+        <div class="mon-section-title">Слова в словаре:</span> <span class="v">${meta.length}</span><br>
         <span class="k">CONFIRMED:</span> <span class="v">${meta.filter(m => m.state === 'CONFIRMED' && !m.userCurated).length}</span> · 
         <span class="k">PROVISIONAL:</span> <span class="v">${meta.filter(m => m.state === 'PROVISIONAL' && !m.userCurated).length}</span> · 
         <span class="k">CANDIDATE:</span> <span class="v">${meta.filter(m => m.state === 'CANDIDATE' && !m.userCurated).length}</span> · 
         <span class="k">OVERRIDE:</span> <span class="v" style="color:#6d28d9">${meta.filter(m => m.userCurated).length}</span><br>
         <span class="k">Evidence записей:</span> <span class="v">${evidence.length}</span>
       </div>
-      <div class="mon-section-title">‘Ё±ІҐ¬ </div>
+      <div class="mon-section-title">Система</div>
       <div class="mon-item">
         <span class="k">Версия:</span> <span class="v">${APP_VERSION}</span><br>
         <span class="k">БД:</span> <span class="v">${DB.isReady() ? '✓ IndexedDB' : '✗ не инициализирована'}</span><br>
@@ -1836,10 +1893,10 @@ const Monitor = (() => {
       </div>
     `;
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monExportAll">в¬‡ Экспорт всего</button>
-      <button class="monitor-btn" id="monImportAll">в†ђ Импорт</button>
-      <button class="monitor-btn danger" id="monReset">рџ”„ Сброс</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ Обновить</button>
+      <button class="monitor-btn primary" id="monExportAll">⬇ Экспорт всего</button>
+      <button class="monitor-btn" id="monImportAll">← Импорт</button>
+      <button class="monitor-btn danger" id="monReset">🔄 Сброс</button>
+      <button class="monitor-btn" id="monRefresh">🔄 Обновить</button>
     `;
     document.getElementById('monExportAll').onclick = () => exportAll();
     document.getElementById('monImportAll').onclick = () => importAll();
@@ -1873,8 +1930,8 @@ const Monitor = (() => {
       }).join('')}
     `;
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monExportNotes">в¬‡ Экспорт заметок</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ Обновить</button>
+      <button class="monitor-btn primary" id="monExportNotes">⬇ Экспорт заметок</button>
+      <button class="monitor-btn" id="monRefresh">🔄 Обновить</button>
     `;
     document.getElementById('monExportNotes').onclick = () => exportNotes();
     document.getElementById('monRefresh').onclick = () => renderTab();
@@ -1950,13 +2007,13 @@ const Monitor = (() => {
               <span class="k">evidence:</span> <span class="v">{${details}}</span>
             </div>`;
           }).join('')}
-      ${meta.length === 0 ? '<div class="mon-empty">Словарь пуст. Слова появляются после коррекций веток (long-press в†’ сменить ветку).</div>' : ''}
+      ${meta.length === 0 ? '<div class="mon-empty">Словарь пуст. Слова появляются после коррекций веток (long-press → сменить ветку).</div>' : ''}
     `;
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monExportLearning">в¬‡ Экспорт обучения</button>
-      <button class="monitor-btn" id="monExportLearningJSONL">в¬‡ Экспорт JSONL</button>
-      <button class="monitor-btn danger" id="monClearLearning">рџ—‘ Очистить обучение</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ Обновить</button>
+      <button class="monitor-btn primary" id="monExportLearning">⬇ Экспорт обучения</button>
+      <button class="monitor-btn" id="monExportLearningJSONL">⬇ Экспорт JSONL</button>
+      <button class="monitor-btn danger" id="monClearLearning">🗑 Очистить обучение</button>
+      <button class="monitor-btn" id="monRefresh">🔄 Обновить</button>
     `;
 
     document.querySelectorAll('[data-learning-filter]').forEach(btn => {
@@ -2023,7 +2080,7 @@ const Monitor = (() => {
         const tagClass = typeTagClass(l.type);
         const time = new Date(l.ts).toLocaleString('ru-RU');
         let details = '';
-        if (l.type === 'CREATE') details = `<span class="k">текст:</span> <span class="v">${escapeHtml(l.text || '?')}</span> В· <span class="k">ветка:</span> <span class="v">${l.branch || '?'}</span>`;
+        if (l.type === 'CREATE') details = `<span class="k">текст:</span> <span class="v">${escapeHtml(l.text || '?')}</span> · <span class="k">ветка:</span> <span class="v">${l.branch || '?'}</span>`;
         else if (l.type === 'CORRECT') details = `<span class="k">${l.from} → ${l.to}</span>`;
         else details = `<span class="k">noteId:</span> <span class="v">${escapeHtml(String(l.noteId || '').slice(0,8))}</span>`;
         return `<div class="mon-item">
@@ -2035,11 +2092,11 @@ const Monitor = (() => {
       ${filtered.length > 200 ? `<div class="mon-empty">Показаны первые 200 из ${filtered.length}</div>` : ''}
     `;
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monExportLogs">в¬‡ Экспорт логов</button>
-      <button class="monitor-btn primary" id="monDownloadAudit">в¬‡ Скачать аудит</button>
-      <button class="monitor-btn" id="monCopyAudit">рџ“‹ Копировать</button>
-      <button class="monitor-btn danger" id="monClearLogs">рџ—‘ Очистить логи</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ Обновить</button>
+      <button class="monitor-btn primary" id="monExportLogs">⬇ Экспорт логов</button>
+      <button class="monitor-btn primary" id="monDownloadAudit">⬇ Скачать аудит</button>
+      <button class="monitor-btn" id="monCopyAudit">📋 Копировать</button>
+      <button class="monitor-btn danger" id="monClearLogs">🗑 Очистить логи</button>
+      <button class="monitor-btn" id="monRefresh">🔄 Обновить</button>
     `;
 
     document.getElementById('logSearch').oninput = (e) => {
@@ -2116,7 +2173,7 @@ const Monitor = (() => {
     const backups = await DB.listBackups();
 
     body.innerHTML = `
-      <div class="mon-section-title">ђҐ§Ґ°ў­»Ґ Є®ЇЁЁ (${backups.length})</div>
+      <div class="mon-section-title">Резервные копии (${backups.length})</div>
       ${backups.length === 0 ? '<div class="mon-empty">Нет резервных копий</div>' : backups.map(b => {
         const date = new Date(b.exportedAt).toLocaleString('ru-RU');
         const noteCount = (b.notes || []).length;
@@ -2135,23 +2192,23 @@ const Monitor = (() => {
     `;
 
     footer.innerHTML = `
-      <button class="monitor-btn primary" id="monCreateBackup">рџ“¦ Создать копию</button>
-      <button class="monitor-btn danger" id="monReplaceAll">вљ  Заменить всё</button>
-      <button class="monitor-btn danger" id="monResetAll">рџ”„ Сбросить всё</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ Обновить</button>
+      <button class="monitor-btn primary" id="monCreateBackup">📦 Создать копию</button>
+      <button class="monitor-btn danger" id="monReplaceAll">⚠ Заменить всё</button>
+      <button class="monitor-btn danger" id="monResetAll">🔄 Сбросить всё</button>
+      <button class="monitor-btn" id="monRefresh">🔄 Обновить</button>
     `;
 
     document.getElementById('monCreateBackup').onclick = async () => {
       try {
         const backupId = await DB.createBackup('manual');
         Audit.log({ type: 'BACKUP', source: 'ui', result: 'ok', backupId, reason: 'manual' });
-        toast('ђҐ§Ґ°ў­ ї Є®ЇЁї ±®§¤ ­ ');
+        toast('Резервная копия создана');
         renderTab();
       } catch (err) { Audit.error('db', err, { action: 'createBackup' }); toast('Ошибка: ' + err.message); }
     };
 
     document.getElementById('monReplaceAll').onclick = async () => {
-      if (!confirm('‚» іўҐ°Ґ­»? ‚±Ґ ІҐЄі№ЁҐ ¤ ­­»Ґ Ўі¤іІ § ¬Ґ­Ґ­». ђҐ§Ґ°ў­ ї Є®ЇЁї Ўі¤ҐІ ±®§¤ ­   ўІ®¬ ІЁ·Ґ±ЄЁ.')) return;
+      if (!confirm('Вы уверены? Все текущие данные будут заменены. Резервная копия будет создана автоматически.')) return;
       if (!confirm('Это действие необратимо. Продолжить?')) return;
       try {
         const backupId = await DB.createBackup('replace-all');
@@ -2214,10 +2271,10 @@ const Monitor = (() => {
     };
 
     document.getElementById('monResetAll').onclick = async () => {
-      if (!confirm('‘Ў°®±ЁІј ў±Ґ ¤ ­­»Ґ Є ­ · «ј­®¬і ±®±І®ї­Ёѕ? ‚±Ґ § ¬ҐІЄЁ, ®Ўі·Ґ­ЁҐ Ё «®ЈЁ Ўі¤іІ і¤ «Ґ­».')) return;
-      const confirmWord = prompt('‚ўҐ¤ЁІҐ ±«®ў® "‘ЃђЋ‘" ¤«ї Ї®¤ІўҐ°¦¤Ґ­Ёї:');
-      if (confirmWord !== '‘ЃђЋ‘') {
-        toast('‘Ў°®± ®І¬Ґ­ё­');
+      if (!confirm('Сбросить все данные к начальному состоянию? Все заметки, обучение и логи будут удалены.')) return;
+      const confirmWord = prompt('Введите слово "СБРОС" для подтверждения:');
+      if (confirmWord !== 'СБРОС') {
+        toast('Сброс отменён');
         return;
       }
       try {
@@ -2230,7 +2287,7 @@ const Monitor = (() => {
           catch (e) { console.error('seed note error:', e); Audit.error('note', e, { action: 'resetSeed' }); }
         }
         Audit.log({ ts: Date.now(), type: 'RESET', source: 'ui', result: 'ok', backupId });
-        toast('‘Ў°®± ў»Ї®«­Ґ­');
+        toast('Сброс выполнен');
         renderTab();
       } catch (err) {
         Audit.error('db', err, { action: 'resetToDefault' });
@@ -2411,7 +2468,7 @@ const Monitor = (() => {
             logs: importContent.training_log
           }
         );
-        const summary = `‘«Ёї­ЁҐ ЎҐ§ і¤ «Ґ­Ёї:\n`
+        const summary = `Слияние без удаления:\n`
           + `заметки: +${plan.stats.notesAdded}, обновится ${plan.stats.notesUpdated}\n`
           + `evidence: +${plan.stats.evidenceAdded}, обновится ${plan.stats.evidenceUpdated}\n`
           + `meta пересчитано: ${plan.stats.metaRecomputed}\n`
@@ -2448,10 +2505,10 @@ const Monitor = (() => {
   }
 
   const resetToDefault = async () => {
-    if (!confirm('‘Ў°®±ЁІј ў±Ґ ¤ ­­»Ґ Є ­ · «ј­®¬і ±®±І®ї­Ёѕ? ‚±Ґ § ¬ҐІЄЁ, ®Ўі·Ґ­ЁҐ Ё «®ЈЁ Ўі¤іІ і¤ «Ґ­».')) return;
-    const confirmWord = prompt('‚ўҐ¤ЁІҐ ±«®ў® "‘ЃђЋ‘" ¤«ї Ї®¤ІўҐ°¦¤Ґ­Ёї:');
-    if (confirmWord !== '‘ЃђЋ‘') {
-      toast('‘Ў°®± ®І¬Ґ­ё­');
+    if (!confirm('Сбросить все данные к начальному состоянию? Все заметки, обучение и логи будут удалены.')) return;
+    const confirmWord = prompt('Введите слово "СБРОС" для подтверждения:');
+    if (confirmWord !== 'СБРОС') {
+      toast('Сброс отменён');
       return;
     }
     try {
@@ -2467,7 +2524,7 @@ const Monitor = (() => {
       }
       
       Audit.log({ ts: Date.now(), type: 'RESET', source: 'ui', result: 'ok', backupId });
-      toast('‘Ў°®± ў»Ї®«­Ґ­');
+      toast('Сброс выполнен');
       renderTab();
     } catch (err) {
       Audit.error('db', err, { action: 'resetToDefault' });
@@ -2578,13 +2635,22 @@ const Monitor = (() => {
               >
               <span id="moodBiasLabel" class="setting-value">Авто</span>
             </div>
+            <div class="setting-row" style="flex-wrap:wrap;gap:6px">
+              <span class="setting-label">Палитра акцента</span>
+              ${Object.entries(PALETTES).map(([key, p]) => `<button class="monitor-btn" type="button" data-palette="${key}" style="${state.palette === key ? 'outline:2px solid var(--accent);outline-offset:2px;' : ''}">${p.name}</button>`).join('')}
+            </div>
+            <div class="setting-row" style="flex-wrap:wrap;gap:6px">
+              <span class="setting-label">Хранитель</span>
+              <button class="monitor-btn" type="button" data-guardian="off" style="${state.guardian === 'off' ? 'outline:2px solid var(--accent);outline-offset:2px;' : ''}">Выключен</button>
+              ${Object.entries(GUARDIANS).map(([key, g]) => `<button class="monitor-btn" type="button" data-guardian="${key}" style="${state.guardian === key ? 'outline:2px solid var(--accent);outline-offset:2px;' : ''}">${g.emoji} ${g.name}</button>`).join('')}
+            </div>
           `;
 
     const diagLabel = state.diagMode ? 'выключить' : 'включить';
     footer.innerHTML = `
-      <button class="monitor-btn ${state.diagMode ? 'danger' : 'primary'}" id="monToggleDiagnostics">рџ©є Диагностика · ${diagLabel}</button>
-      <button class="monitor-btn" id="monToggleDarkTheme">рџЊ™ Тёмная тема</button>
-      <button class="monitor-btn" id="monRefresh">рџ”„ Обновить</button>
+      <button class="monitor-btn ${state.diagMode ? 'danger' : 'primary'}" id="monToggleDiagnostics">🩺 Диагностика · ${diagLabel}</button>
+      <button class="monitor-btn" id="monToggleDarkTheme">🌙 Тёмная тема</button>
+      <button class="monitor-btn" id="monRefresh">🔄 Обновить</button>
     `;
 
     document.getElementById('monToggleDiagnostics').onclick = () => {
@@ -2632,6 +2698,36 @@ const Monitor = (() => {
                   render();
                 };
         }
+
+        document.querySelectorAll('[data-palette]').forEach(btn => {
+          btn.onclick = () => {
+            const key = btn.dataset.palette;
+            if (!Object.prototype.hasOwnProperty.call(PALETTES, key)) return;
+            state.palette = key;
+            persistPalette(key);
+            applyPalette();
+            render();
+            renderTab();
+            toast(`Палитра: ${PALETTES[key].name}`);
+          };
+        });
+
+        document.querySelectorAll('[data-guardian]').forEach(btn => {
+          btn.onclick = () => {
+            const key = btn.dataset.guardian;
+            if (key !== 'off' && !Object.prototype.hasOwnProperty.call(GUARDIANS, key)) return;
+            state.guardian = key;
+            persistGuardian(key);
+            renderTab();
+            if (key === 'off') {
+              hideGirl();
+              toast('Хранитель выключен');
+            } else {
+              showGirl();
+              toast(`Хранитель: ${GUARDIANS[key].name}`);
+            }
+          };
+        });
       }
 
       return { open, close, setTab, renderTab };

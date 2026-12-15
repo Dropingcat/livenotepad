@@ -46,12 +46,14 @@ export function computeSalience(note, opts = {}) {
   const { dueDate = null, createdAt = now, isPinned = false } = note || {};
 
   let urgency = 0;
-  if (dueDate) {
-    const hours = Math.max(0, (dueDate - now) / 3600000);
+  const dueNum = Number(dueDate);
+  if (dueDate && Number.isFinite(dueNum)) {
+    const hours = Math.max(0, (dueNum - now) / 3600000);
     urgency = 1 / (1 + hours);
   }
 
-  const days = Math.max(0, (now - createdAt) / 86400000);
+  const createdNum = Number(createdAt);
+  const days = Number.isFinite(createdNum) ? Math.max(0, (now - createdNum) / 86400000) : 0;
   const recency = Math.exp(-w.lambdaPerDay * days);
   const pin = isPinned ? 1 : 0;
 

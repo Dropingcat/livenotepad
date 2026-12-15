@@ -43,6 +43,11 @@ export function chooseArm(bandit, context, opts = {}) {
   const exploration = Number.isFinite(opts.exploration) ? opts.exploration : 0.5;
   const b = cloneBandit(bandit);
   const ctx = ensureContext(b, context);
+  if (!ctx.arms.length) {
+    // Битое сохранённое состояние (arms: []) — восстанавливаем полный набор рук,
+    // иначе best останется null и выбор alpha упадёт.
+    ctx.arms = ALPHA_ARMS.map(alpha => ({ alpha, n: 0, mean: 0 }));
+  }
   let best = null;
   let bestScore = -Infinity;
   for (const a of ctx.arms) {

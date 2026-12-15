@@ -20,12 +20,14 @@ export function partitionNotes(notes, opts = {}) {
   const list = Array.isArray(notes) ? notes : [];
 
   if (list.length < threshold) {
-    return { threshold, surfaced: list, hidden: [], capsule: null };
+    return { threshold, surfaced: list.slice(), hidden: [], capsule: null };
   }
 
   const scored = list.map((note) => ({ note, w: salienceFn(note, { now }) }));
   const surfaced = scored.filter((x) => x.w > thetaSurface).map((x) => x.note);
-  const hidden = scored.filter((x) => x.w <= thetaSurface).map((x) => x.note);
+  // Lossless-разбиение: всё, что не surfaced (включая NaN-вес), обязано попасть в hidden,
+  // иначе заметка исчезает из списка и из капсулы одновременно.
+  const hidden = scored.filter((x) => !(x.w > thetaSurface)).map((x) => x.note);
 
   return {
     threshold,
