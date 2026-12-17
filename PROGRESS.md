@@ -1,5 +1,30 @@
 # Живой блокнот — прогресс
 
+## Сейчас — docs-refresh (2026-12-16, v0.6.0)
+
+- [x] M0 — фундамент: www/index.html, modules constants/time/stopwords/distance/stemmer/classifier/due-parser/due-state/live-sheet, 68 тестов
+- [x] M1 — ядро листа: живой лист, тикер 60 с, полночь, resume, подпись срока, placeholder, «Просрочено (N)», спящие ветки, формы полосок, тёмная палитра
+- [x] M2 — взаимодействие: свайп=выполнено, корзина дня, long-press 300 мс, правка текста, дедуп Enter, AUD-001 монитор
+- [x] M3 — обучение: биграммы/стоп-лист, иерархия сигналов, guard/conflict ratio, distinctNotes, дебаунс 5 с/разрыв 30 с, userCurated/decay/JSONL
+- [x] M4 — контекст: ContextSnapshot группа C, boot guard, fallback при textLikelihood < 0.4
+- [x] M5 — граф и дайджест: entities/cooccurrence, IDF+ветка+время, кластеризация, дайджест при OVERDUE/DUE_TODAY
+- [x] M6 — Capacitor (частично): оболочка, уведомления/share/haptics/splash; onResume нативный не добавлен, Preferences/бэкапы zip — нет
+- [x] M7 — полировка (частично): настройки, 7 тапов, «что выучено», force dark, prefers-reduced-motion, AUDIT.log; APK — нет
+- [x] M8 — листы веток (v0.4): SHT-001/002/003, порог 5, полоска, тост; SHT-004 — документация
+- [x] ML-1..ML-16: adaptive-state, context-mood, capsule-ui, mood-bias, platform-adapter, service-monitor, ml-config, ml-calibration, bandit-policy, synthetic-events, training-audit, control, shortcuts, android-in-repo, render-note-row, docs-consistency
+- [x] T1 — проводка хранителя в UI (app.js: pickPhrase/renderTemplate/recordReaction/saveMemory/loadMemory/computeDailyDigest/resolveKey/buildPayload/fetchGuardianReply)
+- [x] T2 — приоритет в UI (comparePriority, .note-marker m0–m3, меню важности 0..2)
+- [x] T3 — счётчики (postponeCount/bumpPostpone, stall_eval раз/сутки, salienceStats персист)
+- [x] T4 — FLIP капсулы (resolveFlipDuration 200 мс) + контраст-матрица (5×5 ≥3:1)
+- [x] Версия 0.6.0: package.json + APP_VERSION v0.60 + CACHE v0.60 (ML-13, sync-version.mjs)
+- [x] ARCHITECTURE.md: 52 модуля, раздел Guardian & LLM channel (opt-in, runtime>файл, прокси, CORS text/plain, 2 с, кэш, агрегаты), убрано «no network API»
+- [x] docs/ARCHITECTURE.md — короткий указатель на корневой
+- [x] DESIGN.md — токены --surface/--text/--border/--label-mix/--mood-from/--mood-to/--flip-ms, палитры 5, .note-marker, свайп-подложка, hint, reduced-motion, FLIP 200 мс
+- [x] docs/RELEASE.md — runbook gh-pages + guardian-key + ротация
+- [x] docs/CHANGELOG.md — 2026-12-16 v0.60 + v0.51–0.54
+- [x] openspec/changes/guardian-ml-finish/proposal.md + design.md
+- [ ] Приёмка: node --test test/docs-consistency.test.js + test/version-sync.test.js (shell недоступен — файлы правлены напрямую)
+
 ## M0 — фундамент ✅
 
 - [x] `www/index.html` создан из `блокнот_0_7.html`

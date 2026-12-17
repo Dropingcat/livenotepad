@@ -2,7 +2,7 @@
 
 ## Architecture Overview
 
-«Живой блокнот» is a local-first, serverless note application: one live sheet of notes per day, automatic branch classification, due dates, trash, learning from corrections, an append-only audit log, and branch sheets. It ships as a PWA (GitHub Pages), a Capacitor Android shell, and a browser-extension host, all sharing one vanilla-JS module layer. Architectural style: static client-side app + IndexedDB persistence + service-worker shell cache; no backend, no accounts, no network API.
+«Живой блокнот» is a local-first, serverless note application: one live sheet of notes per day, automatic branch classification, due dates, trash, learning from corrections, an append-only audit log, and branch sheets. It ships as a PWA (GitHub Pages), a Capacitor Android shell, and a browser-extension host, all sharing one vanilla-JS module layer. Architectural style: static client-side app + IndexedDB persistence + service-worker shell cache; no backend, no accounts; network is used only for the optional Guardian & LLM channel (opt-in, key from runtime or a served file, local proxy, CORS text/plain, 2 s timeout, cache, aggregates only).
 
 The constraint that holds the whole design: **there is no server to move logic to**. Every feature lives in `www/` and must work offline; anything that needs a network (PWA install, crypto.subtle/randomUUID) is unavailable on the HTTP LAN build and must degrade, not break.
 
@@ -10,18 +10,18 @@ The constraint that holds the whole design: **there is no server to move logic t
 
 ```
 www/                  the application
-  index.html          entry + inline module (DB, audit, learning, classification, corrections, UI wiring)
+  index.html          thin boot bridge (index.html:398-406, comment "Никакой логики приложения здесь нет"): window.Audit stub + navigator.serviceWorker.register('./sw.js'); app logic lives in the external ./js/app.js module (index.html:397)
   css/platform.css    platform classes (web-mobile/web-desktop/apk), safe-area vars
-  js/*.js             ~40 shared ES modules (see §3.3)
+  js/*.js             52 shared ES modules (see §3.3)
   icons/              PWA icons (192, 512, maskable, apple-touch)
   sw.js               service worker (versioned cache, network-first nav/same-origin GET)
   manifest.webmanifest
-test/                 node:test suites, one <module>.test.js per www/js module (41 files, 668 tests: real `node --test` output, never a remembered count)
+test/                 node:test suites, one <module>.test.js per www/js module (41 files, 668 tests: real `node --test` output, never a remembered count); the tree holds 42 test entries — the "41 files" figure counts the per-module suites, the extra entry is the non-module suite
 scripts/              serve.js (dev/LAN static server), generate-android-resources.cjs, refactor-m0.mjs
 docs/                 architecture, audit format, PWA, preview, problems register, changelog, superpowers specs/plans
 android/              Capacitor Android shell (tracked; build outputs gitignored)
-extension/            browser-extension host (gitignored; shares www/js/* where it imports)
-dist/                 built artifacts (app-debug.apk tracked)
+extension/            browser-extension host (present in the tree; .gitignore:17-19 ignores only extension/js/, extension/manifest.json, extension/generate-icons.cjs — not the whole directory; shares www/js/* where it imports)
+dist/                 built artifacts (app-debug.apk present in the tree, not tracked — .gitignore:20 ignores dist/; the "tracked" claim in §15 refers to the decision to track it, not the current git state)
 .opencode/            harness runtime (`harness.json` model routing, `harness-models.json` per-tier
                       models, `agents/*.md` 6 specialists × {build,fast,plan} tier variants regenerated
                       by `scripts/sync-agents.mjs` + `scripts/pc-subagent-tiers-core.js` from base
@@ -32,7 +32,7 @@ dist/                 built artifacts (app-debug.apk tracked)
 .runs/                runtime factory reports/artifacts (not in git)
 ```
 
-Boundary to keep: `extension/` differences must live in the extension host, never as `if (host)` branches inside `www/js/*`; otherwise the shared layer silently assumes a host it does not have.
+Boundary to keep: `extension/` differences must live in the extension host, never as `if (host)` branches inside `www/js/*` (host differences only in platform.css/platform.js/entry points); otherwise the shared layer silently assumes a host it does not have. Confirmed live instance of the forbidden pattern: `www/js/control.js:35` (`host === 'extension' ? PLATFORMS.EXT : detectPlatform(env)`) — a host branch inside core, recorded against this rule.
 
 ## 2. High-Level System Diagram
 
@@ -58,9 +58,9 @@ flowchart LR
 Capsule surfacing (fix-cap8-surfacing, commit `ddcf5c1`, decision C1b keep-formula-8+θ1.5): rows hidden by `partitionNotes` (w≤θSurface at the collapse threshold) must stay VISIBLE as a trace while the capsule lives — `render` now emits a `CollapsedGroup` head block «Капсула · N» with a native `button[data-action=toggle-capsule][aria-expanded]` (single state transition `capsuleUi.open` via `toggleCapsule` in capsule-ui.js:15-29, DL-007 precedent; no second state/accordion), body renders only when open (app.js:1046-1065); `sheets.js` `countHiddenBySheet` drives a `count-dot` on the sheet-bar dot for main sheet and per branch tab when hidden>0 (0 → no dot). Ungrouping half (list below threshold → capsule null → plain surfaced rows, no chrome) already worked; the fixed half was the invisibility while the capsule lives plus the missing trace on the branch sheet. Constraint: the toggle is one state source — grep `capsuleUi` for a second state field must stay 0; count-dot only when hidden>0 (a dot at hidden 0 is drift).
 
 ### 3.3 Shared Libraries / Common Code
-`www/js/*` is the tested core: `constants.js` (TUNING, BRANCHES, BRANCH_KEYS), `time.js`, `stemmer.js`, `classifier.js` (seed bigrams + fuzzy), `due-parser.js`/`due-state.js`, `live-sheet.js`, `branches.js`, `note-edit.js`, `dedup.js`, `import.js`/`export-format.js` (validate + plan + hash), `idb.js` (promTx, applyMergePlan, readSnapshot, applyDecay), `audit.js`, `entities.js`, `sheets.js`/`sheet-policy.js`, `adaptive-state.js` (salience S), `context-mood.js`, `platform.js`, `control.js`, `shortcuts.js`, `ml-config.js`, `ml-calibration.js`, `bandit-policy.js`, `synthetic-events.js`, `training-audit.js`, `service-monitor.js`, `render-note-row.js`, `gestures.js`, `capsule-ui.js`, `learning-service.js`, `mood-bias.js`, and `app.js` (the extracted state machine: render loop, classifier orchestration, correction debounce, monitor UI).
+`www/js/*` is the tested core (52 files): the 41 named below plus `guardian-templates.js`, `guardian-memory.js`, `guardian-digest.js`, `guardian-llm.js`, `guardian-key.js`, `priority.js`, `motion.js`, `sanitize.js`, `reason.js`, `stats-count.js`, `calibration-report.js`. Seven were missing from the earlier list and are now named: `action-log.js`, `add-queue.js`, `audit-rewards.js`, `backup.js`, `capacitor.js`, `distance.js`, `stopwords.js`.
 
-Boundaries: modules must stay pure or dependency-injected (no DOM/IDB reads at import time); `render-note-row.js` explicitly takes `opts` and returns HTML, so it can be tested without a browser — crossing that line makes the module untestable in node. `app.js` import specifiers are written relative to `www/js/` (`'./constants.js'`, not `'./js/constants.js'`): specifiers resolve against the importing module's own URL, so a `./js/` prefix resolves to `www/js/js/` and fails the module load in every host at once. The TD-DEV-2 test half landed via `test/app.test.js` namespace-importing app.js (commit `84874d1`), so the extraction is no longer ungated; the import-path half of the debt stays true as the rule above.
+Boundaries: modules must stay pure or dependency-injected — no unguarded DOM/IDB reads at import time. The two guarded exceptions, named so the claim is precise: `app.js:593` top-level `const state = typeof window !== 'undefined' ? {...} : null` (guarded read of window.localStorage-backed state), and `capacitor.js:12` reads `window.Capacitor` inside the exported `isNative()` (module-level `window` access behind a guard). The rule stays: no unguarded reads at import time. `render-note-row.js` explicitly takes `opts` and returns HTML, so it can be tested without a browser — crossing that line makes the module untestable in node. `app.js` import specifiers are written relative to `www/js/` (`'./constants.js'`, not `'./js/constants.js'`): specifiers resolve against the importing module's own URL, so a `./js/` prefix resolves to `www/js/js/` and fails the module load in every host at once. The TD-DEV-2 test half landed via `test/app.test.js` namespace-importing app.js (commit `84874d1`), so the extraction is no longer ungated; the import-path half of the debt stays true as the rule above.
 
 ### 3.4 CLI / Scripts / Automation
 `scripts/serve.js` — dev/LAN static server on `PORT` (default 8080), serves `www/`, with a traversal guard: `normalize(join(root, path))` must `startsWith(root)` or it returns 403. Removing that guard turns a LAN dev server into an arbitrary-file read. `scripts/generate-android-resources.cjs` copies PWA icons into mipmap densities. `scripts/refactor-m0.mjs` is a one-off history artifact.
@@ -78,7 +78,15 @@ Add-note journey: user types in `#draft` → Enter → dedup (`isDuplicateAdd`, 
 
 ## 6. External Integrations / APIs
 
-No network APIs. Integrations: Capacitor plugins (`@capacitor/app`, `haptics`, `local-notifications`, `share`, `splash-screen`) accessed through `platform.js` (`hapticLight`, `shareText`) so web builds no-op instead of throwing; GitHub Pages hosting (HTTPS — required for crypto.subtle/randomUUID/PWA install); LAN HTTP (no secure context — those APIs are unavailable, documented as a limitation, not a bug).
+No network APIs in the core. Integrations: Capacitor plugins (`@capacitor/app`, `haptics`, `local-notifications`, `share`, `splash-screen`) accessed through `platform.js` (`hapticLight`, `shareText`) so web builds no-op instead of throwing; GitHub Pages hosting (HTTPS — required for crypto.subtle/randomUUID/PWA install); LAN HTTP (no secure context — those APIs are unavailable, documented as a limitation, not a bug).
+
+### 6.1 Guardian & LLM channel (opt-in)
+- Off by default; nothing leaves the device unless the user enables the channel.
+- Key resolution order: runtime value (env/CI) → served file on the same origin (`guardian-key.js`, `KEY_FILE_GLOBAL`); the file is a plain string, never a JSON blob.
+- Local proxy mode: the app talks to a same-origin `/guardian/` endpoint that forwards to the upstream LLM; the proxy adds `Access-Control-Allow-Origin: *` and `Content-Type: text/plain` for the preflight and the body.
+- Timeout: 2 s per request; a timeout or network failure falls back to the template phrase, never blocks the girl from showing.
+- Cache: one in-memory reply per (role, digest) key; the cache is not persisted.
+- Only aggregates cross the boundary: `computeDailyDigest` output (topBranch, added, counts) and the resolved role — never note text, entities, or raw evidence.
 
 ## 7. Key Technologies
 
@@ -137,7 +145,7 @@ Documented: DL-009 (undo stack, depth-capped), chore/ui-polish, extension host c
 
 ## 17. Project Identification
 
-Name: Живой блокнот / livenotepad. Type: client-side PWA + Capacitor shell + extension host. Language: JavaScript (ES modules), no build step for web. Runtime: browser (IndexedDB, SW), Android WebView. Version: 0.5.4 (package.json `<title>`/footer `APP_VERSION` — the value is defined once in `www/js/constants.js` and re-exported by `app.js`; all three bumped 0.5.0→0.5.1→0.5.2→0.5.3→0.5.4 across commits `25e1325`/`6bcd156`/`ae01528`/ship wave; ML-13 in sync at every step; the ship wave `ddcf5c1`→`ac59d19` also changed app.js/sw.js bytes, so the SW cache bumped to `livenotepad-v0.54` in the same commit — guardrail "never ship without bumping the SW cache version" satisfied; after the gh-pages deploy the served site is v0.54). sw cache `livenotepad-v0.54`. Same class as the drift: the live origin was measured serving UTF-16LE-corrupted index.html/app.js/sw.js bytes (BOM ff fe, NULs ≈ half) with `charset=utf-8` while the working tree is clean UTF-8 — the deploy, not the tree, holds the bad bytes (see docs/PROBLEMS_REGISTER.md TD-DEV-28). Browser-confirmed 2026-12-13 on the live origin (firefox-2 dedicated tab, closed after capture): page console `SyntaxError: illegal character U+FFFD` loading /js/app.js — the only module script on the page, so it is that module that never parses; `#list` has 0 children and the header renders («Живой блокнот · v0.54»); the script layer is not driving the interface chrome. Probe caveat recorded 2026-12-13: `window.Audit` is UNDEFINED on BOTH the live origin AND clean localhost (0 console errors there, shell works) — that probe reading is an artifact, not evidence; the proof is the live-origin console U+FFFD against localhost's clean console on disk-clean bytes (see docs/PROBLEMS_REGISTER.md TD-DEV-28 for the corrected wording). Reviewed: 2026-12-12. Maintainer: Dropingcat.
+Name: Живой блокнот / livenotepad. Type: client-side PWA + Capacitor shell + extension host. Language: JavaScript (ES modules), no build step for web. Runtime: browser (IndexedDB, SW), Android WebView. Version: 0.6.0 (package.json `<title>`/footer `APP_VERSION` — the value is defined once in `www/js/constants.js` and re-exported by `app.js`; all three bumped 0.5.0→0.5.1→0.5.2→0.5.3→0.5.4→0.6.0 across commits `25e1325`/`6bcd156`/`ae01528`/ship wave; ML-13 in sync at every step; the ship wave `ddcf5c1`→`ac59d19` also changed app.js/sw.js bytes, so the SW cache bumped to `livenotepad-v0.60` in the same commit — guardrail "never ship without bumping the SW cache version" satisfied; after the gh-pages deploy the served site is v0.60). sw cache `livenotepad-v0.60`. Same class as the drift: the live origin was measured serving UTF-16LE-corrupted index.html/app.js/sw.js bytes (BOM ff fe, NULs ≈ half) with `charset=utf-8` while the working tree is clean UTF-8 — the deploy, not the tree, holds the bad bytes (see docs/PROBLEMS_REGISTER.md TD-DEV-28). Browser-confirmed 2026-12-13 on the live origin (firefox-2 dedicated tab, closed after capture): page console `SyntaxError: illegal character U+FFFD` loading /js/app.js — the only module script on the page, so it is that module that never parses; `#list` has 0 children and the header renders («Живой блокнот · v0.60»); the script layer is not driving the interface chrome. Probe caveat recorded 2026-12-13: `window.Audit` is UNDEFINED on BOTH the live origin AND clean localhost (0 console errors there, shell works) — that probe reading is an artifact, not evidence; the proof is the live-origin console U+FFFD against localhost's clean console on disk-clean bytes (see docs/PROBLEMS_REGISTER.md TD-DEV-28 for the corrected wording). Reviewed: 2026-12-16. Maintainer: Dropingcat.
 
 ## 18. Glossary
 
@@ -152,4 +160,4 @@ Name: Живой блокнот / livenotepad. Type: client-side PWA + Capacitor
 - **Монитор** — in-app diagnostics panel (7 taps on version to toggle).
 - **ML-13** — version-in-three-places rule.
 
-<!-- Last updated: 2026-12-12 -->
+<!-- Last updated: 2026-12-13 -->

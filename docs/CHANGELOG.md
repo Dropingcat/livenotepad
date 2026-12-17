@@ -1,5 +1,12 @@
 # Изменения
 
+## 2026-12-16 — docs-refresh: v0.6.0 (features)
+- Версия 0.5.4 → 0.6.0: хранитель ML (шаблоны/память/дайджест/LLM-клиент, режимы cloud|proxy), палитры (5 токенов --surface/--text/--border/--label-mix/--mood-from/--mood-to/--flip-ms), приоритет+маркеры (.note-marker m0–m3), счётчики (stats-count/postpone/stall_eval), движение/FLIP (resolveFlipDuration 200 мс), контраст-хелпер (test/helpers/contrast.js, 5 палитр × 5 веток ≥3:1), санитайзер импорта (sanitize.js), единый источник версии (sync-version.mjs + version-sync.test.js D-01..D-04).
+- v0.54 (2026-12-13): fix(audit) pending/дедуп/lost (TD-DEV-10/11), токен рендера monitor+лист (TD-DEV-3), числовые text/branch/from/to в training_log (TD-DEV-4), R-1 цепь fallback→export, docs регистр TD-DEV-3/4/10/11/28. 673/673.
+- v0.53 (2026-12-12): docs-consistency + version-sync гейт; 52 модуля в ARCHITECTURE.md.
+- v0.52 (2026-12-11): guardian-templates/memory/digest/llm модули (проводка в app.js — T1), приоритет comparePriority/markerFor (T2), stats-count wiring (T3), FLIP капсулы + контраст-матрица (T4).
+- v0.51 (2026-12-10): sync-version.mjs displayForm (однозначный патч), APP_VERSION/CACHE из package.json.
+
 ## 2026-12-08 — feat(control-shortcuts): DL-008 shortcuts.js (клавиатурный слой), v0.50 (0637ff0)
 - `www/js/shortcuts.js` (новый): `SHORTCUT_ACTIONS`, `isEditableTarget`, `resolveShortcut(profile,event,context)` (чистая резолюция; editable — только Escape, Ctrl+Z/стрелки нативные; Ctrl+Shift+Z null; UNDO/Esc/↑/↓/n/Ctrl+M/?), `installShortcuts(env,handlers,getContext)→{active,uninstall}` (touch→active:false без listener).
 - Интеграция index.html: импорт + `focusNoteByDelta` + `installShortcuts` единой точкой после `installControlSystem` (Esc: branchMenu.visible → diagMode → капсула; UNDO точка window.__undo; ↑/↓ фокус .note.focused scrollIntoView nearest; NEW_NOTE #input/textarea; TOGGLE_MONITOR diagMode; HELP toast), `state.shortcutsActive`, CSS `.note.focused`.
