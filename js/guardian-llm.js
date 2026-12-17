@@ -5,6 +5,8 @@ export const REPLY_LIMIT = 120;
 export const TIMEOUT_MS = 2000;
 export const CACHE_KEY = 'livenotepad.guardianLlmCache';
 export const KEY_FILE_GLOBAL = 'GUARDIAN_KEY_FILE';
+export const CLOUD_URL = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
+export const CLOUD_MODEL = 'GigaChat/GigaChat-4-708B-A41';
 
 export function decodeKey(b64) {
   const s = typeof b64 === 'string' ? b64.trim() : '';
@@ -96,10 +98,36 @@ export function clearCache(storage) {
   try { if (storage && typeof storage.removeItem === 'function') storage.removeItem(CACHE_KEY); } catch (e) { /* no-op */ }
 }
 
+export function buildCloudRequest(payload, key) {
+  const role = payload && payload.role ? String(payload.role) : 'listik';
+  const counts = (payload && payload.counts) || {};
+  const ctx = {
+    added: Number(counts.added) || 0,
+    completed: Number(counts.completed) || 0,
+    overdue: Number(counts.overdue) || 0,
+    branches: Array.isArray(payload && payload.branches) ? payload.branches.slice(0, 10) : [],
+    topBranch: payload && payload.topBranch ? String(payload.topBranch) : null,
+    time: payload && payload.time ? String(payload.time) : null,
+  };
+  return {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+    body: JSON.stringify({
+      model: CLOUD_MODEL,
+      messages: [
+        { role: 'system', content: `Ты спутник «Живого блокнота» (роль: ${role}). Отвечай 1–2 короткими фразами по-русски, до ${REPLY_LIMIT} символов, без разметки. Используй только агрегаты.` },
+        { role: 'user', content: JSON.stringify(ctx) },
+      ],
+      temperature: 0.7,
+      max_tokens: 60,
+    }),
+  };
+}
+
 export async function fetchGuardianReply({
   payload, key, fetchImpl, storage = null, now = Date.now(),
   timeoutMs = TIMEOUT_MS, ttlMs = 6 * 3600 * 1000, offline = false,
-  endpoint = '/api/guardian/reply',
+  endpoint = CLOUD_URL, mode = null,
 } = {}) {
   if (!key) return null;
   if (offline) return null;
@@ -123,16 +151,23 @@ export async function fetchGuardianReply({
   });
 
   try {
-    const doFetch = Promise.resolve(fetchImpl(endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-guardian-key': String(key) },
-      body: JSON.stringify(payload),
-      signal: controller ? controller.signal : undefined,
-    })).then(async (res) => {
+    const isProxy = mode === 'proxy' || (mode !== 'cloud' && typeof endpoint === 'string' && endpoint.startsWith('/'));
+    const reqInit = isProxy
+      ? {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-guardian-key': String(key) },
+        body: JSON.stringify(payload),
+        signal: controller ? controller.signal : undefined,
+      }
+      : { ...buildCloudRequest(payload, key), signal: controller ? controller.signal : undefined };
+
+    const doFetch = Promise.resolve(fetchImpl(endpoint, reqInit)).then(async (res) => {
       if (!res || !res.ok) return null;
       let data = null;
       try { data = await res.json(); } catch (e) { return null; }
-      const raw = data && typeof data.text === 'string' ? data.text : '';
+      const raw = isProxy
+        ? (data && typeof data.text === 'string' ? data.text : '')
+        : (data && data.choices && data.choices[0] && data.choices[0].message && typeof data.choices[0].message.content === 'string' ? data.choices[0].message.content : '');
       const text = trimReply(raw);
       if (!text) return null;
       const map = readCache(storage);
