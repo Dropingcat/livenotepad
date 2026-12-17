@@ -22,6 +22,26 @@
   --branch-rabota: #90CAF9; --branch-byt: #B0BEC5; --branch-ljudi: #FFCC80;
   --branch-zdorovie: #A5D6A7; --branch-ucheba: #CE93D8; --branch-none: #E0E0E0;
   --overdue: #c94a3a; --due: #c97b3a;
+  /* Токены поверхности/текста/бордера: капсула и панели ссылаются на них */
+  --surface: #ffffff; --text: #1a1a1a; --border: rgba(0,0,0,0.08); --label-mix: #1a1a1a;
+  --flip-ms: 200ms;
+  --mood-from: 145; --mood-to: 195;
+}
+/* Градиент «Характер листа»: оттенки берутся из тех же токенов, что и moodHueRange */
+#moodBiasSlider {
+  background: linear-gradient(to right, oklch(0.72 0.08 var(--mood-from)), oklch(0.72 0.08 var(--mood-to)));
+  border-radius: 6px; height: 6px; appearance: none; -webkit-appearance: none;
+}
+#moodBiasSlider::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+/* Фолбэк для браузеров без oklch(): тот же диапазон в sRGB */
+@supports not (color: oklch(0.72 0.08 145)) {
+  #moodBiasSlider { background: linear-gradient(to right, #8fd3c7, #9fb8f0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --flip-ms: 0ms; }
+  .girl-avatar, .girl-avatar::after { animation: none; }
+  /* Reduced-motion выключает все переходы и анимации, а не только FLIP */
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -30,6 +50,7 @@
     --branch-rabota: #42A5F5; --branch-byt: #607D8B; --branch-ljudi: #FFB74D;
     --branch-zdorovie: #66BB6A; --branch-ucheba: #AB47BC; --branch-none: #555;
     --overdue: #f08a7a; --due: #e8a06a;
+    --surface: #232327; --text: #e8e8e3; --border: rgba(255,255,255,0.08); --label-mix: #f0f0ef;
   }
 }
 html[data-force-dark="true"] {
@@ -39,6 +60,7 @@ html[data-force-dark="true"] {
   --branch-rabota: #42A5F5; --branch-byt: #607D8B; --branch-ljudi: #FFB74D;
   --branch-zdorovie: #66BB6A; --branch-ucheba: #AB47BC; --branch-none: #555;
   --overdue: #f08a7a; --due: #e8a06a;
+  --surface: #232327; --text: #e8e8e3; --border: rgba(255,255,255,0.08); --label-mix: #f0f0ef;
 }
 html, body {
   height: 100%; background: var(--bg); color: var(--ink);
@@ -179,6 +201,12 @@ header { padding: 20px 20px 6px; flex-shrink: 0; position: relative; }
 .note.swiping { transition: none; }
 .note.deleting { opacity: 0; transform: translateX(-100%); }
 .note-branch { width: 4px; min-height: 22px; margin-right: 12px; margin-top: 2px; flex-shrink: 0; }
+.note-marker { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--branch-none); z-index: 2; }
+.note-marker.m0 { width: 4px; }
+.note-marker.m1 { width: 3px; }
+.note-marker.m2 { width: 2px; }
+.note-marker.m3 { width: 1px; }
+.note-marker.overdue { background: var(--overdue); }
 .note-body { flex: 1; min-width: 0; }
 .note-text { font-size: 16px; line-height: 1.4; word-wrap: break-word; }
 .note-due { font-size: 11px; color: var(--muted); margin-top: 3px; font-family: monospace; }
@@ -190,6 +218,15 @@ body.diag-on .note-diag { display: block; }
 .swipe-bg { position: absolute; top: 0; right: 0; bottom: 0; width: 100%; background: rgba(102,187,106,0.18); display: flex; align-items: center; justify-content: flex-end; padding-right: 24px; color: #2e7d32; font-size: 13px; opacity: 0; pointer-events: none; }
 @media (prefers-color-scheme: dark) { .swipe-bg { background: rgba(102,187,106,0.22); color: #81c784; } }
 .note.swiping .swipe-bg { opacity: 1; }
+/* Просрочка получает ту же свайп-подложку «выполнено» (аффорданс нативный) */
+.overdue-item { position: relative; overflow: hidden; }
+.overdue-item.swiping .swipe-bg { opacity: 1; }
+/* Подложка не должна рисоваться поверх текста (paint order абсолютного слоя) */
+.note-text, .due-label, .note-badges, .note-hint { position: relative; z-index: 1; }
+/* Аффорданс меню: ⋮ виден первые 3 сессии и прячется */
+.note { position: relative; }
+.note-hint { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; opacity: .5; display: none; pointer-events: none; }
+body.show-hints .note-hint { display: block; }
 .trash-block { margin: 18px 20px 0; border-top: 1px solid var(--line); padding-top: 8px; }
 .trash-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); letter-spacing: .5px; cursor: pointer; user-select: none; padding: 4px 0; }
 .trash-head .chev { transition: transform .2s; display: inline-block; }

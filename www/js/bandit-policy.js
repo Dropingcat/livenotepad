@@ -12,7 +12,7 @@ export function contextKey(state) {
 }
 
 export function initialBandit() {
-  return { version: 1, contexts: {} };
+  return { version: BANDIT_VERSION, contexts: {} };
 }
 
 function cloneBandit(b) {
@@ -76,12 +76,55 @@ export function updateArm(bandit, context, alpha, reward) {
   return b;
 }
 
+export const BANDIT_VERSION = 2;
+export const BANDIT_BACKUP_KEY = 'livenotepad.bandit.backup';
+
+function normalizeContexts(raw) {
+  const contexts = {};
+  const src = (raw && typeof raw.contexts === 'object' && raw.contexts) || {};
+  for (const [key, ctx] of Object.entries(src)) {
+    if (!ctx || typeof ctx !== 'object') continue;
+    let arms = Array.isArray(ctx.arms) ? ctx.arms
+      .filter(a => a && ALPHA_ARMS.includes(Number(a.alpha)))
+      .map(a => ({
+        alpha: Number(a.alpha),
+        n: Number.isFinite(Number(a.n)) ? Math.max(0, Math.floor(Number(a.n))) : 0,
+        mean: Number.isFinite(Number(a.mean)) ? Number(a.mean) : 0,
+      })) : [];
+    // Миграция гарантирует полный набор рук: недостающие добавляются с нулевыми счётчиками.
+    const byAlpha = new Map(arms.map(a => [a.alpha, a]));
+    arms = ALPHA_ARMS.map(alpha => byAlpha.get(alpha) || { alpha, n: 0, mean: 0 });
+    contexts[key] = {
+      total: Number.isFinite(Number(ctx.total)) ? Math.max(0, Math.floor(Number(ctx.total))) : 0,
+      arms,
+    };
+  }
+  return contexts;
+}
+
+// Миграция сохранённого бандита: v1 (и всё ниже) → текущая версия; будущие версии — backup + чистое состояние.
+export function migrateBandit(raw) {
+  if (!raw || typeof raw !== 'object') return { bandit: initialBandit(), migrated: false, backup: null };
+  const version = Number.isFinite(Number(raw.version)) ? Number(raw.version) : 1;
+  if (version === BANDIT_VERSION) {
+    return { bandit: { version: BANDIT_VERSION, contexts: normalizeContexts(raw) }, migrated: false, backup: null };
+  }
+  if (version < BANDIT_VERSION) {
+    return { bandit: { version: BANDIT_VERSION, contexts: normalizeContexts(raw) }, migrated: true, backup: null };
+  }
+  return { bandit: initialBandit(), migrated: true, backup: raw };
+}
+
 export function loadBandit(storage) {
   if (!storage || typeof storage.getItem !== 'function') return initialBandit();
   try {
     const raw = storage.getItem(BANDIT_KEY);
     if (!raw) return initialBandit();
-    return cloneBandit(JSON.parse(raw));
+    const res = migrateBandit(JSON.parse(raw));
+    if (res.backup && typeof storage.setItem === 'function') {
+      try { storage.setItem(BANDIT_BACKUP_KEY, JSON.stringify(res.backup)); } catch { /* no-op */ }
+    }
+    return res.bandit;
   } catch { return initialBandit(); }
 }
 

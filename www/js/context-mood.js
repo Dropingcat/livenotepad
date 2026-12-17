@@ -56,9 +56,15 @@ export function stableHueShift(branchKey, range = 25) {
   return (normalized * 2 - 1) * range; // [-range, +range]
 }
 
+// Единый источник диапазона настроения: ползунок «Характер листа», градиент и акцент.
+export function moodHueRange() {
+  return { from: 145, to: 195 };
+}
+
 export function moodToOKLCH(C_tension, deltaH = 0) {
   const c = Math.min(1, Math.max(0, Number.isFinite(C_tension) ? C_tension : 0.5));
-  const hue = 145 + (195 - 145) * c + deltaH; // поток -> фокус
+  const { from, to } = moodHueRange();
+  const hue = from + (to - from) * c + deltaH; // поток -> фокус
   const chroma = 0.04 + 0.03 * c;
   const lightness = 0.72;
   return { hue, chroma, lightness, C_tension: c, deltaH };

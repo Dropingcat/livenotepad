@@ -21,7 +21,7 @@ test('renderNoteRow: null → ""', () => {
 
 test('renderNoteRow: базовый sheet без опций', () => {
   const html = renderNoteRow(note());
-  assert.equal(html, '<div class="note" data-id="n1"><div class="note-text">купить хлеб</div></div>');
+  assert.equal(html, '<div class="note" data-id="n1"><div class="note-text">купить хлеб</div><span class="note-hint" aria-hidden="true">⋮</span></div>');
 });
 
 test('renderNoteRow: completed добавляет класс', () => {
