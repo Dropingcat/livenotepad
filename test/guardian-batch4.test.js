@@ -209,7 +209,7 @@ describe('LLM-клиент · ключ, fallback, приватность', () =>
     const storage = fakeStorage();
     const payload = { role: 'cat', counts: { added: 1 } };
     let calls = 0;
-    const ok = async () => { calls++; return { ok: true, json: async () => ({ text: 'мур-мур' }) }; };
+    const ok = async () => { calls++; return { ok: true, json: async () => ({ choices: [{ message: { content: 'мур-мур' } }] }) }; };
     const r1 = await fetchGuardianReply({ payload, key: 'k', fetchImpl: ok, storage, now: NOW });
     assert.equal(r1, 'мур-мур');
     const r2 = await fetchGuardianReply({ payload, key: 'k', fetchImpl: ok, storage, now: NOW + 1000 });
@@ -221,6 +221,14 @@ describe('LLM-клиент · ключ, fallback, приватность', () =>
     assert.equal(typeof cacheKeyFor(payload), 'string');
   });
 
+  test('proxy-режим: endpoint "/" → x-guardian-key и {text}', async () => {
+    let seen = null;
+    const proxy = async (url, init) => { seen = { url, init }; return { ok: true, json: async () => ({ text: 'прокси-мур' }) }; };
+    const r = await fetchGuardianReply({ payload: { role: 'cat' }, key: 'k', fetchImpl: proxy, storage: fakeStorage(), now: NOW, endpoint: '/api/guardian/reply' });
+    assert.equal(r, 'прокси-мур');
+    assert.equal(seen.init.headers['x-guardian-key'], 'k');
+  });
+
   test('ошибки 500/битый JSON → null (fallback на шаблоны); clearCache чистит', async () => {
     const s = fakeStorage();
     const bad = async () => ({ ok: false, status: 500, json: async () => ({}) });
@@ -228,7 +236,7 @@ describe('LLM-клиент · ключ, fallback, приватность', () =>
     const junk = async () => ({ ok: true, json: async () => { throw new Error('bad'); } });
     assert.equal(await fetchGuardianReply({ payload: { c: 4 }, key: 'k', fetchImpl: junk, storage: s, now: NOW }), null);
     let calls = 0;
-    const ok = async () => { calls++; return { ok: true, json: async () => ({ text: 'привет' }) }; };
+    const ok = async () => { calls++; return { ok: true, json: async () => ({ choices: [{ message: { content: 'привет' } }] }) }; };
     await fetchGuardianReply({ payload: { c: 5 }, key: 'k', fetchImpl: ok, storage: s, now: NOW });
     clearCache(s);
     await fetchGuardianReply({ payload: { c: 5 }, key: 'k', fetchImpl: ok, storage: s, now: NOW });
