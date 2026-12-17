@@ -12,6 +12,7 @@ import { GESTURE, resolveTouchAction, resolveMouseAction, placeMenu } from './ge
 import { isDuplicateAdd } from './dedup.js';
 import { createSerialQueue } from './add-queue.js';
 import { validateImport, planImport } from './import.js';
+import { sanitizeNotes } from './sanitize.js';
 import { buildExport, validateExport, computeFileHash } from './export-format.js';
 import { promTx, applyMergePlan, readSnapshot, applyDecay } from './idb.js';
 import { extractEntities, computeCooccurrence, clusterNotes } from './entities.js';
@@ -41,6 +42,15 @@ import {
 } from './audit.js';
 import { makeEvent as makeActionEvent, typeFilterTypes, typeTagClass } from './action-log.js';
 import { UserOverrideService } from './learning-service.js';
+import { buildCalibrationText } from './calibration-report.js';
+import { createMotionWatcher, resolveFlipDuration } from './motion.js';
+import { computeLatency, bumpPostpone, stallDays } from './stats-count.js';
+import { pickPhrase, renderTemplate, pluralRu, timeOfDay, truncateNote } from './guardian-templates.js';
+import { recordReaction, loadMemory, saveMemory } from './guardian-memory.js';
+import { computeDailyDigest } from './guardian-digest.js';
+import { resolveKey, buildPayload, fetchGuardianReply } from './guardian-llm.js';
+import { GUARDIAN_KEY_B64 } from './guardian-key.js';
+import { comparePriority, markerFor } from './priority.js';
 
 export { APP_VERSION };
 
@@ -637,7 +647,72 @@ function persistGuardian(key) {
   try { if (typeof localStorage !== 'undefined') localStorage.setItem(GUARDIAN_KEY_APP, key); } catch (e) { /* no-op */ }
 }
 
-const state = typeof window !== 'undefined' ? { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), palette: loadPalette(), guardian: loadGuardian(), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: [], lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null, shortcutsActive: false } : null;
+const SALIENCE_STATS_KEY = 'livenotepad.salienceStats';
+function loadSalienceStats(storage) {
+  try {
+    if (typeof storage !== 'undefined' && typeof storage.getItem === 'function') {
+      const raw = storage.getItem(SALIENCE_STATS_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        return Array.isArray(arr) ? arr : [];
+      }
+    }
+  } catch (e) { return []; }
+  return [];
+}
+function persistSalienceStats(stats, storage) {
+  try { if (typeof storage !== 'undefined' && typeof storage.setItem === 'function') storage.setItem(SALIENCE_STATS_KEY, JSON.stringify(Array.isArray(stats) ? stats : [])); } catch (e) { /* no-op */ }
+}
+
+let lastStallEvalAt = 0;
+async function recordStallEvals(now = Date.now()) {
+  // Не чаще раза в минуту: render() горячий, а событий за сутки всё равно мало.
+  if (Number.isFinite(lastStallEvalAt) && now - lastStallEvalAt < 60000) return;
+  lastStallEvalAt = now;
+  const dayKey = new Date(now).toISOString().slice(0, 10);
+  const notes = Array.isArray(state.notes) ? state.notes : [];
+  const seen = new Set(
+    readTrainingLog(window.localStorage).map(r => r && r.clientEventId).filter(Boolean)
+  );
+  let wrote = 0;
+  for (const n of notes) {
+    if (!n || n.completedAt != null || n.deletedAt != null) continue;
+    const clientEventId = `${n.id}:stall_eval:${dayKey}`;
+    if (seen.has(clientEventId)) continue;
+    const days = stallDays(n.lastUsedAt || n.createdAt, now);
+    if (days <= 0) continue;
+    appendTrainingRecord(window.localStorage, {
+      type: 'priority_metric',
+      noteId: n.id,
+      event: 'stall_eval',
+      payload: { stallDays: days, branch: n.branch || '' },
+      clientEventId,
+      ts: now,
+    });
+    seen.add(clientEventId);
+    wrote += 1;
+    if (wrote >= 200) break; // защита от лавины при массовом импорте
+  }
+}
+
+const state = typeof window !== 'undefined' ? { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), palette: loadPalette(), guardian: loadGuardian(), guardianMemory: loadMemory(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: loadSalienceStats(window.localStorage), lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null, shortcutsActive: false } : null;
+
+// Аффорданс жестов: подсказки «⋮/шеврон» показываются первые 3 сессии, потом прячутся.
+function bumpSessionHints() {
+  try {
+    const key = 'livenotepad.sessions';
+    const n = (Number(localStorage.getItem(key)) || 0) + 1;
+    localStorage.setItem(key, String(n));
+    return n <= 3;
+  } catch (e) { return false; }
+}
+const SHOW_HINTS = typeof window !== 'undefined' ? bumpSessionHints() : false;
+if (typeof document !== 'undefined' && document.body) {
+  document.body.classList.toggle('show-hints', SHOW_HINTS);
+}
+// Движение: подписка на prefers-reduced-motion (без утечек, один слушатель).
+const motionWatcher = typeof window !== 'undefined' ? createMotionWatcher(window) : null;
+if (motionWatcher) motionWatcher.init();
 
 let sheetRenderSeq = 0;
 const addQueue = createSerialQueue();
@@ -704,9 +779,10 @@ function showCapsuleToast(count, branchKey) {
   toast(`Свернул в капсулу · ${count}`, {
     actionLabel: 'Развернуть',
     duration: windowMs,
-    onAction: () => {
+    onAction: async () => {
       clearTimeout(state.capsuleIgnoreTimer);
       state.capsuleIgnoreTimer = null;
+      const firstRect = capsuleElementFor(branchKey)?.getBoundingClientRect() ?? null;
       state.capsuleUi = toggleCapsule(state.capsuleUi, branchKey, Date.now());
       applyMlEvent(makeEvent({
         type: 'UNDO_AUTO_COLLAPSE',
@@ -714,7 +790,8 @@ function showCapsuleToast(count, branchKey) {
         result: 'ok',
         details: { sheet: branchKey, count },
       }));
-      render();
+      await render();
+      playCapsuleFlip(capsuleElementFor(branchKey), firstRect);
     },
   });
 
@@ -735,6 +812,36 @@ function showCapsuleToast(count, branchKey) {
 function generateId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
   return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+function capsuleElementFor(key) {
+  const sel = `.capsule[data-branch="${CSS.escape(String(key ?? ''))}"]`;
+  return typeof document !== 'undefined' ? document.querySelector(sel) : null;
+}
+
+function prefersReducedMotion() {
+  try {
+    return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  } catch {
+    return false;
+  }
+}
+
+function playCapsuleFlip(el, firstRect) {
+  const duration = resolveFlipDuration(prefersReducedMotion());
+  if (!el || !firstRect) return;
+  const lastRect = el.getBoundingClientRect();
+  const dx = firstRect.left - lastRect.left;
+  const dy = firstRect.top - lastRect.top;
+  if (dx === 0 && dy === 0 && duration === 0) return;
+  el.style.transition = 'none';
+  el.style.transform = `translate(${dx}px, ${dy}px)`;
+  void el.offsetHeight;
+  el.style.transition = duration > 0 ? `transform ${duration}ms ease` : 'none';
+  el.style.transform = '';
+  const clearStyles = () => { el.style.transition = ''; el.style.transform = ''; };
+  if (duration > 0) el.addEventListener('transitionend', clearStyles, { once: true });
+  else clearStyles();
 }
 
 async function addNote(text) {
@@ -787,6 +894,24 @@ async function toggleNote(id) {
   n.completedAt = completing ? now : null;
   n.reopenedAt = completing ? null : now;
   await DB.putNote(n);
+  // Счётчик латентности: единственное место, после успешной записи; лог не блокирует UI.
+  if (completing) {
+    try {
+      const dayKey = new Date(now).toISOString().slice(0, 10);
+      const clientEventId = `${n.id}:completed:${dayKey}`;
+      const log = readTrainingLog(window.localStorage);
+      if (!log.some(r => r && r.clientEventId === clientEventId)) {
+        appendTrainingRecord(window.localStorage, {
+          type: 'priority_metric',
+          noteId: n.id,
+          event: 'completed',
+          payload: { latencyMs: computeLatency(n.createdAt, now) },
+          clientEventId,
+          ts: now,
+        });
+      }
+    } catch (e) { /* лог — не критический путь */ }
+  }
   Audit.log({ ts: now, type: n.completedAt !== null ? 'COMPLETE' : 'REOPEN', source: 'ui', result: 'ok', noteId: n.id });
   const prev = state.activeSheet;
   await render();
@@ -995,6 +1120,7 @@ function checkSheetDisappear(prevActive) {
 async function render() {
   const seq = ++sheetRenderSeq;
   if (seq !== sheetRenderSeq) return;
+  await recordStallEvals();
   document.getElementById('dateTitle').textContent = 'Сегодня';
   document.getElementById('dateSub').textContent = formatDate(Date.now());
   const list = document.getElementById('list');
@@ -1042,6 +1168,7 @@ async function render() {
                 const hadCapsuleBefore = state.capsuleUi.appearedBranchKey !== null;
                         if (openCountBefore > 0) {
                           state.salienceStats = appendSalienceSample(state.salienceStats, { openCount: openCountBefore, surfacedCount: surfaced.length, t: now });
+                          persistSalienceStats(state.salienceStats, window.localStorage);
                         }
                         state.capsuleUi = trackCapsuleAppearance(state.capsuleUi, !!capsule, activeKey, now);
 
@@ -1051,30 +1178,14 @@ async function render() {
                         } else if (!hadCapsuleBefore) {
                           showCapsuleToast(capsule.count, activeKey);
                         }
-  open.sort((a,b) => {
-    const sa = DueStateCalculator.sortKey(DueStateCalculator.of(a, now));
-    const sb = DueStateCalculator.sortKey(DueStateCalculator.of(b, now));
-    if (sa !== sb) return sa - sb;
-    if (a.dueAt && b.dueAt) return a.dueAt - b.dueAt;
-    if (a.dueAt) return -1;
-    if (b.dueAt) return 1;
-    return b.createdAt - a.createdAt;
-  });
+  open.sort((a, b) => comparePriority(a, b, { now }));
   closed.sort((a,b) => b.completedAt - a.completedAt);
 
   // «Просрочено»: на главном глобальное, на листе ветки — только её
   let overdue, rest;
   if (activeKey === null) {
     const allOpen = allSheet.filter(n => n.completedAt === null);
-    allOpen.sort((a,b) => {
-      const sa = DueStateCalculator.sortKey(DueStateCalculator.of(a, now));
-      const sb = DueStateCalculator.sortKey(DueStateCalculator.of(b, now));
-      if (sa !== sb) return sa - sb;
-      if (a.dueAt && b.dueAt) return a.dueAt - b.dueAt;
-      if (a.dueAt) return -1;
-      if (b.dueAt) return 1;
-      return b.createdAt - a.createdAt;
-    });
+    allOpen.sort((a, b) => comparePriority(a, b, { now }));
     overdue = allOpen.filter(n => isOverdue(DueStateCalculator.of(n, now)));
     const overdueIds = new Set(overdue.map(n => n.id));
     rest = open.filter(n => !overdueIds.has(n.id));
@@ -1130,7 +1241,7 @@ async function render() {
               const branchColor = capsule.key && BRANCHES[capsule.key] ? `var(--branch-${capsule.key})` : 'var(--branch-none)';
               html += `<div class="capsule collapsed-group" data-branch="${capsule.key ?? ''}" style="border-left-color: ${branchColor}">`;
               html += `<div class="capsule-head">`;
-              html += `<span class="capsule-label" style="color: color-mix(in oklch, ${branchColor} 58%, #1a1a1a)">Капсула · ${capsule.key === null ? 'Без ветки' : sheetTitle(capsule.key)} · ${capsule.count}</span>`;
+              html += `<span class="capsule-label" style="color: color-mix(in oklch, ${branchColor} 58%, var(--label-mix, #1a1a1a))">Капсула · ${capsule.key === null ? 'Без ветки' : sheetTitle(capsule.key)} · ${capsule.count}</span>`;
               html += `<button class="capsule-toggle" type="button" data-action="toggle-capsule" aria-expanded="${isOpen}">${toggleLabel}<span class="chev ${isOpen ? 'open' : ''}" aria-hidden="true">›</span></button>`;
               html += `</div>`;
               if (isOpen) {
@@ -1209,10 +1320,11 @@ async function render() {
   }
   list.innerHTML = html;
   list.querySelectorAll('.capsule-toggle').forEach(capsuleToggle => {
-    capsuleToggle.onclick = (e) => {
+    capsuleToggle.onclick = async (e) => {
       e.stopPropagation();
       const capsuleEl = e.currentTarget.closest('.capsule');
       const key = capsuleEl && capsuleEl.dataset.branch ? capsuleEl.dataset.branch : null;
+      const firstRect = capsuleEl ? capsuleEl.getBoundingClientRect() : null;
       const emitUndo = shouldEmitUndo(state.capsuleUi, Date.now());
       state.capsuleUi = toggleCapsule(state.capsuleUi, key, Date.now());
       if (emitUndo && key != null) {
@@ -1222,7 +1334,8 @@ async function render() {
                 });
                 applyMlEvent(ev);
       }
-      render();
+      await render();
+      playCapsuleFlip(capsuleElementFor(key), firstRect);
     };
   });
   list.querySelectorAll('[data-action="capsule-move"]').forEach(btn => {
@@ -1256,7 +1369,14 @@ async function render() {
     let expanded = false;
     const renderBody = () => {
       const show = expanded ? overdue : overdue.slice(0, 2);
-      body.innerHTML = show.map(n => `<div class="overdue-item" data-id="${escapeHtml(n.id)}"><span class="note-text">${escapeHtml(n.text)}</span><span class="due-label">${n.dueAt ? formatDue(n.dueAt) : ''}</span></div>`).join('') + (!expanded && overdue.length > 2 ? `<div class="overdue-more" id="overdueMore">ещё ${overdue.length - 2}</div>` : '');
+      body.innerHTML = show.map(n => renderNoteRow(n, {
+        variant: 'overdue',
+        swipeBg: true,
+        showDue: false,
+        showBranch: false,
+        showPin: false,
+        formatDue: (note) => (note.dueAt ? formatDue(note.dueAt) : ''),
+      })).join('') + (!expanded && overdue.length > 2 ? `<div class="overdue-more" id="overdueMore">ещё ${overdue.length - 2}</div>` : '');
       // Жесты (тап/долгое нажатие/ПКМ) вешает attachNoteHandlers на .overdue-item тоже —
       // отдельный click-обработчик не нужен (иначе двойной toggle).
       const more = document.getElementById('overdueMore');
@@ -1298,6 +1418,10 @@ function renderNote(n, now) {
   
   const diagHtml = `<div class="note-diag"><span class="tag">branch: ${n.branch || '?'}</span><span class="tag">conf: ${(n.branchConfidence || 0).toFixed(2)}</span><span class="tag">src: ${n.branchSource || '?'}</span>${n.matchedToken ? `<span class="tag">tok: ${escapeHtml(n.matchedToken)}</span>` : ''}${n.correctionCount ? `<span class="tag">corr: ${n.correctionCount}</span>` : ''}<span class="tag">state: ${dueState}</span></div>${lifetimeHtml}`;
 
+  const marker = markerFor(n, now);
+  const markerColor = marker.overdue ? 'var(--overdue)' : `var(--branch-${n.branch || 'none'}, var(--branch-none))`;
+  const markerHtml = `<div class="note-marker ${marker.cls}" style="background:${markerColor}" role="img" aria-label="${marker.aria}"></div>`;
+
     return renderNoteRow(n, {
       variant: 'sheet',
       now,
@@ -1309,6 +1433,7 @@ function renderNote(n, now) {
       bodyWrap: true,
       dueHtml: () => dueHtml,
       diagHtml: () => diagHtml,
+      marker: markerHtml,
     });
   }
 
@@ -1482,6 +1607,9 @@ function openBranchMenu(noteId, x, y) {
       : (sleeping ? '<span class="branch-sleep">спит</span>' : '');
     return `<div class="branch-menu-item ${isCurrent?'current':''} ${sleeping?'sleeping':''}" data-branch="${k}"><div class="branch-menu-swatch" style="${branchStyle(k)}"></div><span>${BRANCHES[k].name}</span>${tail}</div>`;
   }).join('') + `<div class="branch-menu-item clear" data-branch="">× Убрать ветку</div>`
+    + `<div class="branch-menu-item" data-importance="2"><span class="branch-menu-swatch" style="background: var(--overdue); display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--bg)">↑↑</span><span>Срочно</span></div>`
+    + `<div class="branch-menu-item" data-importance="1"><span class="branch-menu-swatch" style="background: var(--due); display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--bg)">↑</span><span>Важно</span></div>`
+    + `<div class="branch-menu-item clear" data-importance="0"><span class="branch-menu-swatch" style="background: var(--muted); display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--bg)">·</span><span>Обычное</span></div>`
     + `<div class="branch-menu-item clear danger" data-action="delete"><span class="branch-menu-swatch" style="background: var(--overdue); display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--bg)">🗑</span><span>Удалить</span></div>`;
   menu.classList.add('visible');
   suppressMenuClickUntil = Date.now() + 150;
@@ -1505,6 +1633,14 @@ function openBranchMenu(noteId, x, y) {
               (async () => { await shareText(note.text); })();
               return;
             }
+      const imp = item.dataset.importance;
+      if (imp !== undefined) {
+        menu.classList.remove('visible');
+        note.importance = Number(imp);
+        DB.putNote(note).then(() => render());
+        Audit.log({ ts: Date.now(), type: 'SET_IMPORTANCE', source: 'ui', result: 'ok', noteId: note.id, details: { importance: Number(imp) } });
+        return;
+      }
       if (item.dataset.action === 'delete') {
         menu.classList.remove('visible');
         Audit.log({ type: 'UI', source: 'ui', result: 'ok', noteId: note.id, details: { action: 'menuDelete' } });
@@ -1550,8 +1686,27 @@ function startEdit(id) {
     if (done) return;
     done = true;
     if (save) {
-      const updated = applyTextEdit(note, ta.value, Date.now());
+      const now = Date.now();
+      const updated = applyTextEdit(note, ta.value, now);
       if (updated) {
+        const oldDue = note.dueAt;
+        const newDue = updated.dueAt;
+        if (newDue && oldDue && Number(newDue) > Number(oldDue)) {
+          updated.postponeCount = bumpPostpone(note.postponeCount);
+          const dayKey = new Date(now).toISOString().slice(0, 10);
+          const clientEventId = `${note.id}:postpone:${dayKey}`;
+          const log = readTrainingLog(window.localStorage);
+          if (!log.some(r => r && r.clientEventId === clientEventId)) {
+            appendTrainingRecord(window.localStorage, {
+              type: 'priority_metric',
+              noteId: note.id,
+              event: 'postpone',
+              payload: { fromDueAt: oldDue, toDueAt: newDue, postponeCount: updated.postponeCount },
+              clientEventId,
+              ts: now,
+            });
+          }
+        }
         await DB.putNote(updated);
         Audit.log({ ts: Date.now(), type: 'EDIT', source: 'ui', result: 'ok', noteId: note.id, text: truncateText(updated.text) });
         await loadNotes();
@@ -1587,18 +1742,42 @@ function showGirl() {
   const name = document.getElementById('girlName');
   if (avatar) { avatar.textContent = guardian.emoji; avatar.style.background = `linear-gradient(135deg, ${guardian.tint}, ${guardian.tint}cc)`; }
   if (name) name.textContent = guardian.name;
-  document.getElementById('girlPhrase').textContent = PHRASES[Math.floor(Math.random() * PHRASES.length)];
+  const now = Date.now();
+  const digest = computeDailyDigest(state.notes, { now });
+  const branch = digest.topBranch || '';
+  const count = digest.added;
+  const noteText = (state.pendingDelete && state.notes.find(n => n.id === state.pendingDelete))?.text || '';
+  const shownHistory = (state.guardianMemory.reactions || [])
+    .filter(r => r && r.type === 'shown' && r.phraseId)
+    .slice(-2)
+    .map(r => r.phraseId);
+  const tpl = pickPhrase({ role: state.guardian, rng: Math.random, history: shownHistory, favorites: state.guardianMemory.favorites || [] });
+  const phrase = renderTemplate(tpl, { branch, count, plural: pluralRu(count), time: timeOfDay(now), note: truncateNote(noteText) });
+  document.getElementById('girlPhrase').textContent = phrase;
+  state.guardianMemory = recordReaction(state.guardianMemory, { type: 'shown', phraseId: tpl, ts: now });
+  saveMemory(window.localStorage, state.guardianMemory);
   girl.classList.add('visible');
   const bar = document.getElementById('girlBar');
   bar.style.transition = 'none'; bar.style.width = '100%';
   requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = 'width 3.5s linear'; bar.style.width = '0%'; }));
   clearTimeout(state.girlTimer);
-  state.girlTimer = setTimeout(hideGirl, 3700);
+  state.girlTimer = setTimeout(() => hideGirl('dismissed'), 3700);
+  const key = resolveKey(null, GUARDIAN_KEY_B64);
+  if (key !== null && navigator.onLine !== false) {
+    const payload = buildPayload({ role: state.guardian, digest, time: timeOfDay(now), locale: 'ru' });
+    fetchGuardianReply({ payload, key, fetchImpl: fetch, storage: window.localStorage, offline: navigator.onLine === false })
+      .then(text => { if (text) document.getElementById('girlPhrase').textContent = text; })
+      .catch(() => {});
+  }
 }
-function hideGirl() {
+function hideGirl(reason) {
   document.getElementById('girl').classList.remove('visible');
   state.pendingDelete = null;
   clearTimeout(state.girlTimer);
+  if (reason === 'dismissed') {
+    state.guardianMemory = recordReaction(state.guardianMemory, { type: 'dismissed', phraseId: null, ts: Date.now() });
+    saveMemory(window.localStorage, state.guardianMemory);
+  }
 }
 
 let inputDebounce = null;
@@ -1661,7 +1840,11 @@ typeof document !== 'undefined' && document.getElementById('settingsBtn').addEve
   }
 });
 
-typeof document !== 'undefined' && document.getElementById('girlUndo').addEventListener('click', undoDelete);
+typeof document !== 'undefined' && document.getElementById('girlUndo').addEventListener('click', () => {
+  state.guardianMemory = recordReaction(state.guardianMemory, { type: 'accepted', phraseId: null, ts: Date.now() });
+  saveMemory(window.localStorage, state.guardianMemory);
+  undoDelete();
+});
 typeof document !== 'undefined' && document.getElementById('girl').addEventListener('click', e => { if (e.target.id !== 'girlUndo') undoDelete(); });
 
 let toastTimer = null;
@@ -1798,6 +1981,7 @@ const Monitor = (() => {
           <div class="ml-row"><span>θ surface</span><b>${fmt(data.config.thetaSurface, 2)}</b></div>
           <div class="ml-row"><span>α</span><b>${fmt(data.config.alpha, 2)}</b></div>
         <div class="ml-row"><span>Калибровка</span><b>${calCount === 0 ? 'без изменений' : `${calCount} правк.`}</b></div>
+        <div class="ml-row"><span>Калибровка · детали</span><b style="font-weight:400;font-size:11px;white-space:normal;line-height:1.35">${buildCalibrationText({ config: state.mlConfig, salienceStats: state.salienceStats, mlHistory: state.mlHistory })}</b></div>
           <div class="ml-row"><span>Обучение · записей</span><b>${train.total}</b></div>
           <div class="ml-row"><span>Средняя награда</span><b>${train.avgReward.toFixed(3)}</b></div>
           <div class="ml-row"><span>Средняя α</span><b>${train.avgAlpha.toFixed(3)}</b></div>
@@ -2249,7 +2433,7 @@ const Monitor = (() => {
             return;
           }
           const plan = {
-            notes: importContent.notes || [],
+            notes: sanitizeNotes(importContent.notes || [], { branchKeys: BRANCH_KEYS }),
             word_evidence: importContent.word_evidence || [],
             word_meta: importContent.word_meta || [],
             training_log: importContent.training_log || []
@@ -2896,12 +3080,15 @@ if (typeof window !== 'undefined') {
                     safeAreaBottom: insets.bottom,
                   },
                   {
-                    onBack: () => {
+                    onBack: async () => {
                       // APK: hardware back → закрыть монитор / капсулу / выйти
                       if (state.diagMode) { state.diagMode = false; render(); return; }
                       if (state.capsuleUi.open) {
+                        const firstRect = capsuleElementFor(state.activeSheet)?.getBoundingClientRect() ?? null;
                         state.capsuleUi = toggleCapsule(state.capsuleUi, state.activeSheet, Date.now());
-                        render(); return;
+                        await render();
+                        playCapsuleFlip(capsuleElementFor(state.activeSheet), firstRect);
+                        return;
                       }
                       // дальше — стандартное поведение (history.back или Capacitor exit)
                     },
@@ -2937,7 +3124,7 @@ if (typeof window !== 'undefined') {
                           host: window.__DOM_HOST__ ?? undefined,
                         },
                         {
-                          [SHORTCUT_ACTIONS.ESCAPE]: () => {
+                          [SHORTCUT_ACTIONS.ESCAPE]: async () => {
                             const menu = document.getElementById('branchMenu');
                             if (menu?.classList.contains('visible')) {
                               menu.classList.remove('visible');
@@ -2945,8 +3132,10 @@ if (typeof window !== 'undefined') {
                             }
                             if (state.diagMode) { state.diagMode = false; render(); return; }
                             if (state.capsuleUi.open) {
+                              const firstRect = capsuleElementFor(state.activeSheet)?.getBoundingClientRect() ?? null;
                               state.capsuleUi = toggleCapsule(state.capsuleUi, state.activeSheet, Date.now());
-                              render();
+                              await render();
+                              playCapsuleFlip(capsuleElementFor(state.activeSheet), firstRect);
                             }
                           },
                           [SHORTCUT_ACTIONS.UNDO]: () => {
