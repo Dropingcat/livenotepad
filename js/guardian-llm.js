@@ -111,7 +111,9 @@ export function buildCloudRequest(payload, key) {
   };
   return {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+    // content-type намеренно safelisted: облако в preflight разрешает только Authorization/X-Title,
+    // с application/json браузер режет запрос («Failed to fetch»), с text/plain — 200 (проверено живьём).
+    headers: { 'content-type': 'text/plain;charset=UTF-8', authorization: `Bearer ${key}` },
     body: JSON.stringify({
       model: CLOUD_MODEL,
       messages: [
