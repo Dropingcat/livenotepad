@@ -27,6 +27,8 @@ function envKey() {
 
 step('1. sync-version');
 run('node scripts/sync-version.mjs .');
+step('1b. docgen (авто-инвентарь модулей в ARCHITECTURE)');
+run('node scripts/docgen.mjs .');
 
 if (!skipTests) {
   step('2. приёмочные наборы');
