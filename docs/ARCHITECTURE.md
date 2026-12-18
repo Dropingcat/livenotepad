@@ -139,7 +139,7 @@ www/js/export-format.js формат экспорта
 - `mergeAll` переписывает все строки (O(n), узкое окно lost update) — TD-DEV-5.
 - Fake-транзакция не доказывает реальный rollback IndexedDB — TD-DEV-7.
 - `renderLogs` без typeof-гардов на числовые поля — TD-DEV-4.
-- LAN HTTP (`192.168.1.100:8080`) — не secure context: нет `crypto.subtle`/`randomUUID`; нужен JS-fallback SHA-256 (002b) или HTTPS (Pages/M6).
+- LAN HTTP (`<IP-компьютера>:8080`) — не secure context: нет `crypto.subtle`/`randomUUID`; нужен JS-fallback SHA-256 (002b) или HTTPS (Pages/M6).
 - Старые сборки до AUD-002a на файле формата 4 стирают базу (F-1); откат — только снапшот/бэкап.
 
 ## 10. Контекст (M4-001)
