@@ -1,5 +1,9 @@
 # Изменения
 
+## 2026-12-18 — v0.62: title/footer в index.html синхронизируются
+- `scripts/sync-version.mjs` теперь пишет display-версию в `<title>` и `<footer id="footer">` — раньше они дрейфовали (v0.54 при v0.61).
+- Bump 0.6.1 → 0.6.2 (v0.62), package-lock выровнен.
+
 ## 2026-12-18 — v0.61: деплой пакета №4 + приватность публичных доков
 - Bump 0.6.0 → 0.6.1 (display v0.61): sync-version и docgen в релизном гейте.
 - Санитизация: LAN-адрес → `http://<IP-компьютера>:8080`, имя Wi-Fi и подсеть убраны; локальные пути (`C:\Users\...`, путь скрипта) вычищены из README, `docs/PREVIEW.md`, `docs/GETTING_STARTED.md`, `docs/PWA.md`, `docs/PROBLEMS_REGISTER.md` и архивных dispatch-логов; `scripts/release.mjs` и `scripts/llm-live-check.mjs` берут `.env` через `os.homedir()` / `HERMES_PROFILE_ENV`.

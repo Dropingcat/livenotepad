@@ -45,4 +45,13 @@ const block = `const ASSETS = [\n${dedup.map(p => `  '${p}',`).join('\n')}\n];`;
 sw = sw.replace(assetsMatch[0], block);
 fs.writeFileSync(swPath, sw);
 
+// index.html: <title> и футер держат display-форму (иначе дрейфуют: v0.54 при v0.61).
+const indexPath = path.join(root, 'www', 'index.html');
+if (fs.existsSync(indexPath)) {
+  let html = fs.readFileSync(indexPath, 'utf8');
+  html = html.replace(/(<title>[^<]*?·\s*)v\d+\.\d+/, `$1${display}`);
+  html = html.replace(/(<footer id="footer">[^<]*?·\s*)v\d+\.\d+/, `$1${display}`);
+  fs.writeFileSync(indexPath, html);
+}
+
 console.log(`SYNC_OK|version=${pkg.version}|display=${display}|js=${jsFiles.length}`);

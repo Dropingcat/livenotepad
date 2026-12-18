@@ -42,4 +42,11 @@ describe('Версии · единый источник', () => {
   test('D-02: ASSETS покрывает все модули www/js и только их', () => {
     assert.deepEqual(assets, jsFiles, 'состав ASSETS должен совпадать с www/js');
   });
+
+  test('D-05: index.html title и футер держат display(package.version)', () => {
+    const html = readFileSync(path.join(root, 'www/index.html'), 'utf8');
+    const disp = displayForm(pkg.version);
+    assert.match(html, new RegExp(`<title>[^<]*·\\s*${disp}</title>`), 'title');
+    assert.match(html, new RegExp(`<footer id="footer">[^<]*·\\s*${disp}</footer>`), 'footer');
+  });
 });
