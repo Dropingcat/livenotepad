@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { computeSheets, countHiddenBySheet, sheetBarCountDot } from '../www/js/sheets.js';
-import { displayForm } from '../scripts/sync-version.mjs';
+import { displayForm } from '../scripts/version-lib.mjs';
 
 const pkgVersion = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')).version;
 

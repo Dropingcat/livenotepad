@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { displayForm } from '../scripts/sync-version.mjs';
+import { displayForm } from '../scripts/version-lib.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const wwwDir = join(root, 'www');

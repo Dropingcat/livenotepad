@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
-import { displayForm } from '../scripts/sync-version.mjs';
+import { displayForm } from '../scripts/version-lib.mjs';
 
 const root = path.resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));

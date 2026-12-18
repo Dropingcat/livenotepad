@@ -4,21 +4,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function displayForm(version) {
-  const parts = String(version).trim().split('.');
-  if (parts.length !== 3 || parts.some(p => !/^\d+$/.test(p))) {
-    throw new Error(`Неверная semver-версия: ${version}`);
-  }
-  const [maj, min, pat] = parts;
-  if (pat.length > 1) {
-    throw new Error(`display-форма неоднозначна для патча «${pat}» (0.5.10 столкнётся с 0.51.0) — используйте однозначный патч`);
-  }
-  return `v${maj}.${min}${pat}`;
-}
+export { displayForm } from './version-lib.mjs';
+import { displayForm as displayFormImpl } from './version-lib.mjs';
 
 const root = path.resolve(process.argv[2] || '.');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-const display = displayForm(pkg.version);
+const display = displayFormImpl(pkg.version);
 
 const constantsPath = path.join(root, 'www', 'js', 'constants.js');
 let constants = fs.readFileSync(constantsPath, 'utf8');
