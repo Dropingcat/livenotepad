@@ -243,3 +243,44 @@ describe('LLM-клиент · ключ, fallback, приватность', () =>
     assert.equal(calls, 2, 'после clearCache кэш пуст');
   });
 });
+
+// ── Регресс по независимому ревью (2026-12-18) ──────────────────────────────
+describe('Регресс по ревью: LLM-клиент и шаблоны', () => {
+  test('R-A1 поздний ответ после таймаута не пишет кэш', async () => {
+    const storage = fakeStorage();
+    const payload = { role: 'cat', counts: { added: 9 } };
+    let resolveFetch;
+    const late = () => new Promise((res) => { resolveFetch = res; });
+    const p = fetchGuardianReply({ payload, key: 'k', fetchImpl: late, storage, now: NOW, timeoutMs: 10 });
+    await new Promise(r => setTimeout(r, 25));
+    resolveFetch({ ok: true, json: async () => ({ choices: [{ message: { content: 'поздний' } }] }) });
+    assert.equal(await p, null, 'таймаут вернул null');
+    await new Promise(r => setTimeout(r, 10));
+    const cache = JSON.parse(storage.getItem('livenotepad.guardianLlmCache') || '{}');
+    assert.ok(!cache[cacheKeyFor(payload)], 'кэш не записан после таймаута');
+  });
+
+  test('R-B1 truncateNote: многоточие внутри лимита 40', () => {
+    const t = truncateNote('a'.repeat(80));
+    assert.ok(t.length <= 40, `len=${t.length}`);
+    assert.ok(t.endsWith('…'), 'многоточие на месте');
+  });
+
+  test('R-B3 renderTemplate: NaN и Infinity не попадают в вывод', () => {
+    const out = renderTemplate('{count} заметок, {x}', { count: NaN, x: Infinity });
+    assert.ok(!/NaN|Infinity/.test(out), out);
+  });
+
+  test('R-B4 recordReaction не отдаёт ссылку на favorites', () => {
+    const m0 = addFavorite(emptyMemory(), 'фраза');
+    const m1 = recordReaction(m0, { type: 'shown', phraseId: 'p', ts: 1 });
+    m1.favorites.push('внешняя мутация');
+    assert.equal(m0.favorites.length, 1, 'исходная память не изменилась');
+  });
+
+  test('R-B5 loadMemory: JSON-массив → пустая память', () => {
+    const s = { getItem: () => '[]', setItem() {} };
+    assert.deepEqual(loadMemory(s), emptyMemory());
+  });
+});
+

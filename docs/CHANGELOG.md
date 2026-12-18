@@ -1,5 +1,10 @@
 # Изменения
 
+## 2026-12-18 — guardian-batch4-verify: независимое ревью пакета №4
+- Два ревью на `cloudru/GigaChat/GigaChat-4-708B-A41` (A — LLM-клиент; B1/B2 — шаблоны, память, дайджест); 8 находок: 5 принято, 3 отклонены с причиной (`review-a.md`, `review-b.md` в архиве change).
+- Исправлено: поздняя запись кэша после таймаута (флаг `settled`), `…` сверх лимита 40 в `truncateNote`, `NaN`/`Infinity` в `renderTemplate`, ссылка на `favorites` в `recordReaction`.
+- Регресс +5 тестов: guardian-наборы 51/51; полный прогон 903 теста — 865 pass / 38 fail, те же 38 посторонних падений, что и до правок (baseline 898/860/38).
+
 ## 2026-12-16 — docs-refresh: v0.6.0 (features)
 - Версия 0.5.4 → 0.6.0: хранитель ML (шаблоны/память/дайджест/LLM-клиент, режимы cloud|proxy), палитры (5 токенов --surface/--text/--border/--label-mix/--mood-from/--mood-to/--flip-ms), приоритет+маркеры (.note-marker m0–m3), счётчики (stats-count/postpone/stall_eval), движение/FLIP (resolveFlipDuration 200 мс), контраст-хелпер (test/helpers/contrast.js, 5 палитр × 5 веток ≥3:1), санитайзер импорта (sanitize.js), единый источник версии (sync-version.mjs + version-sync.test.js D-01..D-04).
 - v0.54 (2026-12-13): fix(audit) pending/дедуп/lost (TD-DEV-10/11), токен рендера monitor+лист (TD-DEV-3), числовые text/branch/from/to в training_log (TD-DEV-4), R-1 цепь fallback→export, docs регистр TD-DEV-3/4/10/11/28. 673/673.
