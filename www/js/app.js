@@ -1734,6 +1734,38 @@ typeof document !== 'undefined' && document.addEventListener('click', e => {
 }, true);
 
 const PHRASES = ['Оно сейчас пропадёт…', 'Сочно? Ещё три секунды…', 'Уйдёт. Уверен?', 'Подожди, можно вернуть…', 'Уношу? Ну ладно…'];
+function renderGuardianHome() {
+  const home = typeof document !== 'undefined' ? document.getElementById('guardianHome') : null;
+  if (!home) return;
+  const on = state.guardian !== 'off';
+  home.hidden = !on;
+  const g = GUARDIANS[state.guardian] || GUARDIANS.listik;
+  const av = document.getElementById('guardianHomeAvatar');
+  if (av) av.textContent = g.emoji;
+  home.style.background = on ? `linear-gradient(135deg, ${g.tint}33, ${g.tint}11)` : '';
+  const girlEl = document.getElementById('girl');
+  home.setAttribute('aria-pressed', girlEl && girlEl.classList.contains('visible') ? 'true' : 'false');
+  home.setAttribute('aria-label', on ? `Хранитель: ${g.name} — позвать` : 'Хранитель выключен');
+}
+
+let guardianPrefetchTimer = null;
+function scheduleGuardianPrefetch(delayMs = 6000) {
+  const key = resolveKey(null, GUARDIAN_KEY_B64);
+  if (key === null || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+  clearTimeout(guardianPrefetchTimer);
+  guardianPrefetchTimer = setTimeout(() => {
+    try {
+      const now = Date.now();
+      const digest = computeDailyDigest(state.notes, { now });
+      const branchKey = digest.topBranch || '';
+      const branch = branchKey ? (BRANCHES[branchKey]?.name || branchKey) : '';
+      const labeledBranches = Object.fromEntries(Object.entries(digest.byBranch || {}).map(([k, v]) => [BRANCHES[k]?.name || k, v]));
+      const payload = buildPayload({ role: state.guardian, digest: { ...digest, topBranch: branch || null, byBranch: labeledBranches }, time: timeOfDay(now), locale: 'ru' });
+      fetchGuardianReply({ payload, key, fetchImpl: fetch, storage: window.localStorage, offline: navigator.onLine === false }).catch(() => {});
+    } catch (e) { /* prefetch не должен ломать UI */ }
+  }, Math.max(0, delayMs));
+}
+
 function showGirl() {
   if (state.guardian === 'off') return;
   const guardian = GUARDIANS[state.guardian] || GUARDIANS.listik;
@@ -1759,6 +1791,7 @@ function showGirl() {
   state.guardianMemory = recordReaction(state.guardianMemory, { type: 'shown', phraseId: tpl, ts: now });
   saveMemory(window.localStorage, state.guardianMemory);
   girl.classList.add('visible');
+  renderGuardianHome();
   const bar = document.getElementById('girlBar');
   bar.style.transition = 'none'; bar.style.width = '100%';
   requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = 'width 3.5s linear'; bar.style.width = '0%'; }));
@@ -1785,6 +1818,7 @@ function showGirl() {
 }
 function hideGirl(reason) {
   document.getElementById('girl').classList.remove('visible');
+  renderGuardianHome();
   const th = document.getElementById('girlThinking');
   if (th) th.hidden = true;
   state.pendingDelete = null;
@@ -1793,6 +1827,7 @@ function hideGirl(reason) {
     state.guardianMemory = recordReaction(state.guardianMemory, { type: 'dismissed', phraseId: null, ts: Date.now() });
     saveMemory(window.localStorage, state.guardianMemory);
   }
+  scheduleGuardianPrefetch();
 }
 
 let inputDebounce = null;
@@ -1853,6 +1888,22 @@ typeof document !== 'undefined' && document.getElementById('settingsBtn').addEve
   } else {
     document.getElementById('footer').textContent = `Живой блокнот · v0.4 · ${state.diagTapCount}/${TUNING.DIAGNOSTIC_TAPS_REQUIRED} тапов`;
   }
+});
+
+
+typeof document !== 'undefined' && (document.readyState === 'loading'
+  ? document.addEventListener('DOMContentLoaded', () => { renderGuardianHome(); scheduleGuardianPrefetch(8000); }, { once: true })
+  : (renderGuardianHome(), scheduleGuardianPrefetch(8000)));
+
+typeof document !== 'undefined' && document.getElementById('guardianHome')?.addEventListener('click', () => {
+  const girl = document.getElementById('girl');
+  if (girl.classList.contains('visible')) hideGirl('dismissed');
+  else showGirl();
+});
+typeof document !== 'undefined' && document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const girl = document.getElementById('girl');
+  if (girl && girl.classList.contains('visible')) hideGirl('dismissed');
 });
 
 typeof document !== 'undefined' && document.getElementById('girlUndo').addEventListener('click', () => {

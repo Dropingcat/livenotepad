@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<title>Живой блокнот · v0.65</title>
+<title>Живой блокнот · v0.66</title>
 <style>:root{--splash-background:#fafaf7}
 .note.focused{outline:2px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));outline-offset:2px;border-radius:6px;}</style>
 <link rel="stylesheet" href="./css/platform.css">
@@ -239,7 +239,13 @@ body.show-hints .note-hint { display: block; }
 .note-trash-hint { font-size: 10px; color: var(--muted); font-family: monospace; }
 .note-restore { background: none; border: 1px solid var(--line); border-radius: 10px; padding: 2px 10px; font-size: 11px; color: var(--ink); cursor: pointer; font-family: inherit; }
 .note-restore:hover { border-color: var(--accent); }
-.girl { position: fixed; bottom: 20px; right: 20px; width: 240px; background: var(--card, var(--bg)); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); display: flex; gap: 10px; align-items: flex-start; opacity: 0; transform: translateY(20px) scale(0.9); transition: opacity 0.18s, transform 0.18s; pointer-events: none; z-index: 100; }
+.guardian-home { position: fixed; bottom: 20px; right: 20px; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: var(--card, var(--bg)); box-shadow: 0 6px 18px rgba(0,0,0,0.18); display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer; z-index: 99; transition: transform .16s ease, box-shadow .16s ease; animation: guardian-bob 2.6s ease-in-out infinite; }
+.guardian-home:hover { transform: translateY(-2px) scale(1.04); }
+.guardian-home:focus-visible { outline: 2px solid var(--due); outline-offset: 3px; }
+.guardian-home[hidden] { display: none; }
+.guardian-home[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--due); }
+@media (prefers-reduced-motion: reduce) { .guardian-home { animation: none; } }
+.girl { position: fixed; bottom: 78px; right: 20px; width: 240px; background: var(--card, var(--bg)); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); display: flex; gap: 10px; align-items: flex-start; opacity: 0; transform: translateY(20px) scale(0.9); transition: opacity 0.18s, transform 0.18s; pointer-events: none; z-index: 100; }
 .girl.visible { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
 .girl-avatar { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: linear-gradient(135deg, #FFCC80, #FFB74D); display: flex; align-items: center; justify-content: center; font-size: 24px; position: relative; }
 .girl-avatar::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 1.5px dashed #FFCC80; animation: spin 8s linear infinite; }
@@ -402,8 +408,12 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
     <div class="sheet-title" id="sheetTitle" aria-live="polite"></div>
     <button class="sheet-arrow" id="sheetNext" type="button" aria-label="Следующий лист">›</button>
   </nav>
-  <footer id="footer">Живой блокнот · v0.65</footer>
+  <footer id="footer">Живой блокнот · v0.66</footer>
 </div>
+
+<button class="guardian-home" id="guardianHome" aria-label="Хранитель: позвать" title="Хранитель">
+  <span id="guardianHomeAvatar">🌿</span>
+</button>
 
 <div class="girl" id="girl">
   <div class="girl-avatar" id="girlAvatar">🌿</div>

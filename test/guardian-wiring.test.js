@@ -29,4 +29,16 @@ describe('Проводка хранителя (приёмка оркестрат
     assert.ok(app.includes('recordReaction'), 'запись реакций');
     assert.ok(app.includes('loadMemory'), 'загрузка памяти');
   });
+
+  test('W-04 домик хранителя: кнопка в разметке, клик/Esc и состояние в app.js', () => {
+    const html = readFileSync(new URL('../www/index.html', import.meta.url), 'utf8');
+    assert.match(html, /id="guardianHome"/, 'кнопка домика');
+    assert.match(html, /aria-label="Хранитель/, 'aria-label домика');
+    assert.match(html, /class="guardian-home"/, 'класс домика');
+    assert.ok(app.includes('renderGuardianHome'), 'рендер домика');
+    assert.ok(app.includes("getElementById('guardianHome')"), 'обработчик домика');
+    assert.ok(app.includes("e.key !== 'Escape'"), 'Esc закрывает пузырёк');
+    assert.match(html, /\.guardian-home[^}]*position: fixed/, 'домик закреплён');
+    assert.ok(app.includes('scheduleGuardianPrefetch'), 'prefetch реплик');
+  });
 });
