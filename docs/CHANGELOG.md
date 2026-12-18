@@ -1,5 +1,26 @@
 # Изменения
 
+## 2026-12-18 — v0.62: title/footer в index.html синхронизируются
+- `scripts/sync-version.mjs` теперь пишет display-версию в `<title>` и `<footer id="footer">` — раньше они дрейфовали (v0.54 при v0.61).
+- Bump 0.6.1 → 0.6.2 (v0.62), package-lock выровнен.
+
+## 2026-12-18 — v0.61: деплой пакета №4 + приватность публичных доков
+- Bump 0.6.0 → 0.6.1 (display v0.61): sync-version и docgen в релизном гейте.
+- Санитизация: LAN-адрес → `http://<IP-компьютера>:8080`, имя Wi-Fi и подсеть убраны; локальные пути (`C:\Users\...`, путь скрипта) вычищены из README, `docs/PREVIEW.md`, `docs/GETTING_STARTED.md`, `docs/PWA.md`, `docs/PROBLEMS_REGISTER.md` и архивных dispatch-логов; `scripts/release.mjs` и `scripts/llm-live-check.mjs` берут `.env` через `os.homedir()` / `HERMES_PROFILE_ENV`.
+- Гейт: шаг очистки gh-pages — `.runs`, `node_modules`, `android`, `dist`, `extension`, `test-*.log`, `deepseek_html_*.html`, html с кириллицей в имени; `.github`/`.gitignore` сохраняются.
+
+## 2026-12-18 — guardian-batch4-verify: независимое ревью пакета №4
+- Два ревью на `cloudru/GigaChat/GigaChat-4-708B-A41` (A — LLM-клиент; B1/B2 — шаблоны, память, дайджест); 8 находок: 5 принято, 3 отклонены с причиной (`review-a.md`, `review-b.md` в архиве change).
+- Исправлено: поздняя запись кэша после таймаута (флаг `settled`), `…` сверх лимита 40 в `truncateNote`, `NaN`/`Infinity` в `renderTemplate`, ссылка на `favorites` в `recordReaction`.
+- Регресс +5 тестов: guardian-наборы 51/51; полный прогон 903 теста — 865 pass / 38 fail, те же 38 посторонних падений, что и до правок (baseline 898/860/38).
+
+## 2026-12-16 — docs-refresh: v0.6.0 (features)
+- Версия 0.5.4 → 0.6.0: хранитель ML (шаблоны/память/дайджест/LLM-клиент, режимы cloud|proxy), палитры (5 токенов --surface/--text/--border/--label-mix/--mood-from/--mood-to/--flip-ms), приоритет+маркеры (.note-marker m0–m3), счётчики (stats-count/postpone/stall_eval), движение/FLIP (resolveFlipDuration 200 мс), контраст-хелпер (test/helpers/contrast.js, 5 палитр × 5 веток ≥3:1), санитайзер импорта (sanitize.js), единый источник версии (sync-version.mjs + version-sync.test.js D-01..D-04).
+- v0.54 (2026-12-13): fix(audit) pending/дедуп/lost (TD-DEV-10/11), токен рендера monitor+лист (TD-DEV-3), числовые text/branch/from/to в training_log (TD-DEV-4), R-1 цепь fallback→export, docs регистр TD-DEV-3/4/10/11/28. 673/673.
+- v0.53 (2026-12-12): docs-consistency + version-sync гейт; 52 модуля в ARCHITECTURE.md.
+- v0.52 (2026-12-11): guardian-templates/memory/digest/llm модули (проводка в app.js — T1), приоритет comparePriority/markerFor (T2), stats-count wiring (T3), FLIP капсулы + контраст-матрица (T4).
+- v0.51 (2026-12-10): sync-version.mjs displayForm (однозначный патч), APP_VERSION/CACHE из package.json.
+
 ## 2026-12-08 — feat(control-shortcuts): DL-008 shortcuts.js (клавиатурный слой), v0.50 (0637ff0)
 - `www/js/shortcuts.js` (новый): `SHORTCUT_ACTIONS`, `isEditableTarget`, `resolveShortcut(profile,event,context)` (чистая резолюция; editable — только Escape, Ctrl+Z/стрелки нативные; Ctrl+Shift+Z null; UNDO/Esc/↑/↓/n/Ctrl+M/?), `installShortcuts(env,handlers,getContext)→{active,uninstall}` (touch→active:false без listener).
 - Интеграция index.html: импорт + `focusNoteByDelta` + `installShortcuts` единой точкой после `installControlSystem` (Esc: branchMenu.visible → diagMode → капсула; UNDO точка window.__undo; ↑/↓ фокус .note.focused scrollIntoView nearest; NEW_NOTE #input/textarea; TOGGLE_MONITOR diagMode; HELP toast), `state.shortcutsActive`, CSS `.note.focused`.

@@ -1,5 +1,5 @@
 import { BRANCHES, BRANCH_KEYS, TUNING } from './constants.js';
-import { computeCollapseThreshold } from './sheet-policy.js';
+import { computeCollapseThreshold, partitionNotes } from './sheet-policy.js';
 
 export const SHEET_MAIN = null;
 
@@ -62,6 +62,22 @@ export function isOnSheet(note, sheetKey, overflow) {
 export function filterBySheet(notes, sheetKey, overflow) {
   const set = overflow instanceof Set ? overflow : new Set(overflow);
   return notes.filter(n => isOnSheet(n, sheetKey, set));
+}
+
+export function countHiddenBySheet(notes, sheets, opts = {}) {
+  const overflow = new Set(overflowKeys(sheets));
+  const counts = new Map();
+  for (const s of sheets) {
+    const onSheet = filterBySheet(notes, s.key, overflow).filter(isActiveNote);
+    const { hidden } = partitionNotes(onSheet, opts);
+    counts.set(s.key, hidden.length);
+  }
+  return counts;
+}
+
+export function sheetBarCountDot(hiddenCount) {
+  if (!(hiddenCount > 0)) return '';
+  return `<span class="count-dot" aria-hidden="true">${hiddenCount}</span>`;
 }
 
 export function resolveActiveSheet(sheets, activeKey) {

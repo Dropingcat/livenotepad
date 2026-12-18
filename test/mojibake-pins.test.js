@@ -69,3 +69,20 @@ test('mojibake-pins: repairLegacyMojibake exported + self-consistent predicate +
 test('mojibake-pins: isPlatform count stays 0 in app.js', () => {
   assert.equal((src.match(/isPlatform/g) || []).length, 0, 'no isPlatform in core');
 });
+
+test('mojibake-pins: repairLegacyMojibake round-trips the emoji-class damage (index.html line 314 symptom)', async () => {
+  const mod = await import(new URL('www/js/app.js', new URL('..', import.meta.url)).href);
+  assert.equal(typeof mod.repairLegacyMojibake, 'function', 'repairLegacyMojibake exported');
+  assert.equal(mod.repairLegacyMojibake('рџ“Љ'), '📊', 'emoji-class damage round-trips to the emoji');
+  assert.equal(mod.repairLegacyMojibake('рџ“Љ'), '📊', 'idempotent after repair');
+  assert.equal(mod.repairLegacyMojibake('купить молока'), 'купить молока', 'clean text unchanged');
+});
+
+test('mojibake-pins: index.html source has zero lines where repairLegacyMojibake(line) !== line', async () => {
+  const mod = await import(new URL('www/js/app.js', new URL('..', import.meta.url)).href);
+  const htmlSrc = readFileSync(join(process.cwd(), 'www', 'index.html'), 'utf8').replace(/\r/g, '');
+  const htmlLines = htmlSrc.split('\n');
+  let damaged = 0;
+  for (const line of htmlLines) { if (mod.repairLegacyMojibake(line) !== line) damaged++; }
+  assert.equal(damaged, 0, `index.html has ${damaged} lines where repairLegacyMojibake(line) !== line`);
+});

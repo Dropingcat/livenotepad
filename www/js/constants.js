@@ -1,3 +1,5 @@
+export const APP_VERSION = 'v0.62';
+
 export const TUNING = Object.freeze({
   CONFLICT_RATIO_THRESHOLD: 0.55,
   HIGH_CONFIDENCE_GUARD: 0.7,
@@ -32,7 +34,7 @@ export const TUNING = Object.freeze({
   GRAPH_SAME_BRANCH_WEIGHT: 0.2,
   GRAPH_TEMPORAL_WEIGHT: 0.1,
   GRAPH_TEMPORAL_SCALE_MS: 6 * 60 * 60 * 1000,
-  SHEET_OVERFLOW_THRESHOLD: 5
+  SHEET_OVERFLOW_THRESHOLD: 6
 });
 
 export const BRANCHES = {

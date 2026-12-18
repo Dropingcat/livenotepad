@@ -22,6 +22,7 @@ function defaultEnv() {
 }
 
 export function detectPlatform(env = {}) {
+  if (env.host === 'extension') return PLATFORMS.EXT;
   const { capacitor, matchMedia } = env;
 
   if (capacitor && typeof capacitor.isNativePlatform === 'function' && capacitor.isNativePlatform()) {

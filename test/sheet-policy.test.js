@@ -20,10 +20,14 @@ test('partition: empty notes', () => {
   assert.equal(r.capsule, null);
 });
 
-test('partition: below threshold -> no capsule', () => {
-  const r = partitionNotes(notes(5), { S_struct: 0.5 });
+test('partition: below threshold returns independent surfaced copy', () => {
+  const list = notes(5);
+  const r = partitionNotes(list, { S_struct: 0.5 });
   assert.equal(r.threshold, 8);
   assert.equal(r.surfaced.length, 5);
+  assert.notEqual(r.surfaced, list);
+  r.surfaced.push({ id: 'mutated' });
+  assert.equal(list.length, 5);
   assert.equal(r.capsule, null);
 });
 

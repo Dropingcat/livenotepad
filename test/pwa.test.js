@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { displayForm } from '../scripts/version-lib.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const wwwDir = join(root, 'www');
@@ -71,9 +72,11 @@ test('иконки: файлы существуют, PNG-размеры совп
   assert.equal(apple.height, 180);
 });
 
-test('sw.js: versioned cache, install/activate/fetch, skipWaiting и clients.claim', () => {
+test('sw.js: версионированный кэш равен display-form версии приложения, install/activate/fetch, skipWaiting и clients.claim', () => {
   assert.match(swSource, /const CACHE_PREFIX = 'livenotepad-';/, 'нет CACHE_PREFIX');
-  assert.match(swSource, /const CACHE = CACHE_PREFIX \+ 'v\d+';/, 'нет CACHE от префикса');
+  const swCache = (swSource.match(/const CACHE = CACHE_PREFIX \+ '(v[^']+)'/) || [])[1];
+  const displayForm = 'v' + pkgVersion.replace(/\.(?=\d+$)/, '');
+  assert.equal(swCache, displayForm, `CACHE ${swCache} не равен display-form версии package.json ${displayForm} (свежесть: застывшая версия отдаёт старым клиентам старый app shell)`);
   assert.match(swSource, /addEventListener\('install'/, 'нет обработчика install');
   assert.match(swSource, /addEventListener\('activate'/, 'нет обработчика activate');
   assert.match(swSource, /addEventListener\('fetch'/, 'нет обработчика fetch');
@@ -116,12 +119,12 @@ test('sw.js: network-first и офлайн-fallback на index.html', () => {
   assert.match(swSource, /url\.origin !== self\.location\.origin/, 'нет проверки same-origin');
 });
 
-test('index.html: nav aria-label, sheets.js импортирован из app.js, футер v0.51', () => {
+test('index.html: nav aria-label, sheets.js импортирован из app.js, футер синхронизирован (без номера версии)', () => {
   assert.match(indexSource, /<nav[^>]*aria-label="Листы"/, 'nav без aria-label="Листы"');
   const appJsSource = readFileSync(join(jsDir, 'app.js'), 'utf8');
   assert.match(appJsSource, /from '\.\/sheets\.js'/, 'app.js не импортирует ./sheets.js (путь относительно www/js/)');
   assert.doesNotMatch(indexSource, /sheets\.js/, 'index.html не должен импортировать sheets.js');
-  assert.match(indexSource, /<footer id="footer">[^<]*v0\.51<\/footer>/, 'футер index.html без v0.51');
+  assert.match(indexSource, new RegExp(`<footer id="footer">[^<]*${displayForm(pkgVersion)}<\\/footer>`), 'футер index.html без display-версии package.json');
 });
 
 test('index.html: nav with correct aria-label', () => {
@@ -139,12 +142,14 @@ test('index.html: module entry is app.js; sheets.js транзитом чере�
 const appJsSource = readFileSync(join(jsDir, 'app.js'), 'utf8');
 
 test('index.html: footer version synced with package.json and APP_VERSION, no test count', () => {
-  const appVersionConst = (appJsSource.match(/const APP_VERSION = '(v[^']+)'/) || [])[1];
-  assert.ok(appVersionConst, 'APP_VERSION const не найден в app.js');
-  const displayOf = (v) => 'v' + v.replace(/\.(?=\d+$)/, '');
-  assert.equal(appVersionConst, displayOf(pkgVersion), `APP_VERSION ${appVersionConst} не синхронизирован с package.json ${pkgVersion} (ML-13: display-форма без последней точки)`);
-  const title = (indexSource.match(/<title>([^<]+)<\/title>/) || [])[1];
-  assert.ok(title && title.includes(appVersionConst), `<title> без ${appVersionConst}`);
-  assert.ok(indexSource.includes(`Живой блокнот · ${appVersionConst}`), `футер index.html без версии ${appVersionConst} (ML-13 тройная синхронизация)`);
+  const constantsSource = readFileSync(join(jsDir, 'constants.js'), 'utf8');
+  const appVersionConst = (constantsSource.match(/APP_VERSION = '(v[^']+)'/) || [])[1];
+  assert.ok(appVersionConst, 'APP_VERSION не найден в constants.js (единственный источник версии, ML-13)');
+  assert.doesNotMatch(appJsSource, /const APP_VERSION = /, 'app.js не должен объявлять свой собственный APP_VERSION (дрейф тройки)');
+  assert.match(appJsSource, /import \{[^}]*APP_VERSION[^}]*\} from '\.\/constants\.js'/, 'app.js не импортирует APP_VERSION из constants.js');
+  assert.match(appJsSource, /\$\{APP_VERSION\}/, 'шаблоны app.js всё ещё используют APP_VERSION из импорта');
+  assert.match(indexSource, new RegExp(`<title>[^<]*${appVersionConst}`), `<title> без ${appVersionConst}`);
+  assert.ok(indexSource.includes(`Живой блокнот · ${appVersionConst}`), `футер без версии ${appVersionConst} (ML-13 тройная синхронизация)`);
+  assert.equal(appVersionConst, 'v' + pkgVersion.replace(/\.(?=\d+$)/, ''), `APP_VERSION ${appVersionConst} не синхронизирован с package.json ${pkgVersion} (ML-13: display-форма без последней точки)`);
   assert.doesNotMatch(indexSource, /\d+ тестов/, 'index.html не должен содержать счётчик тестов в UI');
 });

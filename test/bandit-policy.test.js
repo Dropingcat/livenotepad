@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ALPHA_ARMS, contextKey, initialBandit, chooseArm, updateArm,
+  ALPHA_ARMS, BANDIT_VERSION, contextKey, initialBandit, chooseArm, updateArm,
   loadBandit, saveBandit,
 } from '../www/js/bandit-policy.js';
 
@@ -11,7 +11,7 @@ function fakeStorage(initial = {}) {
 }
 
 test('initialBandit: пустые contexts', () => {
-  assert.deepEqual(initialBandit(), { version: 1, contexts: {} });
+  assert.deepEqual(initialBandit(), { version: BANDIT_VERSION, contexts: {} });
 });
 
 test('contextKey: cold/warm/hot', () => {

@@ -21,7 +21,7 @@ test('renderNoteRow: null → ""', () => {
 
 test('renderNoteRow: базовый sheet без опций', () => {
   const html = renderNoteRow(note());
-  assert.equal(html, '<div class="note" data-id="n1"><div class="note-text">купить хлеб</div></div>');
+  assert.equal(html, '<div class="note" data-id="n1"><div class="note-text">купить хлеб</div><span class="note-hint" aria-hidden="true">⋮</span></div>');
 });
 
 test('renderNoteRow: completed добавляет класс', () => {
@@ -83,10 +83,14 @@ test('renderNoteRow: showCompleted=false убирает completed-класс', (
   assert.ok(!html.includes('completed'));
 });
 
-test('renderNoteRow: кастомные классы', () => {
-  const html = renderNoteRow(note(), {
-    classes: { base: 'row', capsule: 'row-capsule' },
-    variant: 'capsule',
-  });
-  assert.ok(html.includes('class="row row-capsule"'));
+test('renderNoteRow: capsule + showMove добавляет capsule-move один раз', () => {
+  const html = renderNoteRow(note(), { variant: 'capsule', showMove: true });
+  assert.equal(html.split('class="capsule-move"').length - 1, 1);
+  assert.ok(html.includes('data-action="capsule-move"'));
+  assert.ok(html.includes('aria-label="перенести"'));
+});
+
+test('renderNoteRow: default variant без showMove не содержит capsule-move', () => {
+  const html = renderNoteRow(note());
+  assert.ok(!html.includes('capsule-move'));
 });

@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<title>Живой блокнот · v0.51</title>
+<title>Живой блокнот · v0.62</title>
 <style>:root{--splash-background:#fafaf7}
 .note.focused{outline:2px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));outline-offset:2px;border-radius:6px;}</style>
 <link rel="stylesheet" href="./css/platform.css">
@@ -22,6 +22,26 @@
   --branch-rabota: #90CAF9; --branch-byt: #B0BEC5; --branch-ljudi: #FFCC80;
   --branch-zdorovie: #A5D6A7; --branch-ucheba: #CE93D8; --branch-none: #E0E0E0;
   --overdue: #c94a3a; --due: #c97b3a;
+  /* Токены поверхности/текста/бордера: капсула и панели ссылаются на них */
+  --surface: #ffffff; --text: #1a1a1a; --border: rgba(0,0,0,0.08); --label-mix: #1a1a1a;
+  --flip-ms: 200ms;
+  --mood-from: 145; --mood-to: 195;
+}
+/* Градиент «Характер листа»: оттенки берутся из тех же токенов, что и moodHueRange */
+#moodBiasSlider {
+  background: linear-gradient(to right, oklch(0.72 0.08 var(--mood-from)), oklch(0.72 0.08 var(--mood-to)));
+  border-radius: 6px; height: 6px; appearance: none; -webkit-appearance: none;
+}
+#moodBiasSlider::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+/* Фолбэк для браузеров без oklch(): тот же диапазон в sRGB */
+@supports not (color: oklch(0.72 0.08 145)) {
+  #moodBiasSlider { background: linear-gradient(to right, #8fd3c7, #9fb8f0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --flip-ms: 0ms; }
+  .girl-avatar, .girl-avatar::after { animation: none; }
+  /* Reduced-motion выключает все переходы и анимации, а не только FLIP */
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -30,6 +50,7 @@
     --branch-rabota: #42A5F5; --branch-byt: #607D8B; --branch-ljudi: #FFB74D;
     --branch-zdorovie: #66BB6A; --branch-ucheba: #AB47BC; --branch-none: #555;
     --overdue: #f08a7a; --due: #e8a06a;
+    --surface: #232327; --text: #e8e8e3; --border: rgba(255,255,255,0.08); --label-mix: #f0f0ef;
   }
 }
 html[data-force-dark="true"] {
@@ -39,6 +60,7 @@ html[data-force-dark="true"] {
   --branch-rabota: #42A5F5; --branch-byt: #607D8B; --branch-ljudi: #FFB74D;
   --branch-zdorovie: #66BB6A; --branch-ucheba: #AB47BC; --branch-none: #555;
   --overdue: #f08a7a; --due: #e8a06a;
+  --surface: #232327; --text: #e8e8e3; --border: rgba(255,255,255,0.08); --label-mix: #f0f0ef;
 }
 html, body {
   height: 100%; background: var(--bg); color: var(--ink);
@@ -75,6 +97,37 @@ html, body {
   .capsule-head .chev.open {
     transform: rotate(90deg);
   }
+  .capsule.collapsed-group .capsule-head {
+    gap: 8px;
+    flex-wrap: wrap;
+    cursor: default;
+    user-select: none;
+  }
+  .capsule-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 4px 10px;
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .capsule-toggle .chev {
+    color: var(--muted);
+  }
+  .capsule-toggle:focus-visible {
+    outline: 2px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));
+    outline-offset: 2px;
+    border-radius: 10px;
+  }
+  @supports not (color: oklch(0 0 0)) {
+    .capsule-toggle:focus-visible { outline-color: var(--accent); }
+  }
   .capsule-body {
     padding: 0 12px 10px;
     border-top: 1px solid var(--border, rgba(255,255,255,0.06));
@@ -86,7 +139,7 @@ html, body {
       opacity: 0.85;
     }
     .note--capsule { font-size: 13px; opacity: 0.85; padding: 6px 0; }
-    .note--panel { /* РІР°СЂРёР°РЅС‚ СЃС‚СЂРѕРєРё В«РїР°РЅРµР»СЊВ» (desktop), DL-001: СЂРµРЅРґРµСЂ РёР· renderNoteRow variant:'panel' */ }
+    .note--panel { /* вариант строки «панель» (desktop), DL-001: рендер из renderNoteRow variant:'panel' */ }
   @supports not (color: oklch(0 0 0)) {
     .capsule { border-left-color: var(--muted); }
         }
@@ -129,7 +182,7 @@ header { padding: 20px 20px 6px; flex-shrink: 0; position: relative; }
 .overdue-item .due-label { color: var(--overdue); font-size: 11px; font-family: monospace; flex-shrink: 0; }
 .overdue-more { font-size: 11px; color: var(--muted); margin-top: 4px; cursor: pointer; text-decoration: underline; }
 
-/* Р”Р°Р№РґР¶РµСЃС‚ */
+/* Дайджест */
 .digest-block { margin: 8px 20px; padding: 10px 12px; background: rgba(90, 90, 85, 0.06); border-left: 2px solid var(--accent); border-radius: 6px; }
 .digest-head { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px; }
 .digest-cluster { margin-bottom: 6px; }
@@ -138,9 +191,9 @@ header { padding: 20px 20px 6px; flex-shrink: 0; position: relative; }
 .digest-item { font-size: 12px; color: var(--ink); padding: 2px 0 2px 8px; border-left: 2px solid var(--line); margin-bottom: 2px; cursor: pointer; }
 .digest-item .digest-extra { color: var(--muted); font-size: 10px; }
 .section-head { padding: 14px 20px 4px; font-size: 11px; color: var(--muted); letter-spacing: 0.5px; }
-/* РўР°С‡ РїРѕ Р·Р°РјРµС‚РєРµ/РїСЂРѕСЃСЂРѕС‡РєРµ РЅРµ РґРѕР»Р¶РµРЅ СѓС…РѕРґРёС‚СЊ РІ РЅР°С‚РёРІРЅРѕРµ РІС‹РґРµР»РµРЅРёРµ С‚РµРєСЃС‚Р° (long-press). */
+/* Тач по заметке/просрочке не должен уходить в нативное выделение текста (long-press). */
 .note, .overdue-item { user-select: none; -webkit-user-select: none; }
-/* РџСЂР°РІРєР° С‚РµРєСЃС‚Р° РѕСЃС‚Р°С‘С‚СЃСЏ РѕР±С‹С‡РЅРѕР№: textarea РІРЅСѓС‚СЂРё Р·Р°РјРµС‚РєРё РІС‹РґРµР»СЏРµС‚СЃСЏ Рё СЂРµРґР°РєС‚РёСЂСѓРµС‚СЃСЏ. */
+/* Правка текста остаётся обычной: textarea внутри заметки выделяется и редактируется. */
 .note textarea { user-select: text; -webkit-user-select: text; }
 .note { display: flex; align-items: flex-start; padding: 11px 20px; position: relative; transition: transform 0.25s ease, opacity 0.25s ease; touch-action: pan-y; cursor: pointer; }
 .note.closed { opacity: 0.55; }
@@ -148,6 +201,12 @@ header { padding: 20px 20px 6px; flex-shrink: 0; position: relative; }
 .note.swiping { transition: none; }
 .note.deleting { opacity: 0; transform: translateX(-100%); }
 .note-branch { width: 4px; min-height: 22px; margin-right: 12px; margin-top: 2px; flex-shrink: 0; }
+.note-marker { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--branch-none); z-index: 2; }
+.note-marker.m0 { width: 4px; }
+.note-marker.m1 { width: 3px; }
+.note-marker.m2 { width: 2px; }
+.note-marker.m3 { width: 1px; }
+.note-marker.overdue { background: var(--overdue); }
 .note-body { flex: 1; min-width: 0; }
 .note-text { font-size: 16px; line-height: 1.4; word-wrap: break-word; }
 .note-due { font-size: 11px; color: var(--muted); margin-top: 3px; font-family: monospace; }
@@ -159,6 +218,15 @@ body.diag-on .note-diag { display: block; }
 .swipe-bg { position: absolute; top: 0; right: 0; bottom: 0; width: 100%; background: rgba(102,187,106,0.18); display: flex; align-items: center; justify-content: flex-end; padding-right: 24px; color: #2e7d32; font-size: 13px; opacity: 0; pointer-events: none; }
 @media (prefers-color-scheme: dark) { .swipe-bg { background: rgba(102,187,106,0.22); color: #81c784; } }
 .note.swiping .swipe-bg { opacity: 1; }
+/* Просрочка получает ту же свайп-подложку «выполнено» (аффорданс нативный) */
+.overdue-item { position: relative; overflow: hidden; }
+.overdue-item.swiping .swipe-bg { opacity: 1; }
+/* Подложка не должна рисоваться поверх текста (paint order абсолютного слоя) */
+.note-text, .due-label, .note-badges, .note-hint { position: relative; z-index: 1; }
+/* Аффорданс меню: ⋮ виден первые 3 сессии и прячется */
+.note { position: relative; }
+.note-hint { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; opacity: .5; display: none; pointer-events: none; }
+body.show-hints .note-hint { display: block; }
 .trash-block { margin: 18px 20px 0; border-top: 1px solid var(--line); padding-top: 8px; }
 .trash-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); letter-spacing: .5px; cursor: pointer; user-select: none; padding: 4px 0; }
 .trash-head .chev { transition: transform .2s; display: inline-block; }
@@ -171,10 +239,15 @@ body.diag-on .note-diag { display: block; }
 .note-trash-hint { font-size: 10px; color: var(--muted); font-family: monospace; }
 .note-restore { background: none; border: 1px solid var(--line); border-radius: 10px; padding: 2px 10px; font-size: 11px; color: var(--ink); cursor: pointer; font-family: inherit; }
 .note-restore:hover { border-color: var(--accent); }
-.girl { position: fixed; bottom: 20px; right: 20px; width: 240px; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); display: flex; gap: 10px; align-items: flex-start; opacity: 0; transform: translateY(20px) scale(0.9); transition: opacity 0.3s, transform 0.3s; pointer-events: none; z-index: 100; }
+.girl { position: fixed; bottom: 20px; right: 20px; width: 240px; background: var(--card, var(--bg)); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); display: flex; gap: 10px; align-items: flex-start; opacity: 0; transform: translateY(20px) scale(0.9); transition: opacity 0.18s, transform 0.18s; pointer-events: none; z-index: 100; }
 .girl.visible { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
 .girl-avatar { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: linear-gradient(135deg, #FFCC80, #FFB74D); display: flex; align-items: center; justify-content: center; font-size: 24px; position: relative; }
 .girl-avatar::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 1.5px dashed #FFCC80; animation: spin 8s linear infinite; }
+.girl-avatar { animation: guardian-bob 2.6s ease-in-out infinite; }
+@keyframes guardian-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+/* Маркер просрочки: красная точка видна при любой палитре, независимо от акцента */
+.overdue-item .note-text::before { content: '●'; color: var(--overdue); margin-right: 6px; font-size: 9px; vertical-align: middle; }
+.overdue-item .due-label { color: var(--overdue); font-weight: 600; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .girl-text { flex: 1; font-size: 13px; line-height: 1.4; color: var(--ink); }
 .girl-text .name { font-weight: 600; color: var(--due); }
@@ -200,7 +273,7 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
 .corr-pending { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 6px 14px; border-radius: 16px; font-size: 11px; font-family: monospace; opacity: 0; transition: opacity 0.3s; z-index: 90; pointer-events: none; }
 .corr-pending.show { opacity: 1; }
 
-/* РџРћР›РћРЎРљРђ Р›РРЎРўРћР’ */
+/* ПОЛОСКА ЛИСТОВ */
 .sheet-bar { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; flex-shrink: 0; border-top: 1px solid var(--line); touch-action: none; user-select: none; }
 .sheet-bar[hidden] { display: none; }
 .sheet-arrow { width: 32px; height: 32px; background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -211,9 +284,10 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
 .sheet-dot::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; border: 1.5px solid var(--muted); background: transparent; transition: background 0.15s, border-color 0.15s; }
 .sheet-dot.active::before { background: var(--dot-color, var(--accent)); border-color: var(--ink); }
 .sheet-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-radius: 50%; }
+.count-dot { position: absolute; top: -2px; right: -4px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--ink); color: var(--bg); font-family: monospace; font-size: 9px; line-height: 14px; text-align: center; pointer-events: none; }
 .sheet-title { flex: 1; min-width: 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 
-/* РњРћРќРРўРћР  вЂ” РџРћР›РќРћР­РљР РђРќРќР«Р™ */
+/* МОНИТОР — ПОЛНОЭКРАННЫЙ */
 .monitor-backdrop {
   position: fixed; inset: 0; background: rgba(0,0,0,0.5);
   z-index: 400; display: none;
@@ -308,33 +382,33 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
 <body>
 <div id="app">
   <header>
-    <div class="date-title" id="dateTitle">РЎРµРіРѕРґРЅСЏ</div>
+    <div class="date-title" id="dateTitle">Сегодня</div>
     <div class="date-sub" id="dateSub"></div>
     <div class="header-tools">
-      <button class="tool-btn" id="monitorBtn" title="РЎРµСЂРІРёСЃРЅС‹Р№ РјРѕРЅРёС‚РѕСЂ" aria-label="РћС‚РєСЂС‹С‚СЊ РјРѕРЅРёС‚РѕСЂ">рџ“Љ</button>
-      <button class="tool-btn" id="settingsBtn">вљ™</button>
+      <button class="tool-btn" id="monitorBtn" title="Сервисный монитор" aria-label="Открыть монитор">📊</button>
+      <button class="tool-btn" id="settingsBtn">⚙</button>
     </div>
   </header>
   <div class="input-wrap">
-    <textarea id="draft" rows="1" placeholder="Р–РґСѓ Р·Р°РґР°С‡Рё. Р›РёСЃС‚ РѕС‚РєСЂС‹С‚, РјРµСЃС‚Р° РјРЅРѕРіРѕ." aria-label="РќРѕРІР°СЏ Р·Р°РґР°С‡Р°"></textarea>
+    <textarea id="draft" rows="1" placeholder="Жду задачи. Лист открыт, места много." aria-label="Новая задача"></textarea>
     <div class="input-hint" id="inputHint"></div>
   </div>
   <div class="list-wrap" id="list"></div>
   <nav class="sheet-bar" id="sheetBar" aria-label="Листы" hidden>
-    <button class="sheet-arrow" id="sheetPrev" type="button" aria-label="РџСЂРµРґС‹РґСѓС‰РёР№ Р»РёСЃС‚">вЂ№</button>
+    <button class="sheet-arrow" id="sheetPrev" type="button" aria-label="Предыдущий лист">‹</button>
     <div class="sheet-dots" id="sheetDots"></div>
     <div class="sheet-title" id="sheetTitle" aria-live="polite"></div>
-    <button class="sheet-arrow" id="sheetNext" type="button" aria-label="РЎР»РµРґСѓСЋС‰РёР№ Р»РёСЃС‚">вЂє</button>
+    <button class="sheet-arrow" id="sheetNext" type="button" aria-label="Следующий лист">›</button>
   </nav>
-  <footer id="footer">Живой блокнот · v0.51</footer>
+  <footer id="footer">Живой блокнот · v0.62</footer>
 </div>
 
 <div class="girl" id="girl">
-  <div class="girl-avatar">рџЊї</div>
+  <div class="girl-avatar" id="girlAvatar">🌿</div>
   <div class="girl-text">
-    <span class="name">Р›РёСЃС‚РёРє</span> РіРѕРІРѕСЂРёС‚:<br>
-    <span id="girlPhrase">РћРЅРѕ СЃРµР№С‡Р°СЃ РїСЂРѕРїР°РґС‘С‚вЂ¦</span>
-    <button class="girl-undo" id="girlUndo">РІРµСЂРЅСѓС‚СЊ</button>
+    <span class="name" id="girlName">Листик</span> говорит:<br>
+    <span id="girlPhrase">Оно сейчас пропадёт…</span>
+    <button class="girl-undo" id="girlUndo">вернуть</button>
   </div>
   <div class="girl-countdown"><div class="girl-countdown-bar" id="girlBar"></div></div>
 </div>
@@ -346,16 +420,16 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
 <div class="monitor-backdrop" id="monitorBackdrop">
   <div class="monitor">
     <div class="monitor-header">
-      <div class="monitor-title">рџ“Љ РЎРµСЂРІРёСЃРЅС‹Р№ РјРѕРЅРёС‚РѕСЂ</div>
-      <button class="monitor-close" id="monitorClose" aria-label="Р—Р°РєСЂС‹С‚СЊ">Г—</button>
+      <div class="monitor-title">📊 Сервисный монитор</div>
+      <button class="monitor-close" id="monitorClose" aria-label="Закрыть">×</button>
     </div>
     <div class="monitor-tabs">
-      <button class="monitor-tab active" data-tab="overview">РћР±Р·РѕСЂ</button>
-      <button class="monitor-tab" data-tab="notes">Р—Р°РјРµС‚РєРё</button>
-      <button class="monitor-tab" data-tab="learning">РћР±СѓС‡РµРЅРёРµ</button>
-      <button class="monitor-tab" data-tab="logs">Р›РѕРіРё</button>
-      <button class="monitor-tab" data-tab="backups">РљРѕРїРёРё</button>
-      <button class="monitor-tab" data-tab="settings">РќР°СЃС‚СЂРѕР№РєРё</button>
+      <button class="monitor-tab active" data-tab="overview">Обзор</button>
+      <button class="monitor-tab" data-tab="notes">Заметки</button>
+      <button class="monitor-tab" data-tab="learning">Обучение</button>
+      <button class="monitor-tab" data-tab="logs">Логи</button>
+      <button class="monitor-tab" data-tab="backups">Копии</button>
+      <button class="monitor-tab" data-tab="settings">Настройки</button>
     </div>
     <div class="monitor-body" id="monitorBody"></div>
     <div class="monitor-footer" id="monitorFooter"></div>

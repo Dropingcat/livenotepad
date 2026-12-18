@@ -1,0 +1,55 @@
+// Дневная сводка для хранителя: счётчики дня, открытые по веткам, верхняя ветка.
+// Границы суток — локальные; вход не мутируется.
+
+function dayStartOf(ts) {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+function nextDayStartOf(ts) {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+
+function dateKeyOf(ts) {
+  const d = new Date(ts);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+export function computeDailyDigest(notes, { now = Date.now() } = {}) {
+  const list = Array.isArray(notes) ? notes : [];
+  const start = dayStartOf(now);
+  const end = nextDayStartOf(now);
+  let added = 0;
+  let completed = 0;
+  let overdue = 0;
+  const byBranch = {};
+
+  for (const n of list) {
+    if (!n || typeof n !== 'object' || n.deletedAt != null) continue;
+    const created = Number(n.createdAt);
+    if (Number.isFinite(created) && created >= start && created < end) added += 1;
+    const done = Number(n.completedAt);
+    if (n.completedAt != null && Number.isFinite(done) && done >= start && done < end) completed += 1;
+    const isOpen = n.completedAt == null;
+    if (isOpen) {
+      const due = Number(n.dueAt);
+      if (n.dueAt != null && Number.isFinite(due) && due < now) overdue += 1;
+      const key = n.branch == null ? null : String(n.branch);
+      if (key) byBranch[key] = (byBranch[key] || 0) + 1;
+    }
+  }
+
+  let topBranch = null;
+  let topCount = 0;
+  for (const key of Object.keys(byBranch).sort()) {
+    if (byBranch[key] > topCount) { topCount = byBranch[key]; topBranch = key; }
+  }
+
+  return { dateKey: dateKeyOf(now), added, completed, overdue, byBranch, topBranch };
+}

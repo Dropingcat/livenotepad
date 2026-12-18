@@ -1,0 +1,123 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "plan",
+  "compaction": {
+    "auto": true,
+    "buffer": 10000
+  },
+  "skills": [
+    ".agents/skills"
+  ],
+  "agents": {
+    "build": {
+      "mode": "primary"
+    },
+    "plan": {
+      "mode": "primary",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    },
+    "dispatch": {
+      "mode": "primary",
+      "description": "Scoped LiveNotepad pilot dispatch worker.",
+      "permissions": [
+        {
+          "action": "read",
+          "resource": "E:/repo_code/projects/livenotepad/**",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "E:\\repo_code\\projects\\livenotepad\\**",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "test/**",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "www/**",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "E:/repo_code/projects/livenotepad/.opencode/.tmp/**",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "www/**",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "test/**",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "docs/**",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "openspec/changes/**",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "E:/repo_code/projects/livenotepad/openspec/changes/fix-gh-pages-utf8-serve/**",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "E:/repo_code/projects/livenotepad/**",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "E:/repo_code/projects/livenotepad/**",
+          "effect": "allow"
+        },
+        {
+          "action": "list",
+          "resource": "E:/repo_code/projects/livenotepad/**",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "websearch",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    }
+  },
+  "model": "cloudru/GigaChat/GigaChat-4-708B-A41"
+}

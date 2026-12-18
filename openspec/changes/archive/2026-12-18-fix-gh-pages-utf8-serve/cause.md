@@ -1,0 +1,23 @@
+# Spec: fix-gh-pages-utf8-serve — cause + acceptance (delta, per OpenSpec spec-driven schema)
+
+## Confirmed cause (T1 verdict of the live-origin byte investigation)
+
+The `gh-pages` branch tip (`10a347b`) commits the app-shell files `js/app.js` (275 610 bytes), `sw.js` (6 608), `index.html` (51 602) as **UTF-16LE with BOM**, served verbatim by `origin/gh-pages` (live probe `bomUtf16le: true`, `nulInUtf8View: true`, lengths exact-match; `git show gh-pages:<file>` reproduces the same bytes). The browser decodes `<script type="module" src="./js/app.js">` as UTF-8 regardless of the served bytes' BOM → the module body mojibakes → **app.js fails to parse on the live site → none of its handlers (both Enter guards included) ever registers** → pressing Enter in `#draft` performs the textarea default (insert newline) and `addNote` never runs. `index.html` (classic inline script) and `sw.js` (classic script) decode via BOM in the browser and run — that is why the shell renders and typing "works" while all app.js behavior is dead. `js/constants.js` on the same branch is plain UTF-8 → corruption is file-level (the `fix-app-encoding` wave rewrote exactly the three).
+
+The LF guard from `3e68c9d` IS present in the deployed bytes (`enterGuards: 2`, `lfGuard: true` after UTF-16LE decode) but dead at delivery. Working-tree `www/js/app.js` is UTF-8, content-identical (sha equality after decode), `node --check` green, suite 668/668/0 real output. `main` (`12cc4cb`) trails (no guard).
+
+Excluded by evidence, not assumption: server-side corruption (git objects carry the same bytes), content drift (app.js sha equal), SW stale-cache as primary cause (origin bytes themselves are dead; network-first SW refetches them fresh anyway).
+
+## Acceptance (Given/When/Then)
+
+1. **Live decode.** Given the live origin serves `/livenotepad/index.html`, `/livenotepad/js/app.js`, `/livenotepad/sw.js`, When a browser loads `https://dropingcat.github.io/livenotepad/`, Then app.js parses as a module (no SyntaxError in console at load), the #draft keydown guard is registered, typing "проверка enter" and pressing physical Enter adds a note row and leaves `#draft.value` without a newline; Shift+Enter inserts a newline. (Discriminator: appendix A of the cause doc — `window.__keylog` records the real `e.key` if the guard ever misses again; the earlier "Enter sends '\n'" diagnosis was reasoned for localhost, never directly observed on the live origin, and is superseded by the decode failure for the served bytes.)
+2. **gh-pages bytes.** Given the deploy snapshot commit is applied on `gh-pages`, When the rebuilt tree is inspected byte-wise, Then for `index.html`, `js/app.js`, `sw.js`: UTF-16LE BOM absent, no NUL in the first 512 bytes, HTTP status 200 served, `js/app.js` `APP_VERSION` is `'v0.54'` and its decoded content sha equals the working-tree `www/js/app.js` sha; `js/constants.js` remains plain UTF-8.
+3. **SW cache bump in the same commit.** Given `sw.js` bytes change in the deploy commit, When shipping, Then `const CACHE = CACHE_PREFIX + 'v0.55'` in `www/sw.js` (source) and the served `sw.js` carry `v0.55` in the same commit as the byte re-serve (guardrail: never ship without bumping the cache version). The version triple (package.json / `<title>` / `APP_VERSION`) is not moved — v0.54 identity unchanged (ML-13: no partial move; no version movement in this change).
+4. **Suite + diff gates.** Given the deploy commit, When verification runs, Then `node --test` real output reads 668 pass / 0 fail (count from output, never memory) and `node .opencode/scripts/check-diff.mjs --paths www/sw.js` exits 0.
+5. **Deploy discipline.** Given the change is a gh-pages rebuild, When applied, Then it is one appended snapshot commit on `gh-pages` (no force-push, `main` untouched), push only after explicit user approval, junk on gh-pages root left in place (out of scope, recorded), no unrelated refactor bundled.
+
+## Out of scope (recorded, not folded in)
+
+- gh-pages root junk cleanup (`test-*.log`, `deepseek_html_*.html`, Cyrillic-named html, committed `node_modules/`, `android/`, `dist/` build output) — separate change.
+- `'\r'` (CR) acceptance in the Enter guard — only if the live discriminator ever observes `e.key === '\r'`; current scope is the decode fix, not guard-value changes.
+- Browser-console discriminator automation — browse MCP is on a stale process until OpenCode restart; appendix A is a manual protocol until then.
