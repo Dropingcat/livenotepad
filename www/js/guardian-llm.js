@@ -2,7 +2,7 @@
 // таймаут, кэш по хэшу, fallback (null → шаблоны). Без сети при отсутствии ключа/офлайне.
 
 export const REPLY_LIMIT = 120;
-export const TIMEOUT_MS = 6500; // измеренная задержка cloud.ru 2.7–4.4 с; 2000 отбрасывала все ответы
+export const TIMEOUT_MS = 10000; // браузерный замер 4.4–7.1 с (reasoning у модели); меньше — ответы терялись
 export const CACHE_KEY = 'livenotepad.guardianLlmCache';
 export const KEY_FILE_GLOBAL = 'GUARDIAN_KEY_FILE';
 export const CLOUD_URL = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
@@ -98,6 +98,23 @@ export function clearCache(storage) {
   try { if (storage && typeof storage.removeItem === 'function') storage.removeItem(CACHE_KEY); } catch (e) { /* no-op */ }
 }
 
+const ROLE_VOICE = {
+  listik: 'тёплый и спокойный, как листок на окне',
+  cat: 'лениво-мурлыкающий, с лёгкой иронией',
+  crow: 'деловитый и стрекочущий, короткими репликами',
+  dog: 'радостный и поддерживающий, с хвостом-вилянием в голосе',
+};
+
+export function systemPromptFor(role = 'listik') {
+  const voice = ROLE_VOICE[role] || ROLE_VOICE.listik;
+  return [
+    `Ты — спутник «Живого блокнота», характер: ${voice}.`,
+    'Ответь ОДНОЙ живой фразой по-русски до 90 символов, без разметки, без рассуждений.',
+    'Не перечисляй цифры и нули, не пиши «+N»: говори словами («шесть новых», «одна просрочена»).',
+    'Ветки называй словами из данных. Только агрегаты, без вопросов и меню.',
+  ].join(' ');
+}
+
 export function buildCloudRequest(payload, key) {
   const role = payload && payload.role ? String(payload.role) : 'listik';
   const counts = (payload && payload.counts) || {};
@@ -117,11 +134,11 @@ export function buildCloudRequest(payload, key) {
     body: JSON.stringify({
       model: CLOUD_MODEL,
       messages: [
-        { role: 'system', content: `Ты спутник «Живого блокнота» (роль: ${role}). Отвечай 1–2 короткими фразами по-русски, до ${REPLY_LIMIT} символов, без разметки. Используй только агрегаты.` },
+        { role: 'system', content: systemPromptFor(role) },
         { role: 'user', content: JSON.stringify(ctx) },
       ],
       temperature: 0.7,
-      max_tokens: 60,
+      max_tokens: 48,
     }),
   };
 }

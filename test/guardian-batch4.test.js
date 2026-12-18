@@ -11,7 +11,7 @@ import { emptyMemory, recordReaction, addFavorite, loadMemory, saveMemory } from
 import { computeDailyDigest } from '../www/js/guardian-digest.js';
 import {
   REPLY_LIMIT, TIMEOUT_MS, decodeKey, resolveKey, buildPayload, scrubPII, trimReply, cacheKeyFor,
-  fetchGuardianReply, clearCache,
+  fetchGuardianReply, clearCache, systemPromptFor,
 } from '../www/js/guardian-llm.js';
 
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -205,7 +205,7 @@ describe('LLM-клиент · ключ, fallback, приватность', () =>
   });
 
   test('таймаут 2000мс (контракт) → null; кэш-хит без сети', async () => {
-    assert.equal(TIMEOUT_MS, 6500);
+    assert.equal(TIMEOUT_MS, 10000);
     const storage = fakeStorage();
     const payload = { role: 'cat', counts: { added: 1 } };
     let calls = 0;
@@ -299,3 +299,29 @@ describe('Регресс по ревью: LLM-клиент и шаблоны', (
   });
 });
 
+describe('Хранитель · человеческий голос LLM', () => {
+  test('промпт: своя манера у каждой роли, запрет цифровых списков и нулей', () => {
+    const listik = systemPromptFor('listik');
+    assert.match(listik, /тёпл/);
+    assert.match(systemPromptFor('cat'), /лениво-мурлыкающий/);
+    for (const r of ['listik', 'cat', 'crow', 'dog', 'unknown']) {
+      const p = systemPromptFor(r);
+      assert.match(p, /ОДНОЙ живой фразой/, r);
+      assert.match(p, /не перечисляй цифры/i, r);
+      assert.match(p, /без рассуждений/i, r);
+      assert.match(p, /90 символов/, r);
+    }
+    assert.match(systemPromptFor('unknown'), /тёпл/, 'неизвестная роль → голос листика');
+  });
+
+  test('кэш различает роли (ключ включает role)', () => {
+    const base = { counts: { added: 2, completed: 0, overdue: 1 }, branches: ['быт'], topBranch: 'быт', time: 'вечер', locale: 'ru' };
+    assert.notEqual(cacheKeyFor({ ...base, role: 'cat' }), cacheKeyFor({ ...base, role: 'dog' }));
+  });
+
+  test('ветки уходят в LLM человеческими именами, а не ключами', () => {
+    const payload = buildPayload({ role: 'cat', digest: { added: 2, completed: 0, overdue: 1, byBranch: { 'быт': 1 }, topBranch: 'быт' }, time: 'вечер' });
+    assert.deepEqual(payload.branches, ['быт']);
+    assert.equal(payload.topBranch, 'быт');
+  });
+});

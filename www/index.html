@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<title>Живой блокнот · v0.63</title>
+<title>Живой блокнот · v0.65</title>
 <style>:root{--splash-background:#fafaf7}
 .note.focused{outline:2px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));outline-offset:2px;border-radius:6px;}</style>
 <link rel="stylesheet" href="./css/platform.css">
@@ -254,6 +254,8 @@ body.show-hints .note-hint { display: block; }
 .girl-countdown { position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: var(--line); border-radius: 0 0 16px 16px; overflow: hidden; }
 .girl-countdown-bar { height: 100%; background: var(--due); width: 100%; transition: width 3.5s linear; }
 .girl.visible .girl-countdown-bar { width: 0%; }
+.girl-thinking { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); font-style: italic; animation: girl-think 1.4s ease-in-out infinite; }
+@keyframes girl-think { 0%,100% { opacity: .45 } 50% { opacity: 1 } }
 .girl-undo { display: block; margin-top: 6px; font-size: 11px; color: var(--muted); background: none; border: none; cursor: pointer; font-family: inherit; padding: 2px 0; text-decoration: underline; }
 .branch-menu { position: fixed; z-index: 150; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); min-width: 200px; max-height: calc(100vh - 16px); overflow-y: auto; display: none; }
 .branch-menu.visible { display: block; }
@@ -400,7 +402,7 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
     <div class="sheet-title" id="sheetTitle" aria-live="polite"></div>
     <button class="sheet-arrow" id="sheetNext" type="button" aria-label="Следующий лист">›</button>
   </nav>
-  <footer id="footer">Живой блокнот · v0.63</footer>
+  <footer id="footer">Живой блокнот · v0.65</footer>
 </div>
 
 <div class="girl" id="girl">
@@ -408,6 +410,7 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
   <div class="girl-text">
     <span class="name" id="girlName">Листик</span> говорит:<br>
     <span id="girlPhrase">Оно сейчас пропадёт…</span>
+    <span class="girl-thinking" id="girlThinking" hidden>думаю…</span>
     <button class="girl-undo" id="girlUndo">вернуть</button>
   </div>
   <div class="girl-countdown"><div class="girl-countdown-bar" id="girlBar"></div></div>
