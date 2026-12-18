@@ -48,7 +48,7 @@ import { computeLatency, bumpPostpone, stallDays } from './stats-count.js';
 import { pickPhrase, renderTemplate, pluralRu, timeOfDay, truncateNote } from './guardian-templates.js';
 import { recordReaction, loadMemory, saveMemory } from './guardian-memory.js';
 import { computeDailyDigest } from './guardian-digest.js';
-import { resolveKey, buildPayload, fetchGuardianReply } from './guardian-llm.js';
+import { resolveKey, buildPayload, fetchGuardianReply, clearCache } from './guardian-llm.js';
 import { GUARDIAN_KEY_B64 } from './guardian-key.js';
 import { comparePriority, markerFor } from './priority.js';
 
@@ -1744,7 +1744,9 @@ function showGirl() {
   if (name) name.textContent = guardian.name;
   const now = Date.now();
   const digest = computeDailyDigest(state.notes, { now });
-  const branch = digest.topBranch || '';
+  const branchKey = digest.topBranch || '';
+  const branch = branchKey ? (BRANCHES[branchKey]?.name || branchKey) : '';
+  const labeledBranches = Object.fromEntries(Object.entries(digest.byBranch || {}).map(([k, v]) => [BRANCHES[k]?.name || k, v]));
   const count = digest.added;
   const noteText = (state.pendingDelete && state.notes.find(n => n.id === state.pendingDelete))?.text || '';
   const shownHistory = (state.guardianMemory.reactions || [])
@@ -1765,12 +1767,16 @@ function showGirl() {
   const llmExpected = key !== null && navigator.onLine !== false;
   // с ключом ждём ответ LLM до 6 с (задержка cloud.ru 2.7–4.4 с); без ключа — прежние 3.7 с
   state.girlTimer = setTimeout(() => hideGirl('dismissed'), llmExpected ? 6000 : 3700);
+  const thinking = document.getElementById('girlThinking');
+  if (thinking) thinking.hidden = !llmExpected;
   if (llmExpected) {
-    const payload = buildPayload({ role: state.guardian, digest, time: timeOfDay(now), locale: 'ru' });
+    const payload = buildPayload({ role: state.guardian, digest: { ...digest, topBranch: branch || null, byBranch: labeledBranches }, time: timeOfDay(now), locale: 'ru' });
     fetchGuardianReply({ payload, key, fetchImpl: fetch, storage: window.localStorage, offline: navigator.onLine === false })
       .then(text => {
         if (!text) return;
         document.getElementById('girlPhrase').textContent = text;
+        const th = document.getElementById('girlThinking');
+        if (th) th.hidden = true;
         clearTimeout(state.girlTimer);
         state.girlTimer = setTimeout(() => hideGirl('dismissed'), 3700);
       })
@@ -1779,6 +1785,8 @@ function showGirl() {
 }
 function hideGirl(reason) {
   document.getElementById('girl').classList.remove('visible');
+  const th = document.getElementById('girlThinking');
+  if (th) th.hidden = true;
   state.pendingDelete = null;
   clearTimeout(state.girlTimer);
   if (reason === 'dismissed') {
@@ -2909,6 +2917,7 @@ const Monitor = (() => {
             if (key !== 'off' && !Object.prototype.hasOwnProperty.call(GUARDIANS, key)) return;
             state.guardian = key;
             persistGuardian(key);
+            clearCache(window.localStorage);
             renderTab();
             if (key === 'off') {
               hideGirl();

@@ -98,6 +98,26 @@ export function clearCache(storage) {
   try { if (storage && typeof storage.removeItem === 'function') storage.removeItem(CACHE_KEY); } catch (e) { /* no-op */ }
 }
 
+const ROLE_VOICE = {
+  listik: 'тёплый и спокойный, как листок на окне',
+  cat: 'лениво-мурлыкающий, с лёгкой иронией',
+  crow: 'деловитый и стрекочущий, короткими репликами',
+  dog: 'радостный и поддерживающий, с хвостом-вилянием в голосе',
+};
+
+export function systemPromptFor(role = 'listik') {
+  const voice = ROLE_VOICE[role] || ROLE_VOICE.listik;
+  return [
+    'Ты — маленький спутник «Живого блокнота», живёшь в углу экрана и говоришь от себя.',
+    `Твой характер: ${voice}.`,
+    'Скажи ОДНУ короткую живую фразу по-русски, до 90 символов, без разметки и кавычек.',
+    'Правила: не перечисляй цифры списком; не упоминай нули и «сделано 0»;',
+    'не пиши «+6» и «1 просрочена» — говори по-человечески («шесть новых», «одна просрочена»);',
+    'ветки называй словами из данных (работа, быт, люди, здоровье, учёба);',
+    'не выдумывай факты, используй только агрегаты; не задавай вопросов и не предлагай меню.',
+  ].join(' ');
+}
+
 export function buildCloudRequest(payload, key) {
   const role = payload && payload.role ? String(payload.role) : 'listik';
   const counts = (payload && payload.counts) || {};
@@ -117,7 +137,7 @@ export function buildCloudRequest(payload, key) {
     body: JSON.stringify({
       model: CLOUD_MODEL,
       messages: [
-        { role: 'system', content: `Ты спутник «Живого блокнота» (роль: ${role}). Отвечай 1–2 короткими фразами по-русски, до ${REPLY_LIMIT} символов, без разметки. Используй только агрегаты.` },
+        { role: 'system', content: systemPromptFor(role) },
         { role: 'user', content: JSON.stringify(ctx) },
       ],
       temperature: 0.7,
