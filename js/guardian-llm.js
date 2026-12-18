@@ -2,7 +2,7 @@
 // таймаут, кэш по хэшу, fallback (null → шаблоны). Без сети при отсутствии ключа/офлайне.
 
 export const REPLY_LIMIT = 120;
-export const TIMEOUT_MS = 2000;
+export const TIMEOUT_MS = 6500; // измеренная задержка cloud.ru 2.7–4.4 с; 2000 отбрасывала все ответы
 export const CACHE_KEY = 'livenotepad.guardianLlmCache';
 export const KEY_FILE_GLOBAL = 'GUARDIAN_KEY_FILE';
 export const CLOUD_URL = 'https://foundation-models.api.cloud.ru/v1/chat/completions';

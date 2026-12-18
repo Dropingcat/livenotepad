@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v0.62';
+export const APP_VERSION = 'v0.63';
 
 export const TUNING = Object.freeze({
   CONFLICT_RATIO_THRESHOLD: 0.55,
