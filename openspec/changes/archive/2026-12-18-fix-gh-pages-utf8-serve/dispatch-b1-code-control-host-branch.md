@@ -2,7 +2,7 @@
 
 Источник: расхождение B1 №2 (кодовое, не документное): `www/js/control.js:35` содержит `host === 'extension' ? PLATFORMS.EXT : detectPlatform(env)` — запрещённую §1 host-ветку внутри core (host-различия только в platform.css/platform.js/entry). Проверено чтением (не из отчёта): `www/js/platform.js detectPlatform (строки 24-35)` НЕ различает EXT (PLATFORMS.EXT объявлен :8 «хост передаёт env.host = 'extension'», но detectPlatform host не читает: только capacitor→APK, matchMedia→WEB_MOBILE, иначе WEB_DESKTOP). Ветка EXT существует только в control.js:35. Правильный фикс по §1: EXT-детекция переезжает в platform.js (разрешённое место), control.js вызывает detectPlatform(env) без host-ветки. Поведение эквивалентно: host-проверка в detectPlatform — первой строкой (до capacitor), как в control.js:35 была первой; EXT-профили (input KEYBOARD :37, navigation EXTENSION_TAB :43-44, viewport EXTENSION_POPUP :55-56) не трогаются — они от platform, не от host-ветки.
 
-Рабочий каталог: `E:/repo_code/projects/livenotepad`. Модель `cloudru/GigaChat/GigaChat-4-708B-A41`, роль `frontend-engineer` (проектная; dispatch закрыта Harness-слоем — не использовать). Правка — в копии (песочница), не в исходнике `C:\Users\Arhys\Desktop\приложение блокнот`.
+Рабочий каталог: `E:/repo_code/projects/livenotepad`. Модель `cloudru/GigaChat/GigaChat-4-708B-A41`, роль `frontend-engineer` (проектная; dispatch закрыта Harness-слоем — не использовать). Правка — в копии (песочница), не в исходнике `<локальный исходник> блокнот`.
 
 ## DoD (закрытый список, 6)
 

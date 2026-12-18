@@ -2,24 +2,24 @@
 
 ## 1. LAN (работает сейчас)
 
-Требования: телефон и компьютер в одной Wi-Fi сети (`netis-Fox-5G`).
+Требования: телефон и компьютер в одной Wi-Fi сети.
 
 1. На компьютере: `npm run dev` (порт 8080).
-2. На телефоне открыть: **http://192.168.1.100:8080**
+2. На телефоне открыть: **http://<IP-компьютера>:8080**
 
 Сервер слушает все интерфейсы. В брандмауэре Windows добавлено правило `LiveNotepad dev 8080 (Private LAN)`:
-- входящий TCP 8080, профиль Private, только `192.168.1.0/24`.
+- входящий TCP 8080, профиль Private, только локальная подсеть.
 
 Если телефон не открывает:
 - проверьте, что Wi-Fi тот же и это Private-сеть (не «Общедоступная»);
-- проверьте `Test-NetConnection 192.168.1.100 -Port 8080` на компьютере;
+- проверьте `Test-NetConnection <IP-компьютера> -Port 8080` на компьютере;
 - при смене IP (DHCP) адрес изменится: `Get-NetIPAddress -AddressFamily IPv4`.
 
 Ограничения LAN:
 - работает только дома;
 - HTTP, не HTTPS: `crypto.subtle` и `crypto.randomUUID` отсутствуют (`isSecureContext=false`); приложение работает через fallback, но checksum экспорта на LAN появится только после JS-SHA-256 fallback в 002b. Для полного функционала — Pages HTTPS;
 - `navigator.clipboard` может отсутствовать — «Копировать» использует textarea-fallback;
-- IndexedDB привязан к origin `http://192.168.1.100:8080`;
+- IndexedDB привязан к origin `http://<IP-компьютера>:8080`;
 - **не импортируйте новые файлы формата 4 в старые сборки (до AUD-002a):** старый `importAll` стирает базу (F-1). Новые файлы — только в текущую версию.
 
 ## 2. GitHub Pages
@@ -43,7 +43,7 @@ git subtree push --prefix www origin gh-pages
 Workflow `.github/workflows/pages.yml` — опциональный путь на будущее; он требует OAuth scope `workflow`
 (`gh auth refresh -h github.com -s workflow`) и сейчас в репозиторий не входит.
 
-Важно: IndexedDB **не переносится** между LAN- и Pages-origin. Заметки, созданные на `http://192.168.1.100:8080`,
+Важно: IndexedDB **не переносится** между LAN- и Pages-origin. Заметки, созданные на `http://<IP-компьютера>:8080`,
 не появятся на `https://dropingcat.github.io/livenotepad/`. Для переноса — экспорт/импорт или тестируйте на одном origin.
 
 Как установить приложение на телефон и что значит «Установить приложение»: [GETTING_STARTED.md](GETTING_STARTED.md), раздел 2.

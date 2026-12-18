@@ -30,7 +30,7 @@ npm run dev     # http://localhost:8080
   - Запуск с иконки: отдельное окно без адресной строки.
   - Проверка: авиарежим → закрыть → открыть — лист и данные на месте.
   - Подробно про установку, отличия от вкладки, офлайн и разбор проблем: [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md), [docs/PWA.md](docs/PWA.md).
-- **LAN (для отладки):** `http://192.168.1.100:8080` — та же Wi-Fi (`netis-Fox-5G`); порт открыт только для `192.168.1.0/24`. LAN HTTP — не secure context: нет `crypto.subtle`/`randomUUID`, install PWA недоступен; для полного функционала — Pages.
+- **LAN (для отладки):** `http://<IP-компьютера>:8080` — телефон и компьютер в одной Wi-Fi сети; порт открыт только для локальной подсети (IP узнать: `ipconfig`, IPv4). LAN HTTP — не secure context: нет `crypto.subtle`/`randomUUID`, install PWA недоступен; для полного функционала — Pages.
 
 Подробности и ограничения: [docs/PREVIEW.md](docs/PREVIEW.md).
 

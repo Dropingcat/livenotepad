@@ -19,8 +19,7 @@ function displayForm(v) {
 }
 
 describe('docs-refresh · версии', () => {
-  test('версия 0.6.0 и все три места согласованы', () => {
-    assert.equal(pkg.version, '0.6.0');
+  test('версия согласована во всех трёх местах', () => {
     assert.ok(constants.includes(`APP_VERSION = '${displayForm(pkg.version)}'`));
     assert.ok(sw.includes(`CACHE = CACHE_PREFIX + '${displayForm(pkg.version)}'`));
   });

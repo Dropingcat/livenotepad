@@ -1,5 +1,10 @@
 # Изменения
 
+## 2026-12-18 — v0.61: деплой пакета №4 + приватность публичных доков
+- Bump 0.6.0 → 0.6.1 (display v0.61): sync-version и docgen в релизном гейте.
+- Санитизация: LAN-адрес → `http://<IP-компьютера>:8080`, имя Wi-Fi и подсеть убраны; локальные пути (`C:\Users\...`, путь скрипта) вычищены из README, `docs/PREVIEW.md`, `docs/GETTING_STARTED.md`, `docs/PWA.md`, `docs/PROBLEMS_REGISTER.md` и архивных dispatch-логов; `scripts/release.mjs` и `scripts/llm-live-check.mjs` берут `.env` через `os.homedir()` / `HERMES_PROFILE_ENV`.
+- Гейт: шаг очистки gh-pages — `.runs`, `node_modules`, `android`, `dist`, `extension`, `test-*.log`, `deepseek_html_*.html`, html с кириллицей в имени; `.github`/`.gitignore` сохраняются.
+
 ## 2026-12-18 — guardian-batch4-verify: независимое ревью пакета №4
 - Два ревью на `cloudru/GigaChat/GigaChat-4-708B-A41` (A — LLM-клиент; B1/B2 — шаблоны, память, дайджест); 8 находок: 5 принято, 3 отклонены с причиной (`review-a.md`, `review-b.md` в архиве change).
 - Исправлено: поздняя запись кэша после таймаута (флаг `settled`), `…` сверх лимита 40 в `truncateNote`, `NaN`/`Infinity` в `renderTemplate`, ссылка на `favorites` в `recordReaction`.

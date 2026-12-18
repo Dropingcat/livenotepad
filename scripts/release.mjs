@@ -2,8 +2,9 @@
 // Шаги: sync-version → приёмочные наборы → openspec validate → (--deploy) gh-pages sync + ключ + push.
 // Запуск: node scripts/release.mjs <change-id> [--deploy] [--skip-tests]
 import { execSync } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, cpSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, cpSync, rmSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 
 const root = process.cwd();
 const change = process.argv[2];
@@ -18,7 +19,7 @@ const run = (cmd, opts = {}) => {
 const step = (name) => console.log(`\n=== ${name} ===`);
 
 function envKey() {
-  const envPath = 'C:/Users/Arhys/AppData/Local/hermes/profiles/alisa/.env';
+  const envPath = process.env.HERMES_PROFILE_ENV || path.join(os.homedir(), 'AppData/Local/hermes/profiles/alisa/.env');
   const text = readFileSync(envPath, 'utf8');
   const m = text.match(/^\s*CLOUDRU_FOUNDATION_MODELS_API_KEY\s*=\s*(.+)\s*$/m);
   if (!m) throw new Error('CLOUDRU_FOUNDATION_MODELS_API_KEY not found in profile .env');
@@ -44,6 +45,16 @@ if (deploy) {
   if (!existsSync(wt)) throw new Error(`gh-deploy worktree missing: ${wt}`);
   step('4. gh-pages sync');
   cpSync(path.join(root, 'www'), wt, { recursive: true });
+  step('4a. prune junk on gh-pages');
+  const junkDirs = ['.runs', 'node_modules', 'android', 'dist', 'extension'];
+  for (const j of junkDirs) {
+    const p = path.join(wt, j);
+    if (existsSync(p)) { rmSync(p, { recursive: true, force: true }); console.log(`PRUNED|${j}/`); }
+  }
+  for (const f of readdirSync(wt)) {
+    const junkFile = /^test-.*\.log$/i.test(f) || /^deepseek_html_.*\.html$/i.test(f) || /[а-яА-Я]/.test(f);
+    if (junkFile) { rmSync(path.join(wt, f), { force: true }); console.log(`PRUNED|${f}`); }
+  }
   const key = envKey();
   const b64 = Buffer.from(key, 'utf8').toString('base64');
   writeFileSync(path.join(wt, 'js/guardian-key.js'),

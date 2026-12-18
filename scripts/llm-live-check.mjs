@@ -2,9 +2,11 @@
 // проверка кодирования base64 → декодирования (как на сайте) и лимита ответа.
 // Запуск: node scripts/llm-live-check.mjs [path-to-env]
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
 import { resolveKey, decodeKey, trimReply, REPLY_LIMIT } from '../www/js/guardian-llm.js';
 
-const envPath = process.argv[2] || 'C:/Users/Arhys/AppData/Local/hermes/profiles/alisa/.env';
+const envPath = process.argv[2] || process.env.HERMES_PROFILE_ENV || path.join(os.homedir(), 'AppData/Local/hermes/profiles/alisa/.env');
 const API_URL = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
 const MODEL = 'GigaChat/GigaChat-4-708B-A41';
 

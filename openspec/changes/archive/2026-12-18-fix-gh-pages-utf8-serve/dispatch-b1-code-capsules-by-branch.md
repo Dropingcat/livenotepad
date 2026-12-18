@@ -7,7 +7,7 @@
 - `www/js/sheets.js:67-76 countHiddenBySheet` уже считает hidden по листу — основа для капсул по веткам.
 - `www/js/learning-service.js:9 UserOverrideService`; app.js:509-511 M3-LEARN override при смене ветки (lastBranch), :530 toast «Запомнил → … на листе» при переносе — общий путь обучения существует. `renderNoteRow` variant capsule (:1062 showBranch:false/showDue:false/showPin:false) — кнопки переноса в капсуле нет; capsuleToggle :1134 один `#capsuleBlock` (id один — при нескольких капсулах дубли id — рендер главного должен быть per-branch без дублирования id).
 
-Рабочий каталог: `E:/repo_code/projects/livenotepad` (копия; исходник C:\Users\Arhys\Desktop\приложение блокнот не трогать). Модель `cloudru/GigaChat/GigaChat-4-708B-A41`, роль `frontend-engineer` (не dispatch — закрыта Harness-слоем).
+Рабочий каталог: `E:/repo_code/projects/livenotepad` (копия; исходник <локальный исходник> блокнот не трогать). Модель `cloudru/GigaChat/GigaChat-4-708B-A41`, роль `frontend-engineer` (не dispatch — закрыта Harness-слоем).
 
 ## DoD (закрытый список, 7)
 
