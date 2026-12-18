@@ -47,7 +47,7 @@ import { createMotionWatcher, resolveFlipDuration } from './motion.js';
 import { computeLatency, bumpPostpone, stallDays } from './stats-count.js';
 import { pickPhrase, renderTemplate, pluralRu, timeOfDay, truncateNote } from './guardian-templates.js';
 import { recordReaction, loadMemory, saveMemory } from './guardian-memory.js';
-import { computeDailyDigest } from './guardian-digest.js';
+import { computeDailyDigest, computeGuardianContext } from './guardian-digest.js';
 import { resolveKey, buildPayload, fetchGuardianReply, clearCache } from './guardian-llm.js';
 import { GUARDIAN_KEY_B64 } from './guardian-key.js';
 import { comparePriority, markerFor } from './priority.js';
@@ -1756,7 +1756,7 @@ function scheduleGuardianPrefetch(delayMs = 6000) {
   guardianPrefetchTimer = setTimeout(() => {
     try {
       const now = Date.now();
-      const digest = computeDailyDigest(state.notes, { now });
+      const digest = computeGuardianContext(state.notes, { now });
       const branchKey = digest.topBranch || '';
       const branch = branchKey ? (BRANCHES[branchKey]?.name || branchKey) : '';
       const labeledBranches = Object.fromEntries(Object.entries(digest.byBranch || {}).map(([k, v]) => [BRANCHES[k]?.name || k, v]));

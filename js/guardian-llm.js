@@ -40,6 +40,10 @@ export function buildPayload({ role = 'listik', digest = {}, time = null, locale
     },
     branches: Object.keys(byBranch).sort(),
     topBranch: d.topBranch ?? null,
+    streakDays: Number(d.streakDays) || 0,
+    maxOverdueDays: Number(d.maxOverdueDays) || 0,
+    weekCompleted: Number(d.weekCompleted) || 0,
+    favoriteBranch: d.favoriteBranch ? String(d.favoriteBranch) : null,
   };
 }
 
@@ -98,21 +102,56 @@ export function clearCache(storage) {
   try { if (storage && typeof storage.removeItem === 'function') storage.removeItem(CACHE_KEY); } catch (e) { /* no-op */ }
 }
 
-const ROLE_VOICE = {
-  listik: 'тёплый и спокойный, как листок на окне',
-  cat: 'лениво-мурлыкающий, с лёгкой иронией',
-  crow: 'деловитый и стрекочущий, короткими репликами',
-  dog: 'радостный и поддерживающий, с хвостом-вилянием в голосе',
+// Регистры роли: один характер, но разная подача по времени и тревоге.
+export const ROLE_REGISTERS = {
+  listik: {
+    morning: 'бодрый и светлый, как утренний лист на стекле',
+    day: 'спокойный и собранный',
+    evening: 'тёплый и тихий, как лампа в углу',
+    concern: 'мягко заботливый, без упрёка',
+  },
+  cat: {
+    morning: 'сонно-довольный, только проснулся',
+    day: 'лениво-мурлыкающий с лёгкой иронией',
+    evening: 'мурлычет тише, ближе к ночи',
+    concern: 'заботливо-ворчливый, но добрый',
+  },
+  crow: {
+    morning: 'деловито-бодрый, всё по полочкам',
+    day: 'стрекочущий короткими репликами',
+    evening: 'негромко подводит итог дня',
+    concern: 'строго, но по делу',
+  },
+  dog: {
+    morning: 'радостно-виляющий, день только начался',
+    day: 'поддерживающий и энергичный',
+    evening: 'уставший, но преданный',
+    concern: 'беспокоится и подталкивает мягко',
+  },
 };
 
-export function systemPromptFor(role = 'listik') {
-  const voice = ROLE_VOICE[role] || ROLE_VOICE.listik;
+export function pickRegister({ now = Date.now(), overdue = 0, maxOverdueDays = 0 } = {}) {
+  if (overdue > 0 && maxOverdueDays >= 2) return 'concern';
+  const h = new Date(now).getHours();
+  if (h >= 5 && h < 12) return 'morning';
+  if (h >= 12 && h < 18) return 'day';
+  return 'evening';
+}
+
+export function systemPromptFor(role = 'listik', ctx = {}) {
+  const reg = pickRegister(ctx);
+  const voice = (ROLE_REGISTERS[role] && ROLE_REGISTERS[role][reg]) || ROLE_REGISTERS.listik[reg] || ROLE_REGISTERS.listik.evening;
+  const hints = [];
+  if (Number(ctx.streakDays) >= 2) hints.push(`серия из ${ctx.streakDays} дней подряд`);
+  if (ctx.favoriteBranch) hints.push(`любимая ветка недели — ${ctx.favoriteBranch}`);
+  if (Number(ctx.maxOverdueDays) >= 2) hints.push(`самая старая просрочка тянется ${ctx.maxOverdueDays} дн.`);
   return [
-    `Ты — спутник «Живого блокнота», характер: ${voice}.`,
+    `Ты — спутник «Живого блокнота», сейчас ты ${voice}.`,
     'Ответь ОДНОЙ живой фразой по-русски до 90 символов, без разметки, без рассуждений.',
     'Не перечисляй цифры и нули, не пиши «+N»: говори словами («шесть новых», «одна просрочена»).',
+    hints.length ? `Можно мягко упомянуть одно: ${hints.join('; ')}.` : '',
     'Ветки называй словами из данных. Только агрегаты, без вопросов и меню.',
-  ].join(' ');
+  ].filter(Boolean).join(' ');
 }
 
 export function buildCloudRequest(payload, key) {
@@ -125,6 +164,10 @@ export function buildCloudRequest(payload, key) {
     branches: Array.isArray(payload && payload.branches) ? payload.branches.slice(0, 10) : [],
     topBranch: payload && payload.topBranch ? String(payload.topBranch) : null,
     time: payload && payload.time ? String(payload.time) : null,
+    streakDays: Number(payload && payload.streakDays) || 0,
+    maxOverdueDays: Number(payload && payload.maxOverdueDays) || 0,
+    weekCompleted: Number(payload && payload.weekCompleted) || 0,
+    favoriteBranch: payload && payload.favoriteBranch ? String(payload.favoriteBranch) : null,
   };
   return {
     method: 'POST',
@@ -134,7 +177,7 @@ export function buildCloudRequest(payload, key) {
     body: JSON.stringify({
       model: CLOUD_MODEL,
       messages: [
-        { role: 'system', content: systemPromptFor(role) },
+        { role: 'system', content: systemPromptFor(role, { overdue: ctx.overdue, maxOverdueDays: ctx.maxOverdueDays, streakDays: ctx.streakDays, favoriteBranch: ctx.favoriteBranch }) },
         { role: 'user', content: JSON.stringify(ctx) },
       ],
       temperature: 0.7,
