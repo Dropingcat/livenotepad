@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { displayForm } from '../scripts/sync-version.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const wwwDir = join(root, 'www');
@@ -123,7 +124,7 @@ test('index.html: nav aria-label, sheets.js импортирован из app.js
   const appJsSource = readFileSync(join(jsDir, 'app.js'), 'utf8');
   assert.match(appJsSource, /from '\.\/sheets\.js'/, 'app.js не импортирует ./sheets.js (путь относительно www/js/)');
   assert.doesNotMatch(indexSource, /sheets\.js/, 'index.html не должен импортировать sheets.js');
-  assert.match(indexSource, /<footer id="footer">[^<]*v0\.54<\/footer>/, 'футер index.html без v0.54');
+  assert.match(indexSource, new RegExp(`<footer id="footer">[^<]*${displayForm(pkgVersion)}<\\/footer>`), 'футер index.html без display-версии package.json');
 });
 
 test('index.html: nav with correct aria-label', () => {

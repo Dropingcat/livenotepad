@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { displayForm } from '../scripts/sync-version.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const wwwDir = join(root, 'www');
@@ -39,6 +40,6 @@ test('index.html: footer version synced with package.json, no test count', () =>
 });
 
 test('sw.js: cache version tracks package display-form, includes sheets.js', () => {
-  assert.match(swSource, /'v0.54'/, 'SW cache not the v0.54 display-form of package.json 0.5.4');
+  assert.match(swSource, new RegExp(`'${displayForm(pkgVersion)}'`), `SW cache not the ${displayForm(pkgVersion)} display-form of package.json ${pkgVersion}`);
   assert.match(swSource, /sheets\.js/, 'SW ASSETS missing sheets.js');
 });
