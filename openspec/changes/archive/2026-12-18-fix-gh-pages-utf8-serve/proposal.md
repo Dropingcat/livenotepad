@@ -1,10 +1,10 @@
 # Proposal: fix-gh-pages-utf8-serve
 
-## What
+## What Changes
 
 Re-serve the `gh-pages` deploy snapshot as live UTF-8 bytes flattened from the working tree `www/*`, replacing three dead UTF-16LE-committed files, and bump the service-worker cache version in the same commit. No code re-authoring: the Enter-add guard (`3e68c9d`) already rides in the bytes; the gh-pages copies are byte-dead, not content-wrong.
 
-## Why (evidence, not inference)
+## Why
 
 - Live-origin byte probe (`https://dropingcat.github.io/livenotepad/js/app.js`, `arrayBuffer` + UTF-16LE decode): `bomUtf16le: true`, `nulInUtf8View: true`, 275 610 served bytes; `sw.js` 6 608 and `index.html` 51 602 the same. `js/constants.js` (1 724 bytes) plain UTF-8 — corruption is file-level, in exactly the files the `fix-app-encoding` wave rewrote.
 - `git show gh-pages:js/app.js` etc. reproduce the same BOM/lengths → the dead bytes are **committed at gh-pages tip `10a347b`**, not a server-side artifact; `origin/gh-pages` serves them.

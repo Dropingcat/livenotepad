@@ -1,6 +1,6 @@
 # Proposal: fix-ui-backend-desync
 
-## Intent
+## Why
 
 Закрыть волну «рассинхрон интерфейса страницы и бекенда» (UI-1): счётчики аудита врут после дедупа/сбоя записи и теряли сбойные события в окне shift→restore; два асинхронных рендера (монитор вкладок, главный лист) писали DOM без токена — ранний промис затирал актуальное содержимое (TD-DEV-3); renderLogs падал на нестроковых значениях training_log (TD-DEV-4 UI-половина); числовые text/branch/from/to в training_log не блокировались импортом (write-половина); версия жила в 4 местах и дрейфовала DEFAULT_APP_VERSION='v0.4' против тройки ML-13 (живой symptom: title v0.4 / APP_VERSION v0.48). Живой origin остаётся с битыми UTF-16LE байтами — деплой-шаг TD-DEV-28 (вне этого change).
 
@@ -14,7 +14,7 @@
 6. Версия: литерал в app.js + DEFAULT_APP_VERSION='v0.4' в audit.js + `<title>` + package.json — четыре места (ML-13), живой симптом v0.4/v0.48.
 7. Живой origin `dropingcat.github.io/livenotepad/` отдаёт UTF-16LE (BOM `ff fe`, NUL≈половина, app.js 275610 байт = артефакт fix-gh-pages-utf8-serve байт-в-байт) при `charset=utf-8` для index.html/app.js/sw.js; консоль живой страницы `pageerror: SyntaxError: illegal character U+FFFD` на /js/app.js (единственный module-script → не парсится, оболочка рендерится, скрипты не управляют: #list 0 детей); localhost (node scripts/serve.js :8080 + firefox-2 dedicated) — 0 ошибок консоли, оболочка работает. Зонд `window.Audit` UNDEFINED на ОБОИХ origin — артефакт зонда, не доказательство (поправка 2026-12-13).
 
-## Fix (что сделано, где, какие коммиты — post-hoc record)
+## What Changes
 
 - `www/js/audit.js`: pending пост-дедуп (merged.length − list.length); lost только при фактической потере (push !ok → +1, без dropped; restore !ok не накручивает); flush не сдвигает сбойное событие до записи (остаётся первым, дубль лучше потери). Коммит 2088566.
 - `www/js/app.js`: monitorRenderSeq/activeRenderSeq (renderTab захват seq на входе, возврат перед body/footer write 6 вкладок и перед insertAdjacentHTML learning); sheetRenderSeq у главного render (возврат перед list.innerHTML + навешиванием). typeof-гарды renderLogs (strMatch). Коммит 0629ae6.
