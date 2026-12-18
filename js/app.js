@@ -1766,7 +1766,7 @@ function showGirl() {
   const key = resolveKey(null, GUARDIAN_KEY_B64);
   const llmExpected = key !== null && navigator.onLine !== false;
   // с ключом ждём ответ LLM до 6 с (задержка cloud.ru 2.7–4.4 с); без ключа — прежние 3.7 с
-  state.girlTimer = setTimeout(() => hideGirl('dismissed'), llmExpected ? 6000 : 3700);
+  state.girlTimer = setTimeout(() => hideGirl('dismissed'), llmExpected ? 9500 : 3700);
   const thinking = document.getElementById('girlThinking');
   if (thinking) thinking.hidden = !llmExpected;
   if (llmExpected) {
