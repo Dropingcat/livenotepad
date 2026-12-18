@@ -8,10 +8,10 @@ import {
   ROLE_STYLES, TEMPLATES, pluralRu, renderTemplate, timeOfDay, pickPhrase, truncateNote,
 } from '../www/js/guardian-templates.js';
 import { emptyMemory, recordReaction, addFavorite, loadMemory, saveMemory } from '../www/js/guardian-memory.js';
-import { computeDailyDigest } from '../www/js/guardian-digest.js';
+import { computeDailyDigest, computeGuardianContext } from '../www/js/guardian-digest.js';
 import {
   REPLY_LIMIT, TIMEOUT_MS, decodeKey, resolveKey, buildPayload, scrubPII, trimReply, cacheKeyFor,
-  fetchGuardianReply, clearCache, systemPromptFor,
+  fetchGuardianReply, clearCache, systemPromptFor, pickRegister,
 } from '../www/js/guardian-llm.js';
 
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -299,29 +299,77 @@ describe('Регресс по ревью: LLM-клиент и шаблоны', (
   });
 });
 
-describe('Хранитель · человеческий голос LLM', () => {
-  test('промпт: своя манера у каждой роли, запрет цифровых списков и нулей', () => {
-    const listik = systemPromptFor('listik');
-    assert.match(listik, /тёпл/);
-    assert.match(systemPromptFor('cat'), /лениво-мурлыкающий/);
+describe('Хранитель · голос, регистры и контекст', () => {
+  const NOON = new Date(2026, 0, 15, 12, 0, 0).getTime();
+  const EVENING = new Date(2026, 0, 15, 20, 0, 0).getTime();
+
+  test('регистр выбирается по времени и тревоге', () => {
+    assert.equal(pickRegister({ now: new Date(2026,0,15,8).getTime() }), 'morning');
+    assert.equal(pickRegister({ now: NOON }), 'day');
+    assert.equal(pickRegister({ now: EVENING }), 'evening');
+    assert.equal(pickRegister({ now: new Date(2026,0,15,2).getTime() }), 'evening', 'ночь → вечерний регистр');
+    assert.equal(pickRegister({ now: NOON, overdue: 1, maxOverdueDays: 3 }), 'concern');
+    assert.equal(pickRegister({ now: NOON, overdue: 1, maxOverdueDays: 1 }), 'day', 'просрочка 1 день — не тревога');
+  });
+
+  test('промпт: у каждого регистра своя подача, правила неизменны', () => {
+    const listikDay = systemPromptFor('listik', { now: NOON });
+    assert.match(listikDay, /спокойный и собранный/);
+    assert.match(systemPromptFor('listik', { now: new Date(2026,0,15,8).getTime() }), /бодрый и светлый/);
+    assert.match(systemPromptFor('cat', { now: NOON }), /лениво-мурлыкающий/);
+    assert.match(systemPromptFor('cat', { now: NOON, overdue: 1, maxOverdueDays: 4 }), /заботливо-ворчливый/);
     for (const r of ['listik', 'cat', 'crow', 'dog', 'unknown']) {
-      const p = systemPromptFor(r);
-      assert.match(p, /ОДНОЙ живой фразой/, r);
-      assert.match(p, /не перечисляй цифры/i, r);
-      assert.match(p, /без рассуждений/i, r);
-      assert.match(p, /90 символов/, r);
+      for (const now of [NOON, EVENING]) {
+        const p = systemPromptFor(r, { now });
+        assert.match(p, /ОДНОЙ живой фразой/, r);
+        assert.match(p, /не перечисляй цифры/i, r);
+        assert.match(p, /без рассуждений/i, r);
+        assert.match(p, /90 символов/, r);
+      }
     }
-    assert.match(systemPromptFor('unknown'), /тёпл/, 'неизвестная роль → голос листика');
+  });
+
+  test('контекст в промпте: серия, любимая ветка, старая просрочка', () => {
+    const p = systemPromptFor('dog', { now: NOON, streakDays: 4, favoriteBranch: 'работа', maxOverdueDays: 5, overdue: 1 });
+    assert.match(p, /серия из 4 дней/);
+    assert.match(p, /любимая ветка недели — работа/);
+    assert.match(p, /просрочка тянется 5 дн/);
+    const plain = systemPromptFor('dog', { now: NOON });
+    assert.ok(!/серия из/.test(plain), 'без данных — без выдумки');
+  });
+
+  test('computeGuardianContext: серия, неделя, любимая ветка, возраст просрочки', () => {
+    const DAY = 86400000;
+    const now = new Date(2026, 0, 15, 12).getTime();
+    const notes = [
+      { id: 'a', branch: 'rabota', createdAt: now - 3*DAY, completedAt: now - 2*DAY, deletedAt: null, dueAt: null },
+      { id: 'b', branch: 'rabota', createdAt: now - 3*DAY, completedAt: now - 1*DAY, deletedAt: null, dueAt: null },
+      { id: 'c', branch: 'byt', createdAt: now - 3*DAY, completedAt: now - 3600000, deletedAt: null, dueAt: null },
+      { id: 'd', branch: 'byt', createdAt: now - 5*DAY, completedAt: null, deletedAt: null, dueAt: now - 3*DAY },
+      { id: 'e', branch: 'byt', createdAt: now - 5*DAY, completedAt: null, deletedAt: now - 1000, dueAt: now - 9*DAY },
+    ];
+    const c = computeGuardianContext(notes, { now });
+    assert.equal(c.streakDays, 3, 'три дня подряд с завершёнными');
+    assert.equal(c.weekCompleted, 3);
+    assert.equal(c.favoriteBranch, 'rabota', 'ничья 2:1 в пользу работы');
+    assert.equal(c.maxOverdueDays, 3, 'удалённая заметка не в счёте');
+    assert.equal(c.overdue, 1);
+  });
+
+  test('payload несёт контекст, но не тексты заметок', () => {
+    const payload = buildPayload({ role: 'cat', digest: {
+      added: 2, completed: 0, overdue: 1, byBranch: { 'быт': 1 }, topBranch: 'быт',
+      streakDays: 3, maxOverdueDays: 4, weekCompleted: 5, favoriteBranch: 'работа',
+    }, time: 'вечер' });
+    assert.equal(payload.streakDays, 3);
+    assert.equal(payload.maxOverdueDays, 4);
+    assert.equal(payload.weekCompleted, 5);
+    assert.equal(payload.favoriteBranch, 'работа');
+    assert.ok(!/note|text|заметк/i.test(JSON.stringify(payload)), 'никаких текстов');
   });
 
   test('кэш различает роли (ключ включает role)', () => {
     const base = { counts: { added: 2, completed: 0, overdue: 1 }, branches: ['быт'], topBranch: 'быт', time: 'вечер', locale: 'ru' };
     assert.notEqual(cacheKeyFor({ ...base, role: 'cat' }), cacheKeyFor({ ...base, role: 'dog' }));
-  });
-
-  test('ветки уходят в LLM человеческими именами, а не ключами', () => {
-    const payload = buildPayload({ role: 'cat', digest: { added: 2, completed: 0, overdue: 1, byBranch: { 'быт': 1 }, topBranch: 'быт' }, time: 'вечер' });
-    assert.deepEqual(payload.branches, ['быт']);
-    assert.equal(payload.topBranch, 'быт');
   });
 });

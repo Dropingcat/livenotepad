@@ -53,3 +53,48 @@ export function computeDailyDigest(notes, { now = Date.now() } = {}) {
 
   return { dateKey: dateKeyOf(now), added, completed, overdue, byBranch, topBranch };
 }
+
+// Расширенный контекст: серия дней, просрочка в днях, любимая ветка недели.
+// Только агрегаты — тексты заметок сюда не попадают.
+export function computeGuardianContext(notes, { now = Date.now() } = {}) {
+  const list = Array.isArray(notes) ? notes : [];
+  const base = computeDailyDigest(list, { now });
+  const DAY = 24 * 3600 * 1000;
+  let maxOverdueDays = 0;
+  let weekCompleted = 0;
+  const completedByBranch = {};
+  const daysWithDone = new Set();
+
+  for (const n of list) {
+    if (!n || typeof n !== 'object' || n.deletedAt != null) continue;
+    const due = Number(n.dueAt);
+    if (n.completedAt == null && n.dueAt != null && Number.isFinite(due) && due < now) {
+      const days = Math.floor((now - due) / DAY);
+      if (days > maxOverdueDays) maxOverdueDays = days;
+    }
+    if (n.completedAt != null) {
+      const done = Number(n.completedAt);
+      if (Number.isFinite(done)) {
+        daysWithDone.add(new Date(done).toDateString());
+        if (done >= now - 7 * DAY && done <= now) {
+          weekCompleted += 1;
+          const k = n.branch == null ? null : String(n.branch);
+          if (k) completedByBranch[k] = (completedByBranch[k] || 0) + 1;
+        }
+      }
+    }
+  }
+
+  const favoriteBranch = Object.keys(completedByBranch)
+    .sort((a, b) => completedByBranch[b] - completedByBranch[a] || a.localeCompare(b))[0] || null;
+
+  let streakDays = 0;
+  let cursor = new Date(now);
+  if (!daysWithDone.has(cursor.toDateString())) cursor = new Date(now - DAY);
+  while (daysWithDone.has(cursor.toDateString())) {
+    streakDays += 1;
+    cursor = new Date(cursor.getTime() - DAY);
+  }
+
+  return { ...base, maxOverdueDays, weekCompleted, favoriteBranch, streakDays };
+}
