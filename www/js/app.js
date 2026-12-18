@@ -1761,12 +1761,19 @@ function showGirl() {
   bar.style.transition = 'none'; bar.style.width = '100%';
   requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = 'width 3.5s linear'; bar.style.width = '0%'; }));
   clearTimeout(state.girlTimer);
-  state.girlTimer = setTimeout(() => hideGirl('dismissed'), 3700);
   const key = resolveKey(null, GUARDIAN_KEY_B64);
-  if (key !== null && navigator.onLine !== false) {
+  const llmExpected = key !== null && navigator.onLine !== false;
+  // с ключом ждём ответ LLM до 6 с (задержка cloud.ru 2.7–4.4 с); без ключа — прежние 3.7 с
+  state.girlTimer = setTimeout(() => hideGirl('dismissed'), llmExpected ? 6000 : 3700);
+  if (llmExpected) {
     const payload = buildPayload({ role: state.guardian, digest, time: timeOfDay(now), locale: 'ru' });
     fetchGuardianReply({ payload, key, fetchImpl: fetch, storage: window.localStorage, offline: navigator.onLine === false })
-      .then(text => { if (text) document.getElementById('girlPhrase').textContent = text; })
+      .then(text => {
+        if (!text) return;
+        document.getElementById('girlPhrase').textContent = text;
+        clearTimeout(state.girlTimer);
+        state.girlTimer = setTimeout(() => hideGirl('dismissed'), 3700);
+      })
       .catch(() => {});
   }
 }

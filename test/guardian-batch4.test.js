@@ -205,7 +205,7 @@ describe('LLM-клиент · ключ, fallback, приватность', () =>
   });
 
   test('таймаут 2000мс (контракт) → null; кэш-хит без сети', async () => {
-    assert.equal(TIMEOUT_MS, 2000);
+    assert.equal(TIMEOUT_MS, 6500);
     const storage = fakeStorage();
     const payload = { role: 'cat', counts: { added: 1 } };
     let calls = 0;
@@ -227,6 +227,21 @@ describe('LLM-клиент · ключ, fallback, приватность', () =>
     const r = await fetchGuardianReply({ payload: { role: 'cat' }, key: 'k', fetchImpl: proxy, storage: fakeStorage(), now: NOW, endpoint: '/api/guardian/reply' });
     assert.equal(r, 'прокси-мур');
     assert.equal(seen.init.headers['x-guardian-key'], 'k');
+  });
+
+
+  test('R-LAT: ответ через 3 с при дефолтном таймауте принимается и кэшируется', async () => {
+    const storage = fakeStorage();
+    const payload = { role: 'dog', counts: { added: 2 } };
+    const slow = () => new Promise((res) => setTimeout(() => res({
+      ok: true, json: async () => ({ choices: [{ message: { content: 'медленный ответ' } }] }),
+    }), 3000));
+    const t0 = Date.now();
+    const r = await fetchGuardianReply({ payload, key: 'k', fetchImpl: slow, storage, now: NOW });
+    assert.equal(r, 'медленный ответ', 'медленный ответ не отброшен таймаутом');
+    assert.ok(Date.now() - t0 >= 2500, 'ответ действительно медленный');
+    const cache = JSON.parse(storage.getItem('livenotepad.guardianLlmCache') || '{}');
+    assert.ok(cache[cacheKeyFor(payload)], 'ответ закэширован');
   });
 
   test('ошибки 500/битый JSON → null (fallback на шаблоны); clearCache чистит', async () => {
