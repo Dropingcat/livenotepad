@@ -69,7 +69,9 @@ export function pluralRu(n, forms = ['заметка', 'заметки', 'зам
 export function renderTemplate(template, data = {}) {
   let out = String(template ?? '').replace(/\{(\w+)\}/g, (_, key) => {
     const v = data[key];
-    return v === null || v === undefined ? '' : String(v);
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'number' && !Number.isFinite(v)) return '';
+    return String(v);
   });
   out = out.replace(/[ \t]+/g, ' ').replace(/\s+([,.!?…;:])/g, '$1').trim();
   return out;
@@ -104,16 +106,17 @@ export function pickPhrase({ role = 'listik', rng = Math.random, history = [], p
 export function truncateNote(text, limit = 40) {
   const s = String(text ?? '').trim();
   if (s.length <= limit) return s;
+  const budget = Math.max(1, limit - 1); // резерв под многоточие: итог ≤ limit
   let out = '';
   let units = 0;
   for (const ch of s) {
-    if (units + ch.length > limit) break;
+    if (units + ch.length > budget) break;
     out += ch;
     units += ch.length;
   }
   if (out.length < s.length) {
     const sp = out.lastIndexOf(' ');
-    if (sp > limit * 0.5) out = out.slice(0, sp);
+    if (sp > budget * 0.5) out = out.slice(0, sp);
     out = out.trimEnd() + '…';
   }
   return out;

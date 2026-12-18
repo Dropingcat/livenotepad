@@ -12,7 +12,7 @@ export function recordReaction(memory, { type, phraseId, ts = Date.now() } = {},
   if (!type) return base;
   const reactions = [...(Array.isArray(base.reactions) ? base.reactions : []), { type: String(type), phraseId: phraseId ?? null, ts }];
   const trimmed = reactions.length > cap ? reactions.slice(reactions.length - cap) : reactions;
-  return { ...base, reactions: trimmed, favorites: Array.isArray(base.favorites) ? base.favorites : [] };
+  return { ...base, reactions: trimmed, favorites: Array.isArray(base.favorites) ? base.favorites.slice() : [] };
 }
 
 export function addFavorite(memory, text, limit = FAVORITES_LIMIT) {

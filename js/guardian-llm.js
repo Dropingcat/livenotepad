@@ -145,8 +145,10 @@ export async function fetchGuardianReply({
   let controller = null;
   try { if (typeof AbortController !== 'undefined') controller = new AbortController(); } catch (e) { controller = null; }
   let timer = null;
+  let settled = false;
   const timeoutPromise = new Promise((resolve) => {
     timer = setTimeout(() => {
+      settled = true;
       try { if (controller) controller.abort(); } catch (e) { /* no-op */ }
       resolve(null);
     }, Math.max(1, Number(timeoutMs) || TIMEOUT_MS));
@@ -164,6 +166,7 @@ export async function fetchGuardianReply({
       : { ...buildCloudRequest(payload, key), signal: controller ? controller.signal : undefined };
 
     const doFetch = Promise.resolve(fetchImpl(endpoint, reqInit)).then(async (res) => {
+      if (settled) return null;
       if (!res || !res.ok) return null;
       let data = null;
       try { data = await res.json(); } catch (e) { return null; }
@@ -172,6 +175,7 @@ export async function fetchGuardianReply({
         : (data && data.choices && data.choices[0] && data.choices[0].message && typeof data.choices[0].message.content === 'string' ? data.choices[0].message.content : '');
       const text = trimReply(raw);
       if (!text) return null;
+      if (settled) return null;
       const map = readCache(storage);
       map[ck] = { text, ts: now };
       writeCache(storage, map);
