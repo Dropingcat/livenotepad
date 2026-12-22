@@ -1,0 +1,523 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1a1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<title>Живой блокнот · v0.68-preview.1</title>
+<style>:root{--splash-background:#fafaf7}
+.note.focused{outline:2px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));outline-offset:2px;border-radius:6px;}</style>
+<link rel="stylesheet" href="./css/platform.css">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+:root {
+  color-scheme: light dark;
+  --bg: #fafaf7; --ink: #1a1a1a; --muted: #8a8a85; --line: #e8e8e3; --accent: #5a5a55;
+  --accent-h: 145; --accent-c: 0.04; --accent-l: 0.72;
+  --branch-rabota: #90CAF9; --branch-byt: #B0BEC5; --branch-ljudi: #FFCC80;
+  --branch-zdorovie: #A5D6A7; --branch-ucheba: #CE93D8; --branch-none: #E0E0E0;
+  --overdue: #c94a3a; --due: #c97b3a;
+  /* Токены поверхности/текста/бордера: капсула и панели ссылаются на них */
+  --surface: #ffffff; --text: #1a1a1a; --border: rgba(0,0,0,0.08); --label-mix: #1a1a1a;
+  --flip-ms: 200ms;
+  --mood-from: 145; --mood-to: 195;
+}
+/* Градиент «Характер листа»: оттенки берутся из тех же токенов, что и moodHueRange */
+#moodBiasSlider {
+  background: linear-gradient(to right, oklch(0.72 0.08 var(--mood-from)), oklch(0.72 0.08 var(--mood-to)));
+  border-radius: 6px; height: 6px; appearance: none; -webkit-appearance: none;
+}
+#moodBiasSlider::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+/* Фолбэк для браузеров без oklch(): тот же диапазон в sRGB */
+@supports not (color: oklch(0.72 0.08 145)) {
+  #moodBiasSlider { background: linear-gradient(to right, #8fd3c7, #9fb8f0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --flip-ms: 0ms; }
+  .girl-avatar, .girl-avatar::after { animation: none; }
+  /* Reduced-motion выключает все переходы и анимации, а не только FLIP */
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1a1c; --ink: #e8e8e3; --muted: #9a9a95; --line: #2a2a2c; --accent: #b0b0ab;
+    --accent-h: 145; --accent-c: 0.04; --accent-l: 0.72;
+    --branch-rabota: #42A5F5; --branch-byt: #607D8B; --branch-ljudi: #FFB74D;
+    --branch-zdorovie: #66BB6A; --branch-ucheba: #AB47BC; --branch-none: #555;
+    --overdue: #f08a7a; --due: #e8a06a;
+    --surface: #232327; --text: #e8e8e3; --border: rgba(255,255,255,0.08); --label-mix: #f0f0ef;
+  }
+}
+html[data-force-dark="true"] {
+  color-scheme: dark;
+  --bg: #1a1a1c; --ink: #e8e8e3; --muted: #9a9a95; --line: #2a2a2c; --accent: #b0b0ab;
+  --accent-h: 145; --accent-c: 0.04; --accent-l: 0.72;
+  --branch-rabota: #42A5F5; --branch-byt: #607D8B; --branch-ljudi: #FFB74D;
+  --branch-zdorovie: #66BB6A; --branch-ucheba: #AB47BC; --branch-none: #555;
+  --overdue: #f08a7a; --due: #e8a06a;
+  --surface: #232327; --text: #e8e8e3; --border: rgba(255,255,255,0.08); --label-mix: #f0f0ef;
+}
+html, body {
+  height: 100%; background: var(--bg); color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px; line-height: 1.4; overflow: hidden;
+}
+.capsule-count {
+  border-left: 3px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));
+  transition: border-color 1.5s ease;
+}
+@supports not (color: oklch(0 0 0)) {
+  .capsule-count { border-left-color: var(--muted); }
+  }
+  .capsule {
+    margin: 8px 0;
+    border-radius: 10px;
+    background: var(--surface);
+    border-left: 3px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));
+    transition: border-color 1.5s ease;
+  }
+  .capsule-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    cursor: pointer;
+    user-select: none;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .capsule-head .chev {
+    transition: transform 0.2s ease;
+  }
+  .capsule-head .chev.open {
+    transform: rotate(90deg);
+  }
+  .capsule.collapsed-group .capsule-head {
+    gap: 8px;
+    flex-wrap: wrap;
+    cursor: default;
+    user-select: none;
+  }
+  .capsule-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 4px 10px;
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .capsule-toggle .chev {
+    color: var(--muted);
+  }
+  .capsule-toggle:focus-visible {
+    outline: 2px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));
+    outline-offset: 2px;
+    border-radius: 10px;
+  }
+  @supports not (color: oklch(0 0 0)) {
+    .capsule-toggle:focus-visible { outline-color: var(--accent); }
+  }
+  .capsule-body {
+    padding: 0 12px 10px;
+    border-top: 1px solid var(--border, rgba(255,255,255,0.06));
+  }
+  .capsule-note {
+      padding: 6px 0;
+      font-size: 14px;
+      color: var(--text);
+      opacity: 0.85;
+    }
+    .note--capsule { font-size: 13px; opacity: 0.85; padding: 6px 0; }
+    .note--panel { /* вариант строки «панель» (desktop), DL-001: рендер из renderNoteRow variant:'panel' */ }
+  @supports not (color: oklch(0 0 0)) {
+    .capsule { border-left-color: var(--muted); }
+        }
+        .setting-row {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 10px 0;
+          font-size: 14px;
+          color: var(--text);
+        }
+        .setting-label { min-width: 120px; color: var(--muted); }
+        .setting-value { min-width: 48px; text-align: right; color: var(--muted); font-size: 12px; }
+        #moodBiasSlider { flex: 1; accent-color: oklch(var(--accent-l) var(--accent-c) var(--accent-h)); }
+    .ml-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; font-size: 13px; }
+    .ml-row { display: flex; justify-content: space-between; color: var(--muted); }
+    .ml-row b { color: var(--text); font-weight: 500; }
+    .ml-spark { margin-top: 8px; color: oklch(var(--accent-l) var(--accent-c) var(--accent-h)); }
+        #app { height: 100%; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; position: relative; }
+header { padding: 20px 20px 6px; flex-shrink: 0; position: relative; }
+.date-title { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
+.date-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.header-tools { position: absolute; top: 20px; right: 16px; display: flex; gap: 6px; }
+.tool-btn { font-size: 10px; color: var(--muted); background: none; border: 1px solid var(--line); padding: 4px 8px; border-radius: 12px; cursor: pointer; font-family: inherit; }
+.tool-btn.active { color: var(--ink); border-color: var(--accent); }
+.input-wrap { padding: 12px 20px 8px; flex-shrink: 0; }
+#draft { width: 100%; border: none; background: transparent; font-size: 17px; color: var(--ink); font-family: inherit; outline: none; resize: none; padding: 8px 0; border-bottom: 1px solid var(--line); }
+#draft::placeholder { color: var(--muted); font-style: italic; }
+.input-hint { font-size: 11px; color: var(--muted); margin-top: 6px; min-height: 14px; font-family: monospace; display: flex; gap: 6px; flex-wrap: wrap; }
+.hint-chip { padding: 1px 6px; border: 1px solid var(--line); border-radius: 8px; font-size: 10px; }
+.hint-chip.due { color: var(--due); border-color: var(--due); }
+.list-wrap { flex: 1; overflow-y: auto; padding: 4px 0 140px; -webkit-overflow-scrolling: touch; }
+.empty { padding: 60px 20px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.6; }
+.empty .greeting { font-size: 17px; color: var(--ink); margin-bottom: 6px; }
+.overdue-block { margin: 8px 20px; padding: 10px 12px; background: rgba(201, 74, 58, 0.06); border-left: 2px solid var(--overdue); border-radius: 6px; }
+.overdue-head { font-size: 11px; color: var(--overdue); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; cursor: pointer; user-select: none; display: flex; justify-content: space-between; align-items: center; }
+.overdue-head .chev { transition: transform 0.2s; }
+.overdue-block.expanded .chev { transform: rotate(90deg); }
+.overdue-item { font-size: 13px; color: var(--ink); padding: 3px 0; display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
+.overdue-item .due-label { color: var(--overdue); font-size: 11px; font-family: monospace; flex-shrink: 0; }
+.overdue-more { font-size: 11px; color: var(--muted); margin-top: 4px; cursor: pointer; text-decoration: underline; }
+
+/* Дайджест */
+.digest-block { margin: 8px 20px; padding: 10px 12px; background: rgba(90, 90, 85, 0.06); border-left: 2px solid var(--accent); border-radius: 6px; }
+.digest-head { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px; }
+.digest-cluster { margin-bottom: 6px; }
+.digest-cluster:last-child { margin-bottom: 0; }
+.digest-cluster-head { font-size: 10px; color: var(--muted); margin-bottom: 2px; }
+.digest-item { font-size: 12px; color: var(--ink); padding: 2px 0 2px 8px; border-left: 2px solid var(--line); margin-bottom: 2px; cursor: pointer; }
+.digest-item .digest-extra { color: var(--muted); font-size: 10px; }
+.section-head { padding: 14px 20px 4px; font-size: 11px; color: var(--muted); letter-spacing: 0.5px; }
+/* Тач по заметке/просрочке не должен уходить в нативное выделение текста (long-press). */
+.note, .overdue-item { user-select: none; -webkit-user-select: none; }
+/* Правка текста остаётся обычной: textarea внутри заметки выделяется и редактируется. */
+.note textarea { user-select: text; -webkit-user-select: text; }
+.note { display: flex; align-items: flex-start; padding: 11px 20px; position: relative; transition: transform 0.25s ease, opacity 0.25s ease; touch-action: pan-y; cursor: pointer; }
+.note.closed { opacity: 0.55; }
+.note.closed .note-text { text-decoration: line-through; color: var(--muted); }
+.note.swiping { transition: none; }
+.note.deleting { opacity: 0; transform: translateX(-100%); }
+.note-branch { width: 4px; min-height: 22px; margin-right: 12px; margin-top: 2px; flex-shrink: 0; }
+.note-marker { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--branch-none); z-index: 2; }
+.note-marker.m0 { width: 4px; }
+.note-marker.m1 { width: 3px; }
+.note-marker.m2 { width: 2px; }
+.note-marker.m3 { width: 1px; }
+.note-marker.overdue { background: var(--overdue); }
+.note-body { flex: 1; min-width: 0; }
+.note-text { font-size: 16px; line-height: 1.4; word-wrap: break-word; }
+.note-due { font-size: 11px; color: var(--muted); margin-top: 3px; font-family: monospace; }
+.note-due.overdue { color: var(--overdue); font-weight: 600; }
+.note-diag { font-size: 10px; color: var(--muted); margin-top: 4px; font-family: monospace; display: none; }
+body.diag-on .note-diag { display: block; }
+.note-diag .tag { display: inline-block; padding: 1px 5px; border: 1px solid var(--line); border-radius: 3px; margin-right: 4px; }
+.note-lifetime { font-size: 9px; color: var(--muted); margin-top: 2px; font-family: monospace; font-style: italic; }
+.swipe-bg { position: absolute; top: 0; right: 0; bottom: 0; width: 100%; background: rgba(102,187,106,0.18); display: flex; align-items: center; justify-content: flex-end; padding-right: 24px; color: #2e7d32; font-size: 13px; opacity: 0; pointer-events: none; }
+@media (prefers-color-scheme: dark) { .swipe-bg { background: rgba(102,187,106,0.22); color: #81c784; } }
+.note.swiping .swipe-bg { opacity: 1; }
+/* Просрочка получает ту же свайп-подложку «выполнено» (аффорданс нативный) */
+.overdue-item { position: relative; overflow: hidden; }
+.overdue-item.swiping .swipe-bg { opacity: 1; }
+/* Подложка не должна рисоваться поверх текста (paint order абсолютного слоя) */
+.note-text, .due-label, .note-badges, .note-hint { position: relative; z-index: 1; }
+/* Аффорданс меню: ⋮ виден первые 3 сессии и прячется */
+.note { position: relative; }
+.note-hint { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; opacity: .5; display: none; pointer-events: none; }
+body.show-hints .note-hint { display: block; }
+.trash-block { margin: 18px 20px 0; border-top: 1px solid var(--line); padding-top: 8px; }
+.trash-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); letter-spacing: .5px; cursor: pointer; user-select: none; padding: 4px 0; }
+.trash-head .chev { transition: transform .2s; display: inline-block; }
+.trash-block.expanded .trash-head .chev { transform: rotate(90deg); }
+.trash-body { padding-bottom: 8px; }
+.note.deleted { opacity: 1; padding-left: 0; padding-right: 0; }
+.note.deleted .note-text { color: #6f6f6a; }
+@media (prefers-color-scheme: dark) { .note.deleted .note-text { color: #a9a9a3; } }
+.note-trash-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
+.note-trash-hint { font-size: 10px; color: var(--muted); font-family: monospace; }
+.note-restore { background: none; border: 1px solid var(--line); border-radius: 10px; padding: 2px 10px; font-size: 11px; color: var(--ink); cursor: pointer; font-family: inherit; }
+.note-restore:hover { border-color: var(--accent); }
+.guardian-home { position: fixed; bottom: 20px; right: 20px; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: var(--card, var(--bg)); box-shadow: 0 6px 18px rgba(0,0,0,0.18); display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer; z-index: 99; transition: transform .16s ease, box-shadow .16s ease; animation: guardian-bob 2.6s ease-in-out infinite; }
+.guardian-home:hover { transform: translateY(-2px) scale(1.04); }
+.guardian-home:focus-visible { outline: 2px solid var(--due); outline-offset: 3px; }
+.guardian-home[hidden] { display: none; }
+.guardian-home[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--due); }
+@media (prefers-reduced-motion: reduce) { .guardian-home { animation: none; } }
+.girl { position: fixed; bottom: 78px; right: 20px; width: 240px; background: var(--card, var(--bg)); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); display: flex; gap: 10px; align-items: flex-start; opacity: 0; transform: translateY(20px) scale(0.9); transition: opacity 0.18s, transform 0.18s; pointer-events: none; z-index: 100; }
+.girl.visible { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+.girl-avatar { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: linear-gradient(135deg, #FFCC80, #FFB74D); display: flex; align-items: center; justify-content: center; font-size: 24px; position: relative; }
+.girl-avatar::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 1.5px dashed #FFCC80; animation: spin 8s linear infinite; }
+.girl-avatar { animation: guardian-bob 2.6s ease-in-out infinite; }
+@keyframes guardian-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+/* Маркер просрочки: красная точка видна при любой палитре, независимо от акцента */
+.overdue-item .note-text::before { content: '●'; color: var(--overdue); margin-right: 6px; font-size: 9px; vertical-align: middle; }
+.overdue-item .due-label { color: var(--overdue); font-weight: 600; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.girl-text { flex: 1; font-size: 13px; line-height: 1.4; color: var(--ink); }
+.girl-text .name { font-weight: 600; color: var(--due); }
+.girl-countdown { position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: var(--line); border-radius: 0 0 16px 16px; overflow: hidden; }
+.girl-countdown-bar { height: 100%; background: var(--due); width: 100%; transition: width 3.5s linear; }
+.girl.visible .girl-countdown-bar { width: 0%; }
+.girl-thinking { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); font-style: italic; animation: girl-think 1.4s ease-in-out infinite; }
+@keyframes girl-think { 0%,100% { opacity: .45 } 50% { opacity: 1 } }
+.girl-undo { display: block; margin-top: 6px; font-size: 11px; color: var(--muted); background: none; border: none; cursor: pointer; font-family: inherit; padding: 2px 0; text-decoration: underline; }
+.branch-menu { position: fixed; z-index: 150; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); min-width: 200px; max-height: calc(100vh - 16px); overflow-y: auto; display: none; }
+.branch-menu.visible { display: block; }
+.branch-menu-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.branch-menu-item:hover { background: rgba(128,128,128,0.1); }
+.branch-menu-item.current { font-weight: 600; }
+.branch-menu-swatch { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+.branch-menu-item.sleeping { opacity: 0.5; }
+.branch-menu-item.sleeping .branch-sleep { margin-left: auto; font-size: 10px; color: var(--muted); letter-spacing: 0.3px; }
+.branch-menu-item.clear { color: var(--muted); border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; }
+.branch-menu-item.danger { color: var(--overdue); border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; }
+footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-align: center; flex-shrink: 0; border-top: 1px solid var(--line); }
+.toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-60px); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 20px; font-size: 13px; opacity: 0; transition: opacity 0.3s, transform 0.3s; z-index: 300; pointer-events: none; display: flex; gap: 10px; align-items: center; }
+.toast.actionable { pointer-events: auto; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast-action { background: none; border: none; color: var(--due); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0; white-space: nowrap; }
+.corr-pending { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 6px 14px; border-radius: 16px; font-size: 11px; font-family: monospace; opacity: 0; transition: opacity 0.3s; z-index: 90; pointer-events: none; }
+.corr-pending.show { opacity: 1; }
+
+/* ПОЛОСКА ЛИСТОВ */
+.sheet-bar { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; flex-shrink: 0; border-top: 1px solid var(--line); touch-action: none; user-select: none; }
+.sheet-bar[hidden] { display: none; }
+.sheet-arrow { width: 32px; height: 32px; background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.sheet-arrow:disabled { opacity: 0.25; pointer-events: none; }
+.sheet-arrow:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.sheet-dots { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.sheet-dot { width: 24px; height: 24px; position: relative; background: none; border: none; cursor: pointer; padding: 0; display: block; }
+.sheet-dot::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; border: 1.5px solid var(--muted); background: transparent; transition: background 0.15s, border-color 0.15s; }
+.sheet-dot.active::before { background: var(--dot-color, var(--accent)); border-color: var(--ink); }
+.sheet-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-radius: 50%; }
+.count-dot { position: absolute; top: -2px; right: -4px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--ink); color: var(--bg); font-family: monospace; font-size: 9px; line-height: 14px; text-align: center; pointer-events: none; }
+.sheet-title { flex: 1; min-width: 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.sheet-order { flex: none; min-height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); background: transparent; font: inherit; font-size: 12px; cursor: pointer; }
+.sheet-order:focus-visible { outline: 2px solid var(--accent); }
+.sheet-bar:has(.sheet-order:not([hidden])) { gap: 4px; padding-inline: 4px; }
+.sheet-bar:has(.sheet-dot:nth-child(3)):has(.sheet-order:not([hidden])) { flex-wrap: wrap; height: auto; padding-block: 4px; }
+.sheet-bar:has(.sheet-dot:nth-child(3)):has(.sheet-order:not([hidden])) .sheet-dots { order: -1; width: 100%; justify-content: center; flex-wrap: wrap; }
+.sheet-dot { flex-shrink: 0; }
+
+/* МОНИТОР — ПОЛНОЭКРАННЫЙ */
+.monitor-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  z-index: 400; display: none;
+  backdrop-filter: blur(2px);
+}
+.monitor-backdrop.visible { display: flex; }
+.monitor {
+  background: var(--bg); width: 100%; height: 100%;
+  display: flex; flex-direction: column;
+  animation: slideUp 0.25s ease;
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.monitor-header {
+  padding: 16px 20px 12px; border-bottom: 1px solid var(--line);
+  display: flex; justify-content: space-between; align-items: center;
+  flex-shrink: 0;
+}
+.monitor-title { font-size: 16px; font-weight: 600; }
+.monitor-close {
+  background: none; border: none; font-size: 22px; cursor: pointer;
+  color: var(--muted); padding: 0 4px; line-height: 1;
+}
+.monitor-tabs {
+  display: flex; border-bottom: 1px solid var(--line);
+  flex-shrink: 0; overflow-x: auto;
+}
+.monitor-tab {
+  padding: 10px 14px; background: none; border: none;
+  color: var(--muted); font-size: 12px; cursor: pointer;
+  font-family: inherit; border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+.monitor-tab.active { color: var(--ink); border-bottom-color: var(--accent); }
+.monitor-body {
+  flex: 1; overflow-y: auto; padding: 12px 16px 20px;
+  -webkit-overflow-scrolling: touch;
+}
+.monitor-body::-webkit-scrollbar { width: 4px; }
+.monitor-body::-webkit-scrollbar-thumb { background: var(--line); border-radius: 2px; }
+.monitor-footer {
+  padding: 10px 16px; border-top: 1px solid var(--line);
+  display: flex; gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+}
+.monitor-btn {
+  padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); font-size: 12px;
+  cursor: pointer; font-family: inherit;
+}
+.monitor-btn:hover { border-color: var(--accent); }
+.monitor-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.monitor-btn.danger { color: var(--overdue); border-color: var(--overdue); }
+
+.mon-stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.mon-stat { background: var(--line); border-radius: 8px; padding: 10px; text-align: center; }
+.mon-stat-v { font-size: 18px; font-weight: 700; color: var(--ink); }
+.mon-stat-l { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+.mon-section-title { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin: 12px 0 6px; font-weight: 600; }
+.mon-item { background: rgba(128,128,128,0.05); border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; font-size: 12px; font-family: monospace; line-height: 1.5; border-left: 3px solid var(--line); word-break: break-word; }
+.mon-item .k { color: var(--muted); }
+.mon-item .v { color: var(--ink); }
+.mon-item .tag { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 10px; margin-right: 4px; }
+.mon-item .tag.confirmed { background: rgba(110,231,183,0.2); color: #059669; }
+.mon-item .tag.provisional { background: rgba(251,191,36,0.2); color: #b45309; }
+.mon-item .tag.candidate { background: rgba(156,163,175,0.2); color: var(--muted); }
+.mon-item .tag.create { background: rgba(59,130,246,0.15); color: #2563eb; }
+.mon-item .tag.complete { background: rgba(16,185,129,0.15); color: #047857; }
+.mon-item .tag.correct { background: rgba(245,158,11,0.15); color: #b45309; }
+.mon-item .tag.reopen { background: rgba(139,92,246,0.15); color: #6d28d9; }
+.mon-item .tag.delete { background: rgba(201,74,58,0.15); color: #c94a3a; }
+.mon-item .tag.restore { background: rgba(90,90,85,0.15); color: var(--muted); }
+.mon-item .tag.import { background: rgba(59,130,246,0.15); color: #2563eb; }
+.mon-item .tag.export { background: rgba(16,185,129,0.15); color: #047857; }
+.mon-item .tag.error { background: rgba(229,62,62,0.15); color: #dc2626; }
+.mon-item .tag.reset { background: rgba(139,92,246,0.15); color: #6d28d9; }
+.mon-item .tag.backup { background: rgba(251,191,36,0.2); color: #b45309; }
+.mon-item .tag.default { background: rgba(156,163,175,0.2); color: var(--muted); }
+.mon-empty { padding: 30px 20px; text-align: center; color: var(--muted); font-size: 13px; }
+.mon-filter { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.mon-filter-btn { padding: 4px 10px; border-radius: 12px; border: 1px solid var(--line); background: none; color: var(--muted); font-size: 11px; cursor: pointer; font-family: inherit; }
+.mon-filter-btn.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.mon-search { width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font-size: 12px; font-family: monospace; margin-bottom: 10px; outline: none; }
+.mon-search:focus { border-color: var(--accent); }
+.audit-json { width: 100%; min-height: 180px; margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font-family: monospace; font-size: 11px; line-height: 1.4; resize: vertical; }
+.mon-backup-item { background: rgba(128,128,128,0.05); border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; font-size: 12px; border-left: 3px solid var(--accent); }
+.mon-backup-meta { font-family: monospace; line-height: 1.5; word-break: break-word; }
+.mon-backup-meta .k { color: var(--muted); }
+.mon-backup-meta .v { color: var(--ink); }
+.mon-backup-actions { display: flex; gap: 6px; margin-top: 6px; }
+.mon-backup-actions .monitor-btn { font-size: 11px; padding: 4px 10px; }
+</style>
+<link rel="stylesheet" href="./css/paper.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="date-title" id="dateTitle">Сегодня</div>
+    <div class="date-line"><div class="date-sub" id="dateSub"></div>
+      <button id="historyBtn" type="button" aria-haspopup="dialog">↶ История</button>
+    </div>
+    <div class="header-tools">
+      <button class="tool-btn" id="inkBtn" aria-expanded="false" aria-controls="inkBar">Маркер</button>
+      <button class="tool-btn" id="viewBtn" aria-expanded="false" aria-controls="paperPrefs">Вид</button>
+      <button class="tool-btn" id="monitorBtn" title="Сервисный монитор" aria-label="Открыть монитор">📊</button>
+      <button class="tool-btn" id="settingsBtn">⚙</button>
+    </div>
+  </header>
+  <div id="paperPrefs" class="paper-panel" hidden>
+    <select id="paperTheme" aria-label="Цвет бумаги">
+      <option value="auto">Как в системе</option><option value="day">День</option>
+      <option value="cream">Кремовая</option><option value="night">Ночь</option>
+    </select>
+    <label><input type="checkbox" id="paperDots"> В точку</label>
+    <label><input type="checkbox" id="paperLarge"> Крупный текст</label>
+    <label>Хранитель <select id="paperGuardian" aria-label="Хранитель"></select></label>
+    <label>Общение <select id="guardianRhythm" aria-label="Общение с хранителем">
+      <option value="quiet">По зову</option><option value="normal">Обычно</option><option value="lively">Живо</option>
+    </select></label>
+    <button id="paperReset">Сбросить</button>
+  </div>
+  <div id="inkBar" class="paper-panel" hidden>
+    <span>Выделите слова в записи и нажмите на цвет</span>
+    <button data-ink="sun" aria-label="Жёлтый"></button>
+    <button data-ink="mint" aria-label="Мятный"></button>
+    <button data-ink="rose" aria-label="Розовый"></button>
+    <button data-ink="">Ластик</button>
+    <button id="inkUndo" aria-label="Отменить выделение" disabled>↶</button>
+    <button id="inkDone">Готово</button>
+  </div>
+  <div class="input-wrap">
+    <textarea id="draft" rows="1" placeholder="Жду задачи. Лист открыт, места много." aria-label="Новая задача"></textarea>
+    <div class="input-hint" id="inputHint"></div>
+  </div>
+  <div class="list-wrap" id="list"></div>
+  <nav class="sheet-bar" id="sheetBar" aria-label="Листы" hidden>
+    <button class="sheet-arrow" id="sheetPrev" type="button" aria-label="Предыдущий лист">‹</button>
+    <div class="sheet-dots" id="sheetDots"></div>
+    <div class="sheet-title" id="sheetTitle" aria-live="polite"></div>
+    <button class="sheet-order" id="sheetOrder" type="button" aria-pressed="false" hidden>Сначала старые</button>
+    <button class="sheet-arrow" id="sheetNext" type="button" aria-label="Следующий лист">›</button>
+  </nav>
+  <footer id="footer">Живой блокнот · v0.68-preview.1</footer>
+</div>
+
+<dialog id="historySheet" aria-labelledby="historyTitle">
+  <div class="history-head"><h2 id="historyTitle">Картотека</h2>
+    <div class="slip-actions"><button type="button" id="allStickers">Стикеры</button>
+    <button type="button" id="newSticker">＋ Стикер</button>
+    <button id="closeHistory" type="button">К листу</button></div>
+  </div>
+  <div id="archiveToolbar">
+    <input type="search" id="historySearch" placeholder="Найти во всей истории" aria-label="Поиск по прошлым записям">
+    <button type="button" id="historyReset">Сбросить</button>
+  </div>
+  <div class="archive-layout">
+    <aside class="archive-side">
+      <div id="archiveDates"></div>
+      <div id="archiveCalendar"><div id="monthGrid"></div><div id="mainStickers"></div></div>
+    </aside>
+    <div class="archive-page">
+      <div id="archiveFilters" aria-label="Признак записи"></div>
+      <div id="historyCount" aria-live="polite"></div>
+      <div id="historyRows" tabindex="0" aria-label="Прошлые записи"></div>
+    </div>
+    <nav id="archiveBranches" aria-label="Ветки истории"></nav>
+  </div>
+</dialog>
+<dialog id="stickerDialog" aria-labelledby="stickTitle"></dialog>
+<button class="guardian-home" id="guardianHome" aria-label="Хранитель: позвать" title="Хранитель">
+  <span id="guardianHomeAvatar">🌿</span>
+</button>
+
+<div class="girl" id="girl">
+  <div class="girl-avatar" id="girlAvatar">🌿</div>
+  <div class="girl-text">
+    <span class="speaker"><span class="name" id="girlName">Листик</span> говорит:<br></span>
+    <span id="girlPhrase">Оно сейчас пропадёт…</span>
+    <span class="girl-thinking" id="girlThinking" hidden>думаю…</span>
+    <button class="girl-undo" id="girlUndo">вернуть</button>
+  </div>
+  <div class="girl-countdown"><div class="girl-countdown-bar" id="girlBar"></div></div>
+</div>
+
+<div class="branch-menu" id="branchMenu"></div>
+<div class="corr-pending" id="corrPending"></div>
+<div class="toast" id="toast"></div>
+
+<div class="monitor-backdrop" id="monitorBackdrop">
+  <div class="monitor">
+    <div class="monitor-header">
+      <div class="monitor-title">📊 Сервисный монитор</div>
+      <button class="monitor-close" id="monitorClose" aria-label="Закрыть">×</button>
+    </div>
+    <div class="monitor-tabs">
+      <button class="monitor-tab active" data-tab="overview">Обзор</button>
+      <button class="monitor-tab" data-tab="notes">Заметки</button>
+      <button class="monitor-tab" data-tab="learning">Обучение</button>
+      <button class="monitor-tab" data-tab="logs">Логи</button>
+      <button class="monitor-tab" data-tab="backups">Копии</button>
+      <button class="monitor-tab" data-tab="settings">Настройки</button>
+    </div>
+    <div class="monitor-body" id="monitorBody"></div>
+    <div class="monitor-footer" id="monitorFooter"></div>
+  </div>
+</div>
+
+<script type="module" src="./js/app.js"></script>
+<script>
+// Тонкий inline-бут: определения, которые контракт index.html требует держать в самом HTML
+// (pwa.test: const Audit раньше serviceWorker.register('./sw.js'); SW-регистрация после Audit).
+// Никакой логики приложения здесь нет — только мост к www/js/app.js.
+window.Audit = window.Audit || { log() {}, error() {} };
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+}
+</script>
+</body>
+</html>
