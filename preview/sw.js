@@ -1,7 +1,7 @@
 // Service worker «Живого блокнота»: app shell в кэше, network-first.
 // Все пути относительные: приложение живёт в подкаталоге (/livenotepad/ на Pages).
 const CACHE_PREFIX = 'lnPreview-';
-const CACHE = CACHE_PREFIX + 'v0.68-preview.1';
+const CACHE = CACHE_PREFIX + 'v0.68-preview.3';
 
 const ASSETS = [
   './',
@@ -36,6 +36,7 @@ const ASSETS = [
   './js/control.js',
   './js/dedup.js',
   './js/distance.js',
+  './js/draft-review.js',
   './js/due-parser.js',
   './js/due-state.js',
   './js/entities.js',
@@ -105,7 +106,7 @@ self.addEventListener('fetch', event => {
   } catch (e) {
     return;
   }
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(new URL('./',self.location.href).pathname)) return;
 
   const isNavigation = request.mode === 'navigate';
 

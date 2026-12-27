@@ -1,15 +1,13 @@
+import { wantsReminder } from './due-parser.js';
 // Capacitor native integration (M6).
 // Импортируется из index.html при наличии Capacitor.
-import { App } from '@capacitor/app';
-import { SplashScreen } from '@capacitor/splash-screen';
-import { Share } from '@capacitor/share';
-import { Haptics } from '@capacitor/haptics';
-import { LocalNotifications } from '@capacitor/local-notifications';
+const { App, SplashScreen, Share, Haptics, LocalNotifications } =
+  globalThis.Capacitor?.Plugins ?? {};
 
 let initialized = false;
 
 export function isNative() {
-  return !!(window.Capacitor && window.Capacitor.isNativePlatform());
+  return !!(globalThis.Capacitor?.isNativePlatform?.());
 }
 
 export async function initCapacitor() {
@@ -20,20 +18,14 @@ export async function initCapacitor() {
   // Splash: скрыть после загрузки
   await SplashScreen.hide();
 
-  // Back button → minimze
   App.addListener('backButton', ({ canGoBack }) => {
-    if (!canGoBack) App.minimizeApp();
+    const dialog = document.querySelector('dialog:modal');
+    if (dialog) { dialog.close(); return; }
+    const menu = document.querySelector('#branchMenu.visible');
+    if (menu) { menu.classList.remove('visible'); return; }
+    if (canGoBack) window.history.back();
+    else App.minimizeApp();
   });
-
-  // Запросить разрешение на уведомления
-  try {
-    const perm = await LocalNotifications.requestPermissions();
-    if (perm.display === 'granted') {
-      console.log('[capacitor] notifications granted');
-    }
-  } catch (e) {
-    console.warn('[capacitor] notification permission:', e);
-  }
 }
 
 // Поделиться заметкой
@@ -59,24 +51,60 @@ export function hapticSuccess() {
   try { Haptics.notification({ type: 'Success' }); } catch (e) { /* ignore */ }
 }
 
-// Планирование уведомлений о просроченных заметках
-export async function scheduleOverdueCheck(notes) {
-  if (!isNative()) return;
-  const now = Date.now();
-  const overdue = notes.filter(n => !n.deletedAt && n.completedAt == null && n.dueAt && n.dueAt <= now);
-  if (overdue.length === 0) return;
-  try {
-    await LocalNotifications.schedule({
-      notifications: overdue.slice(0, 5).map(n => ({
-        title: 'Просрочено',
-        body: n.text.slice(0, 100),
-        id: n.id.slice(-8).split('').reduce((a,c)=>a+c.charCodeAt(0), 0) % 100000,
-        schedule: { at: new Date(now + 1000) },
-        smallIcon: 'ic_stat_icon_configurable',
-        actionTypeId: 'OPEN_NOTE'
-      }))
-    });
-  } catch (e) {
-    console.warn('[capacitor] scheduleOverdueCheck error:', e);
+export function reminderStatus(text, dueAt, now = Date.now()) {
+  if (!wantsReminder(text)) return '';
+  const d = new Date(dueAt);
+  if (!dueAt || (d.getHours() === 23 && d.getMinutes() === 59 && !text.includes('23:59')))
+    return 'Для напоминания укажи время, например «в 11»';
+  if (dueAt <= now) return 'Срок уже прошёл';
+  return 'ready';
+}
+
+export async function syncReminders(notes, plugin, now = Date.now()) {
+  const wanted = new Map(notes.filter(n => !n.deletedAt && n.completedAt == null &&
+    reminderStatus(n.text,n.dueAt,now)==='ready').map(n=>[n.id,n]));
+  const {notifications} = await plugin.getPending();
+  const cancel = [];
+  const used = new Set(notifications.map(n=>n.id));
+  for (const {id,extra,body} of notifications) {
+    if (!extra?.notebookId) continue;
+    const n = wanted.get(extra.notebookId);
+    if (n && n.dueAt === extra.dueAt && n.text.slice(0,120) === body) wanted.delete(n.id);
+    else cancel.push({id});
   }
+  if (cancel.length) await plugin.cancel({notifications:cancel});
+  if (!wanted.size) return;
+  if ((await plugin.checkPermissions()).display !== 'granted') return;
+  let id = 1000;
+  const batch = Array.from(wanted.values(),n=>{
+    while (used.has(id)) id++;
+    return {id:id++, title:'Живой блокнот', body:n.text.slice(0,120),
+      extra:{notebookId:n.id,dueAt:n.dueAt},
+      schedule:{at:new Date(n.dueAt).toISOString(),allowWhileIdle:true}};
+  });
+  await plugin.schedule({notifications:batch});
+}
+
+let queue = Promise.resolve();
+let previous = '';
+export function refreshReminders(notes, notify, edited = null) {
+  const status = edited && reminderStatus(edited.text,edited.dueAt);
+  if (status && status !== 'ready') notify(status);
+  if (!isNative()) {
+    if (status === 'ready') notify('Срок сохранён. Уведомления доступны в Android.');
+    return;
+  }
+  const active = notes.filter(n=>!n.deletedAt && n.completedAt==null && wantsReminder(n.text));
+  const key = JSON.stringify(active.map(n=>[n.id,n.text,n.dueAt]));
+  if (!status && key === previous) return;
+  previous = key;
+  queue = queue.then(async()=>{
+    if (status === 'ready' && (await LocalNotifications.requestPermissions()).display !== 'granted') {
+      notify('Запись сохранена. Уведомления отключены в Android.');
+    }
+    await syncReminders(active, LocalNotifications);
+  }).catch(()=>{
+    previous = '';
+    notify('Не удалось обновить напоминания Android');
+  });
 }

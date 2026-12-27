@@ -200,3 +200,51 @@ html[data-paper="night"] {
 #paperPrefs label:has(select) { display:flex; gap:5px; align-items:center; }
 #paperPrefs select { max-width:100%; }
 @media(prefers-reduced-motion:reduce) { .guardian-home,.girl-avatar,.girl-avatar::after { animation:none; } }
+
+.archive-jump { display:flex; gap:4px; margin-bottom:6px; align-items:center; }
+#historySheet .archive-jump button { flex:1; min-height:34px; font-size:12px; padding:4px 5px; border-radius:9px; }
+#historySheet :is(#archiveNewer,#archiveOlder) { flex:0 0 32px; font:21px Georgia,serif; }
+#archiveToggle { display:none; }
+#historySheet #archiveWeek { flex:1.65; }
+@media(max-width:760px) { #archiveToggle { display:block; } }
+
+#assistantPrefs { max-width:360px; padding:5px; }
+#assistantPrefs summary { cursor:pointer; }
+#assistantPrefs p { margin:6px 0; }
+#assistantToken { width:50%; background:var(--surface); color:var(--ink); padding:7px; border:1px solid var(--line); }
+#draftCheck:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; }
+#draftCheck button { font:inherit; padding:6px 9px; border-radius:12px; background:var(--surface); color:var(--ink); border:1px solid var(--line); }
+
+#editSheet {
+  margin:auto; width:min(390px,94vw); max-height:92dvh; overflow:auto; padding:21px;
+  color:var(--ink); background:var(--bg); border:1px solid var(--line);
+  border-radius:19px; box-shadow:0 4px var(--surface),0 16px 50px #15292038;
+}
+#editSheet::backdrop { background:#14251e66; }
+#editSheet h2 { font:26px Georgia,serif; margin:0 0 12px; }
+#editSheet textarea {
+  width:100%; padding:8px 0; color:inherit; font:inherit;
+  font-size:17px; line-height:1.45; resize:vertical;
+  border:0; border-bottom:1px solid var(--line); background:transparent;
+}
+.edit-grid { display:grid; grid-template-columns:1.4fr 1fr; gap:10px; margin:15px 0 10px; }
+.edit-grid label { min-width:0; font-size:13px; color:var(--muted); }
+#editSheet :is(input,button) { background:var(--surface); color:var(--ink); border:1px solid var(--line); padding:9px; border-radius:11px; font:14px system-ui; }
+#editSheet input { display:block; width:100%; min-width:0; margin-top:5px; min-height:43px; }
+#editSheet button { cursor:pointer; }
+.edit-quick,.edit-actions,.edit-info { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+#editSheet .edit-quick button { font-size:13px; flex:auto; }
+.edit-info { min-height:54px; justify-content:space-between; color:var(--muted); font-size:13px; }
+#editSheet [data-auto] { background:transparent; border:0; text-decoration:underline; font-size:13px; }
+.edit-actions { border-top:1px solid var(--line); padding-top:15px; justify-content:end; }
+#editSheet [data-save] { background:#255642; color:white; padding-inline:20px; }
+
+body #list button.note-hint { display:block; pointer-events:auto; width:34px; height:42px; right:0; border:0; background:transparent; color:var(--muted); font-size:20px; cursor:pointer; opacity:.9; }
+#list .note:not(.deleted) { padding-right:35px; }
+
+#list .note-due { font:12px/1.5 system-ui; }
+#list .note-due:not(.overdue) { color:color-mix(in srgb,var(--ink) 33%,var(--muted)); }
+#editSheet .edit-grid label { color:color-mix(in srgb,var(--ink) 35%,var(--muted)); }
+
+#guardianSource { display:block; color:var(--muted); margin-top:5px; font-size:11px; }
+#guardianSource:empty,.girl.neutral #guardianSource,.girl-thinking[hidden] { display:none; }

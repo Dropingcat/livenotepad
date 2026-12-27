@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://foundation-models.api.cloud.ru">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf7">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1a1c">
@@ -11,7 +11,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<title>Живой блокнот · v0.68-preview.1</title>
+<title>Живой блокнот · v0.68-preview.3</title>
 <style>:root{--splash-background:#fafaf7}
 .note.focused{outline:2px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));outline-offset:2px;border-radius:6px;}</style>
 <link rel="stylesheet" href="./css/platform.css">
@@ -421,6 +421,13 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
     <label>Общение <select id="guardianRhythm" aria-label="Общение с хранителем">
       <option value="quiet">По зову</option><option value="normal">Обычно</option><option value="lively">Живо</option>
     </select></label>
+    <details id="assistantPrefs">
+      <summary>Помощник · Cloud.ru</summary>
+      <p>Хранители получают только сводку. «Сверить» отправляет одну запись в Cloud.ru. Не отправляйте личные данные.</p>
+      <p id="cloudStatus" role="status">Локальный режим. Личный ключ действует до перезагрузки.</p>
+      <input id="assistantToken" type="password" autocomplete="off" placeholder="Ключ Cloud.ru" aria-label="Ключ Cloud.ru">
+      <button id="assistantConnect" type="button">Подключить</button>
+    </details>
     <button id="paperReset">Сбросить</button>
   </div>
   <div id="inkBar" class="paper-panel" hidden>
@@ -435,6 +442,11 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
   <div class="input-wrap">
     <textarea id="draft" rows="1" placeholder="Жду задачи. Лист открыт, места много." aria-label="Новая задача"></textarea>
     <div class="input-hint" id="inputHint"></div>
+    <div id="draftCheck" aria-live="polite" hidden>
+      <button type="button" id="checkDraft">Сверить с Cloud.ru</button>
+      <span id="checkResult"></span>
+      <button type="button" id="useCheck" hidden>Применить</button>
+    </div>
   </div>
   <div class="list-wrap" id="list"></div>
   <nav class="sheet-bar" id="sheetBar" aria-label="Листы" hidden>
@@ -444,7 +456,7 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
     <button class="sheet-order" id="sheetOrder" type="button" aria-pressed="false" hidden>Сначала старые</button>
     <button class="sheet-arrow" id="sheetNext" type="button" aria-label="Следующий лист">›</button>
   </nav>
-  <footer id="footer">Живой блокнот · v0.68-preview.1</footer>
+  <footer id="footer">Живой блокнот · v0.68-preview.3</footer>
 </div>
 
 <dialog id="historySheet" aria-labelledby="historyTitle">
@@ -463,6 +475,12 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
       <div id="archiveCalendar"><div id="monthGrid"></div><div id="mainStickers"></div></div>
     </aside>
     <div class="archive-page">
+      <div class="archive-jump">
+        <button id="archiveOlder" aria-label="Предыдущий лист">‹</button>
+        <button id="archiveToggle" aria-controls="archiveCalendar">Календарь</button>
+        <button id="archiveWeek">Последние 7 дней</button>
+        <button id="archiveNewer" aria-label="Следующий лист">›</button>
+      </div>
       <div id="archiveFilters" aria-label="Признак записи"></div>
       <div id="historyCount" aria-live="polite"></div>
       <div id="historyRows" tabindex="0" aria-label="Прошлые записи"></div>
@@ -480,6 +498,7 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
   <div class="girl-text">
     <span class="speaker"><span class="name" id="girlName">Листик</span> говорит:<br></span>
     <span id="girlPhrase">Оно сейчас пропадёт…</span>
+    <small id="guardianSource"></small>
     <span class="girl-thinking" id="girlThinking" hidden>думаю…</span>
     <button class="girl-undo" id="girlUndo">вернуть</button>
   </div>
@@ -515,7 +534,7 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
 // (pwa.test: const Audit раньше serviceWorker.register('./sw.js'); SW-регистрация после Audit).
 // Никакой логики приложения здесь нет — только мост к www/js/app.js.
 window.Audit = window.Audit || { log() {}, error() {} };
-if ('serviceWorker' in navigator) {
+if (!window.Capacitor?.isNativePlatform?.() && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
 }
 </script>

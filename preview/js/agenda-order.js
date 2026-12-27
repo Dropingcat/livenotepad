@@ -1,4 +1,4 @@
-const DAY_NAMES = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота']
+const DAY_NAMES = ['в воскресенье', 'в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу']
 
 function pad2(v) { return v < 10 ? '0' + v : String(v) }
 
@@ -19,7 +19,7 @@ function dueSpan(n, nowMidnight) {
   const d = new Date(dueMs)
   if (diff === 0) return n.dueAt != null ? 'сегодня к ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) : 'сегодня'
   if (diff === 1) return 'завтра'
-  if (diff >= 2 && diff <= 7) return 'в ' + DAY_NAMES[new Date(dueMs).getDay()]
+  if (diff >= 2 && diff <= 7) return DAY_NAMES[d.getDay()]
   if (diff < 0) return 'просрочено'
   return pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1)
 }
