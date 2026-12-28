@@ -1,122 +1,35 @@
-// Service worker «Живого блокнота»: app shell в кэше, network-first.
-// Все пути относительные: приложение живёт в подкаталоге (/livenotepad/ на Pages).
-const CACHE_PREFIX = 'livenotepad-';
-const CACHE = CACHE_PREFIX + 'v0.67';
-
-const ASSETS = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './css/platform.css',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/maskable-512.png',
-  './icons/apple-touch-icon.png',
-  './js/action-log.js',
-  './js/adaptive-state.js',
-  './js/add-queue.js',
-  './js/app.js',
-  './js/audit-rewards.js',
-  './js/audit.js',
-  './js/backup.js',
-  './js/bandit-policy.js',
-  './js/branches.js',
-  './js/calibration-report.js',
-  './js/capacitor.js',
-  './js/capsule-ui.js',
-  './js/classifier.js',
-  './js/constants.js',
-  './js/context-mood.js',
-  './js/control.js',
-  './js/dedup.js',
-  './js/distance.js',
-  './js/due-parser.js',
-  './js/due-state.js',
-  './js/entities.js',
-  './js/export-format.js',
-  './js/gestures.js',
-  './js/guardian-digest.js',
-  './js/guardian-key.js',
-  './js/guardian-llm.js',
-  './js/guardian-memory.js',
-  './js/guardian-templates.js',
-  './js/idb.js',
-  './js/import.js',
-  './js/learning-service.js',
-  './js/live-sheet.js',
-  './js/ml-calibration.js',
-  './js/ml-config.js',
-  './js/mood-bias.js',
-  './js/motion.js',
-  './js/note-edit.js',
-  './js/platform.js',
-  './js/priority.js',
-  './js/reason.js',
-  './js/render-note-row.js',
-  './js/sanitize.js',
-  './js/service-monitor.js',
-  './js/sheet-policy.js',
-  './js/sheets.js',
-  './js/shortcuts.js',
-  './js/stats-count.js',
-  './js/stemmer.js',
-  './js/stopwords.js',
-  './js/synthetic-events.js',
-  './js/time.js',
-  './js/training-audit.js',
-];
-
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE)
-      .then(cache => cache.addAll(ASSETS))
-      .then(() => self.skipWaiting())
-  );
-});
-
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(
-        // caches общие для всего origin (dropingcat.github.io);
-        // чистим только свои кэши, чужие проекты не трогаем.
-        keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE).map(key => caches.delete(key))
-      ))
-      .then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener('fetch', event => {
-  const request = event.request;
-  if (request.method !== 'GET') return;
-
-  let url;
-  try {
-    url = new URL(request.url);
-  } catch (e) {
-    return;
+const cacheName='livenotepad-web-0.69.2'
+const base=new URL('./',self.location.href)
+const index=new URL('index.html',base).href
+const shell=['manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','icons/maskable-512.png']
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const response=await fetch(index+'?app=0.69.2',{cache:'reload'})
+  if(!response.ok || !(await response.clone().text()).includes('Живой блокнот · v0.69.2')) throw Error('Site update pending')
+  const cache=await caches.open(cacheName)
+  await cache.put(index,response)
+  await self.skipWaiting()
+})()))
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  await Promise.all((await caches.keys()).filter(k=>k!==cacheName && /^livenotepad-(?:v\d|web-\d)/.test(k)).map(k=>caches.delete(k)))
+  await self.clients.claim()
+})()))
+self.addEventListener('fetch',event=>{
+  const request=event.request
+  const url=new URL(request.url)
+  if(request.method!=='GET'||url.origin!==base.origin||!url.pathname.startsWith(base.pathname))return
+  const path=url.pathname.slice(base.pathname.length)
+  if(request.mode==='navigate' && ['preview/','preview/index.html','preview'].includes(path)){
+    event.respondWith(Response.redirect(base.href+'?from=preview',302))
+    return
   }
-  if (url.origin !== self.location.origin) return;
-
-  const isNavigation = request.mode === 'navigate';
-
-  event.respondWith(
-    fetch(request)
-      .then(response => {
-        // Успешный ответ кладём в кэш; навигацию — под ключом app shell.
-        if (response && response.ok) {
-          const copy = response.clone();
-          const cacheKey = isNavigation ? './index.html' : request;
-          caches.open(CACHE)
-            .then(cache => cache.put(cacheKey, copy))
-            .catch(() => {});
-        }
-        return response;
-      })
-      .catch(() => (
-        isNavigation
-          ? caches.match('./index.html')
-          : caches.match(request)
-      ))
-  );
-});
+  const home=request.mode==='navigate' && (path==='' || path==='index.html')
+  if(!home && !shell.includes(path))return
+  event.respondWith((async()=>{
+    const cache=await caches.open(cacheName)
+    const hit=await cache.match(home?index:request)
+    if(hit)return hit
+    const response=await fetch(request)
+    if(response.ok)await cache.put(home?index:request,response.clone()).catch(()=>{})
+    return response
+  })())
+})
