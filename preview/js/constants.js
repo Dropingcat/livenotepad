@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v0.68-preview.3';
+export const APP_VERSION = 'v0.69-preview.1';
 
 export const TUNING = Object.freeze({
   CONFLICT_RATIO_THRESHOLD: 0.55,
@@ -46,6 +46,39 @@ export const BRANCHES = {
 };
 
 export const BRANCH_KEYS = Object.keys(BRANCHES);
+
+export const BASE_LABELS=Object.freeze(Object.fromEntries(BRANCH_KEYS.map(k=>[k,BRANCHES[k].name])));
+const branchPrefs='lnPreview.branchNames.v1';
+function safeName(value) {
+  const name=String(value??'').normalize('NFC').trim().replace(/\s+/g,' ');
+  if(!name || [...name].length>28 || /[<>&"'&]/.test(name)) throw Error('Название от 1 до 28 знаков без разметки');
+  return name;
+}
+function installBranch(id,name) {
+  if(!Object.hasOwn(BRANCHES,id)){
+    if(!/^custom_[a-f0-9]{32}$/.test(id)) throw Error('Неизвестный корешок');
+    BRANCHES[id]={form:'dashed',color:'var(--accent)'};
+    BRANCH_KEYS.push(id);
+  }
+  BRANCHES[id].name=safeName(name);
+}
+export function saveLabel(storage,id,value) {
+  const name=safeName(value);
+  if(id && !Object.hasOwn(BRANCHES,id)) throw Error('Неизвестная ветка');
+  if(BRANCH_KEYS.some(k=>k!==id && BRANCHES[k].name.toLowerCase()===name.toLowerCase())) throw Error('Такая ветка уже есть');
+  const key=id||'custom_'+crypto.randomUUID().replaceAll('-','');
+  const labels=Object.fromEntries(BRANCH_KEYS.map(k=>[k,BRANCHES[k].name]));
+  labels[key]=name;
+  storage.setItem(branchPrefs,JSON.stringify(labels));
+  installBranch(key,name);
+  return key;
+}
+if(typeof window!=='undefined'){
+  try {
+    const saved=JSON.parse(window.localStorage.getItem(branchPrefs)||'{}');
+    for(const [id,name] of Object.entries(saved)) installBranch(id,safeName(name));
+  } catch { /* Unreadable preferences must not block the notebook. */ }
+}
 
 export const BRANCH_SOURCES = Object.freeze([
   'SEED',

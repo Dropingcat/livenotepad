@@ -14,7 +14,7 @@ export function branchLabel(note) {
   if (typeof key === 'string' && Object.hasOwn(BRANCHES, key)) {
     const name = BRANCHES[key].name;
     const cap = name.charAt(0).toUpperCase() + name.slice(1);
-    html += `<span class="branch-label branch-label-${key}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>${cap}</span>`;
+    html += `<span class="branch-label branch-label-${key}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]??'<path d="M4 3h16v18l-8-5-8 5Z"/>'}</svg>${cap}</span>`;
   }
   if (note && note.importance > 0) {
     html += '<span class="priority-star" aria-label="Важно">★</span>';

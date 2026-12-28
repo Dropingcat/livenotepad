@@ -24,6 +24,21 @@ function dueSpan(n, nowMidnight) {
   return pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1)
 }
 
+export function hasAgendaDue(n) {
+  return n.dueAt != null || (n.dueDate != null && n.dueSource === 'CONDITION')
+}
+
+function lexical(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+export function compareDue(a, b) {
+  return Number(a.dueAt == null) - Number(b.dueAt == null)
+    || lexical(a.dueAt ?? a.dueDate, b.dueAt ?? b.dueDate)
+    || (a.createdAt ?? 0) - (b.createdAt ?? 0)
+    || lexical(String(a.id), String(b.id))
+}
+
 export function rankAgenda(notes, now) {
   const active = (notes || []).filter(n => n && n.completedAt === null && n.deletedAt === null)
   const reasons = {}
@@ -35,7 +50,7 @@ export function rankAgenda(notes, now) {
   const rest = []
 
   for (const n of active) {
-    if (n.dueAt != null || (n.dueDate != null && n.dueSource === 'CONDITION')) {
+    if (hasAgendaDue(n)) {
       due.push(n)
       reasons[n.id] = n.dueAt != null ? 'due-date' : 'due-condition'
       spans[n.id] = dueSpan(n, nowMidnight)
@@ -47,6 +62,7 @@ export function rankAgenda(notes, now) {
     }
   }
 
+  due.sort(compareDue)
   const order = [...due, ...marked, ...rest].map(n => n.id)
   return { order, reasons, spans }
 }

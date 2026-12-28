@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -11,7 +11,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-<title>Живой блокнот · v0.68-preview.3</title>
+<title>Живой блокнот · v0.69-preview.1</title>
 <style>:root{--splash-background:#fafaf7}
 .note.focused{outline:2px solid oklch(var(--accent-l) var(--accent-c) var(--accent-h));outline-offset:2px;border-radius:6px;}</style>
 <link rel="stylesheet" href="./css/platform.css">
@@ -181,7 +181,13 @@ header { padding: 20px 20px 6px; flex-shrink: 0; position: relative; }
 .overdue-head .chev { transition: transform 0.2s; }
 .overdue-block.expanded .chev { transform: rotate(90deg); }
 .overdue-item { font-size: 13px; color: var(--ink); padding: 3px 0; display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
-.overdue-item .due-label { color: var(--overdue); font-size: 11px; font-family: monospace; flex-shrink: 0; }
+.overdue-item:has(.note-hint) { padding-right: 34px; }
+.overdue-item .note-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.overdue-item .due-label { color: var(--overdue); font-size: 11px; font-family: var(--deadline-font, monospace); font-weight: 600; flex-shrink: 0; white-space: nowrap; align-self: flex-start; margin-left: auto; }
+@media (max-width: 420px) {
+  .overdue-item { flex-wrap: wrap; row-gap: 3px; --deadline-font: system-ui; }
+  .overdue-item .note-text { width: 6rem; }
+}
 .overdue-more { font-size: 11px; color: var(--muted); margin-top: 4px; cursor: pointer; text-decoration: underline; }
 
 /* Дайджест */
@@ -255,7 +261,6 @@ body.show-hints .note-hint { display: block; }
 @keyframes guardian-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 /* Маркер просрочки: красная точка видна при любой палитре, независимо от акцента */
 .overdue-item .note-text::before { content: '●'; color: var(--overdue); margin-right: 6px; font-size: 9px; vertical-align: middle; }
-.overdue-item .due-label { color: var(--overdue); font-weight: 600; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .girl-text { flex: 1; font-size: 13px; line-height: 1.4; color: var(--ink); }
 .girl-text .name { font-weight: 600; color: var(--due); }
@@ -276,9 +281,8 @@ body.show-hints .note-hint { display: block; }
 .branch-menu-item.clear { color: var(--muted); border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; }
 .branch-menu-item.danger { color: var(--overdue); border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; }
 footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-align: center; flex-shrink: 0; border-top: 1px solid var(--line); }
-.toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-60px); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 20px; font-size: 13px; opacity: 0; transition: opacity 0.3s, transform 0.3s; z-index: 300; pointer-events: none; display: flex; gap: 10px; align-items: center; }
-.toast.actionable { pointer-events: auto; }
-.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast { position: fixed; top: 20px; max-height: 40vh; overflow-y: auto; max-width: calc(100vw - 32px); overflow-wrap: anywhere; left: 50%; transform: translateX(-50%) translateY(-60px); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 20px; font-size: 13px; opacity: 0; transition: opacity 0.3s, transform 0.3s; z-index: 300; pointer-events: none; display: flex; gap: 10px; align-items: center; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
 .toast-action { background: none; border: none; color: var(--due); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0; white-space: nowrap; }
 .corr-pending { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 6px 14px; border-radius: 16px; font-size: 11px; font-family: monospace; opacity: 0; transition: opacity 0.3s; z-index: 90; pointer-events: none; }
 .corr-pending.show { opacity: 1; }
@@ -400,18 +404,20 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
 <div id="app">
   <header>
     <div class="date-title" id="dateTitle">Сегодня</div>
-    <div class="date-line"><div class="date-sub" id="dateSub"></div>
-      <button id="historyBtn" type="button" aria-haspopup="dialog">↶ История</button>
+    <div class="date-line"><button id="historyBtn" type="button" aria-haspopup="dialog"><span id="dateSub"></span> · Картотека ›</button>
     </div>
     <div class="header-tools">
-      <button class="tool-btn" id="inkBtn" aria-expanded="false" aria-controls="inkBar">Маркер</button>
+      <button class="tool-btn" id="liftSticker" data-lift="+" title="Перетащите к записи или нажмите">＋ Стикер</button>
       <button class="tool-btn" id="viewBtn" aria-expanded="false" aria-controls="paperPrefs">Вид</button>
-      <button class="tool-btn" id="monitorBtn" title="Сервисный монитор" aria-label="Открыть монитор">📊</button>
-      <button class="tool-btn" id="settingsBtn">⚙</button>
     </div>
   </header>
   <div id="paperPrefs" class="paper-panel" hidden>
-    <select id="paperTheme" aria-label="Цвет бумаги">
+    <button class="tool-btn" id="inkBtn" aria-expanded="false" aria-controls="inkBar">Маркер</button>
+    <button id="userCopies">Копии и перенос</button>
+    <button id="userBin">Корзина</button>
+    <button id="userAlerts">Напоминания</button>
+    <div class="swatches" aria-label="Бумага"><button data-theme="auto">Авто</button><button data-theme="day">Белая</button><button data-theme="cream">Кремовая</button><button data-theme="night">Ночь</button></div>
+    <select hidden id="paperTheme"  aria-label="Цвет бумаги">
       <option value="auto">Как в системе</option><option value="day">День</option>
       <option value="cream">Кремовая</option><option value="night">Ночь</option>
     </select>
@@ -425,9 +431,17 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
       <summary>Помощник · Cloud.ru</summary>
       <p>Хранители получают только сводку. «Сверить» отправляет одну запись в Cloud.ru. Не отправляйте личные данные.</p>
       <p id="cloudStatus" role="status">Локальный режим. Личный ключ действует до перезагрузки.</p>
-      <input id="assistantToken" type="password" autocomplete="off" placeholder="Ключ Cloud.ru" aria-label="Ключ Cloud.ru">
+      <label>Модель <input id="cloudModel" maxlength="120" autocomplete="off"></label>
+      <label>Температура <input id="cloudTemp" type="number" min="0" max="2" step="0.1"></label>
+      <button id="probeCloud" type="button">Проверить связь</button>
+      <input id="assistantToken"  type="password" autocomplete="off" placeholder="Ключ Cloud.ru" aria-label="Ключ Cloud.ru">
       <button id="assistantConnect" type="button">Подключить</button>
     </details>
+    <details id="labels"><summary>Ветки и запомненные фразы</summary>
+      <select id="labelTarget" aria-label="Ветка"></select>
+      <input id="labelValue" maxlength="28" placeholder="Название" aria-label="Название ветки">
+      <button id="labelSave">Сохранить</button><small id="labelStatus" role="status"></small>
+      <div id="phraseList"></div></details>
     <button id="paperReset">Сбросить</button>
   </div>
   <div id="inkBar" class="paper-panel" hidden>
@@ -456,7 +470,8 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
     <button class="sheet-order" id="sheetOrder" type="button" aria-pressed="false" hidden>Сначала старые</button>
     <button class="sheet-arrow" id="sheetNext" type="button" aria-label="Следующий лист">›</button>
   </nav>
-  <footer id="footer">Живой блокнот · v0.68-preview.3</footer>
+  <small id="draftWarning" role="status" hidden></small>
+  <footer id="footer"></footer>
 </div>
 
 <dialog id="historySheet" aria-labelledby="historyTitle">
@@ -465,8 +480,13 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
     <button type="button" id="newSticker">＋ Стикер</button>
     <button id="closeHistory" type="button">К листу</button></div>
   </div>
+  <div id="archiveModes">
+    <button data-mode="history">История</button><button data-mode="flow">Поток</button>
+    <button data-mode="back" aria-label="Месяц назад">‹</button><input type="date" id="archivePicker" aria-label="Перейти к дате">
+    <button data-mode="forward" aria-label="Месяц вперёд">›</button><button data-mode="today">Сегодня</button>
+  </div>
   <div id="archiveToolbar">
-    <input type="search" id="historySearch" placeholder="Найти во всей истории" aria-label="Поиск по прошлым записям">
+    <input type="search" id="historySearch" placeholder="Запись или стикер" aria-label="Поиск по записям и стикерам">
     <button type="button" id="historyReset">Сбросить</button>
   </div>
   <div class="archive-layout">
@@ -477,7 +497,7 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
     <div class="archive-page">
       <div class="archive-jump">
         <button id="archiveOlder" aria-label="Предыдущий лист">‹</button>
-        <button id="archiveToggle" aria-controls="archiveCalendar">Календарь</button>
+        <button id="archiveToggle" aria-controls="archiveCalendar">Календарь и стикеры</button>
         <button id="archiveWeek">Последние 7 дней</button>
         <button id="archiveNewer" aria-label="Следующий лист">›</button>
       </div>
@@ -528,7 +548,7 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
   </div>
 </div>
 
-<script type="module" src="./js/app.js"></script>
+<script type="module" src="./js/boot.js"></script>
 <script>
 // Тонкий inline-бут: определения, которые контракт index.html требует держать в самом HTML
 // (pwa.test: const Audit раньше serviceWorker.register('./sw.js'); SW-регистрация после Audit).

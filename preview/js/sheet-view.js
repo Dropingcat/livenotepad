@@ -1,4 +1,5 @@
 import { filterLiveSheet } from './live-sheet.js';
+import { hasAgendaDue } from './agenda-order.js';
 
 export function computeSheet(notes, opts = {}) {
   if (!Array.isArray(notes)) return [];
@@ -10,6 +11,14 @@ export function orderSheet(notes, opts = {}) {
   let rows = Array.isArray(notes) ? notes.slice() : [];
   if (filter === 'live') rows = filterLiveSheet(rows.filter(n => n), opts.now ?? Date.now());
   if (sort === 'createdAt') rows.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  if (sort === 'agenda') {
+    const direction = opts.newest ? -1 : 1;
+    rows.sort((a, b) => {
+      if (hasAgendaDue(a) || hasAgendaDue(b)) return Number(hasAgendaDue(b)) - Number(hasAgendaDue(a));
+      return Number(b.importance > 0) - Number(a.importance > 0)
+        || direction * ((a.createdAt || 0) - (b.createdAt || 0));
+    });
+  }
   return rows;
 }
 

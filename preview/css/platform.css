@@ -7,6 +7,7 @@
 
 .platform-web-mobile .toast,
 .platform-apk .toast {
+  top: auto;
   bottom: calc(16px + var(--safe-area-bottom));
 }
 
