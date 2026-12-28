@@ -1,3 +1,6 @@
+import {dayIndex,periodStats,shiftMonth} from './day-index.js';
+import {hasInk} from './ink.js';
+import {installDrag} from './paper-drag.js';
 import {getStatus as getPrefsStatus} from './prefs-store.js';
 
 import { computeSheet, computeSheetDigest, orderSheet, sheetPage, PAGE_SIZE } from './sheet-view.js';
@@ -925,6 +928,10 @@ async function toggleNote(id) {
     hapticLight();
     const now = Date.now();
   const completing = n.completedAt === null;
+  const facts=Array.isArray(n.dayEvents)?[...n.dayEvents]:[];
+  if(!completing && !facts.some(f=>f.kind==='closed' && f.at===n.completedAt)) facts.push({kind:'closed',at:n.completedAt});
+  facts.push({kind:completing?'closed':'reopened',at:now});
+  n.dayEvents=facts;
   n.completedAt = completing ? now : null;
   n.reopenedAt = completing ? null : now;
   await DB.putNote(n);
@@ -2273,7 +2280,7 @@ if (typeof document!=='undefined') {
     el('viewBtn').click();
     const block=el('trashBlock');
     if(!block) return toast('Корзина пуста');
-    if(!state.trashExpanded) block.querySelector('button,[id*=oggle]')?.click();
+    if(!state.trashExpanded) el('trashHead')?.click();
     block.scrollIntoView({block:'center'});
   };
   el('userAlerts').onclick=()=>toast('Для напоминания укажите дату и время в записи. '+(window.Capacitor?.isNativePlatform?.()?'Проверьте разрешение на уведомления.':'Уведомления доступны в приложении Android.'));
@@ -3394,7 +3401,7 @@ function paintLiveStickers() {
     const s=stickers.get('note:'+row.dataset.id);
     const body=row.querySelector('.note-text');
     if (!s || !body) continue;
-    body.insertAdjacentHTML('afterend',noteSlip(s));
+    body.insertAdjacentHTML('afterend',stickers.badge('note:'+row.dataset.id));
     const button=body.nextElementSibling;
     for (const name of ['touchstart','touchmove','touchend','mousedown','mouseup','contextmenu','click']) {
       button.addEventListener(name,e=>e.stopPropagation());
@@ -3481,15 +3488,16 @@ if (typeof document !== 'undefined') {
       recent = false;
       search.value=branch=filter='';
       selectedDay=selectedMonth=null;
+      flow=false;
       if (key.startsWith('branch:')) branch=key.slice(7);
-      if (key.startsWith('month:')) selectedMonth=stampOf(key);
+      if (key.startsWith('month:')) {selectedMonth=stampOf(key);flow=selectedMonth>monthOf(Date.now());}
       if (key.startsWith('day:')) {
-        selectedDay=stampOf(key);
+        selectedDay=stampOf(key); flow=selectedDay>startOfDay(Date.now());
         selectedMonth=monthOf(selectedDay);
       }
       if (key.startsWith('note:')) {
         const id=key.slice(5);
-        const group=historyDays(state.notes,Date.now()).find(g=>g.notes.some(n=>n.id===id));
+        const group=[...dayIndex(state.notes,Date.now()).history].sort(([a],[b])=>b-a).map(([day,rs])=>({day,notes:rs.map(r=>r.note)})).find(g=>g.notes.some(n=>n.id===id));
         if (!group) {
           const note=state.notes.find(n=>n.id===id);
           if (note) { dialog.close(); switchSheetTo(note.branch??null,id); }
@@ -3504,21 +3512,54 @@ if (typeof document !== 'undefined') {
           row.classList.add('slip-found');
           row.scrollIntoView({block:'center'});
           row.querySelector('.paper-slip')?.focus({preventScroll:true});
+          stickers.editNote(id,'archive');
         }
         return;
       }
       showHistory();
     }
   });
+  document.getElementById('liftSticker').onclick=()=>stickers.fresh();
+  installDrag(document,{
+    hit:(x,y)=>{
+      document.querySelector('.slip-over')?.classList.remove('slip-over');
+      const row=document.elementFromPoint(x,y)?.closest('#list [data-id]:not(.deleted),[data-history-id]');
+      if (!row) return null;
+      row.classList.add('slip-over');
+      return 'note:'+(row.dataset.historyId||row.dataset.id);
+    },
+    drop:stickers.drop
+  });
   rows.addEventListener('click',e=>{
     const slip=e.target.closest('.attach-slip,.paper-slip');
-    if (slip) stickers.editNote(slip.closest('[data-history-id]').dataset.historyId);
+    if (slip) stickers.editNote(slip.closest('[data-history-id]').dataset.historyId,flow?'flow':'archive');
   });
   const monthLabels = ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
   const monthName = new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric'});
   const pageSize = 30;
   let branch = '', filter = '', selectedMonth = null, selectedDay = null, limit = pageSize;
-  let recent = false;
+  let recent = false, flow=false;
+  const jumpTo=day=>{
+    selectedDay=startOfDay(day);
+    selectedMonth=monthOf(day);
+    recent=false;
+    if(selectedDay!==startOfDay(Date.now())) flow=selectedDay>startOfDay(Date.now());
+    showHistory();
+  };
+  const localDate=day=>new Date(day).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'});
+  const modes=document.getElementById('archiveModes');
+  modes.onclick=e=>{
+    const op=e.target.dataset.mode;
+    const day=selectedDay??selectedMonth??startOfDay(Date.now());
+    if(op==='flow'||op==='history'){
+      flow=op==='flow';
+      jumpTo(Date.now());
+    }
+    if(op==='today') jumpTo(Date.now());
+    if(op==='back'||op==='forward') jumpTo(shiftMonth(day,op==='back'?-1:1));
+  };
+  const picker=document.getElementById('archivePicker');
+  picker.onchange=()=>{if(picker.value) jumpTo(new Date(picker.value+'T12:00').getTime());};
   const week = document.getElementById('archiveWeek');
   const toggle = document.getElementById('archiveToggle');
   const older = document.getElementById('archiveOlder');
@@ -3536,26 +3577,24 @@ if (typeof document !== 'undefined') {
     stickers.refresh({day:selectedDay,month:visible,branch});
     const year = new Date(visible).getFullYear();
     const month = new Date(visible).getMonth();
-    const years = [...new Set([year,...months.map(t => new Date(t).getFullYear())])].sort((a,b)=>b-a);
+    const years = [...new Set([year,year-1,year+1,...months.map(t => new Date(t).getFullYear())])].sort((a,b)=>b-a);
     dates.innerHTML = '<div class="archive-line"><select id="archiveYear" aria-label="Год">'+years.map(y =>
       `<option ${year===y?'selected':''}>${y}</option>`).join('')+'</select>'+
       tab('period','all','Все даты',!recent && selectedMonth===null)+'</div><div class="archive-months">'+monthLabels.map((label,i)=>{
         const ms = new Date(year,i,1).getTime();
-        return tab('period',ms,label+stickers.pin(dateKey(ms,true)),ms===visible,!months.includes(ms));
+        return tab('period',ms,label+stickers.pin(dateKey(ms,true)),ms===visible,false);
       }).join('')+'</div>';
     dates.querySelector('select').onchange = e => {
       recent = false;
-      selectedMonth = months.find(ms=>new Date(ms).getFullYear()===Number(e.target.value)) ?? null;
-      selectedDay = null;
       calendar.classList.add('expanded');
-      showHistory();
+      jumpTo(shiftMonth(selectedDay??visible,12*(Number(e.target.value)-year)));
     };
     document.getElementById('monthGrid').innerHTML = '<div class="archive-line"><strong>'+monthName.format(visible)+'</strong></div><div class="archive-grid">'+
       ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>'<span>'+d+'</span>').join('')+
       archiveMonth(groups,year,month).map(cell=>{
         if (!cell) return '<span></span>';
         const {day,count} = cell;
-        return `<button type="button" data-date="${day}" aria-pressed="${day===selectedDay}" title="${formatDate(day)} · записей ${count}" ${count?'':'disabled'}>${new Date(day).getDate()}${stickers.pin(dateKey(day))}${count?'<i style="opacity:'+Math.min(1,0.25+count/10)+'"></i>':''}</button>`;
+        return `<button type="button" data-date="${day}" aria-pressed="${day===selectedDay}" title="${formatDate(day)} · записей ${count}" >${new Date(day).getDate()}${stickers.pin(dateKey(day))}${count?'<i style="opacity:'+Math.min(1,0.25+count/10)+'"></i>':''}</button>`;
       }).join('')+'</div>';
   }
   function revealMonth() {
@@ -3570,8 +3609,21 @@ if (typeof document !== 'undefined') {
     if (more !== true) limit = pageSize;
     const now = Date.now();
     const today = startOfDay(now);
-    const source = filter==='sticker' ? state.notes.filter(n=>stickers.get('note:'+n.id)) : state.notes;
-    const all = historyDays(source,now,search.value,{filter});
+    const query=search.value.trim().toLocaleLowerCase('ru');
+    const source=state.notes.filter(n=>{
+      const papers=stickers.stack('note:'+n.id);
+      if(filter==='star' && !(n.importance>0) || filter==='ink'&&!hasInk(n) || filter==='sticker'&&!papers.length) return false;
+      return !query || [n.text, ...papers.map(p=>p.label)].some(t=>String(t).toLocaleLowerCase('ru').includes(query));
+    });
+    const index=dayIndex(source,now);
+    const all=Array.from(flow?index.flow:index.history,([day,entries])=>({day,notes:flow?[...entries].sort((a,b)=>a.dueAt-b.dueAt):entries.map(r=>r.note)}))
+      .sort((a,b)=>flow?a.day-b.day:b.day-a.day);
+    const filtered=branch?dayIndex(source.filter(n=>n.branch===branch),now):index;
+    const selected=selectedDay??selectedMonth??today;
+    picker.value=dateKey(selected).slice(4);
+    modes.querySelector('[data-mode=history]').setAttribute('aria-pressed',String(!flow));
+    modes.querySelector('[data-mode=flow]').setAttribute('aria-pressed',String(flow));
+    week.textContent=flow?'7 дней вперёд':'Последние 7 дней';
     const byBranch = new Map();
     let total = 0;
     const matching = [];
@@ -3581,54 +3633,65 @@ if (typeof document !== 'undefined') {
       const notes = branch ? group.notes.filter(n=>n.branch===branch) : group.notes;
       if (notes.length) matching.push({day:group.day,notes});
     }
-    drawCalendar(matching,now);
+    const grid=new Map([...filtered.history,...filtered.flow]);
+    if(!flow&&filtered.history.has(today)) grid.set(today,filtered.history.get(today));
+    drawCalendar([...grid].map(([day,notes])=>({day,notes})),now);
     if (dialog.open) revealMonth();
     branches.innerHTML = tab('topic','','Все <small>'+total+'</small>',!branch)+Object.entries(BRANCHES).map(([key,b]) =>
       tab('topic',key,'<span class="branch-label branch-label-'+key+'">'+escapeHtml(b.name)+'</span> <small>'+(byBranch.get(key)||0)+'</small>'+stickers.pin('branch:'+key),key===branch)).join('');
     filters.innerHTML = tab('kind','','Все',!filter)+tab('kind','star','<span class="priority-star">★</span> Важные',filter==='star')+tab('kind','ink','Выделенные',filter==='ink')+tab('kind','sticker','Стикеры',filter==='sticker');
-    const weekStart = addDays(today,-7);
-    const days = recent ? matching.filter(g=>g.day>=weekStart) : matching;
-    const pos = days.findIndex(g=>selectedDay!==null ? g.day===selectedDay : selectedMonth===null || monthOf(g.day)===selectedMonth);
-    const jump = (button,index) => {
-      const target = pos>=0 && days[index];
-      button.disabled = !target;
-      button.onclick = () => {
-        if (!target) return;
-        recent = false;
-        selectedDay = target.day;
-        selectedMonth = monthOf(selectedDay);
-        calendar.classList.remove('expanded');
-        showHistory();
-      };
-    };
-    jump(older,selectedDay===null ? pos : pos+1);
-    jump(newer,pos-1);
+    older.disabled=newer.disabled=false;
+    older.onclick=()=>jumpTo(addDays(selected,-1));
+    newer.onclick=()=>jumpTo(addDays(selected,1));
     week.setAttribute('aria-pressed',String(recent));
     toggle.setAttribute('aria-expanded',String(calendar.classList.contains('expanded')));
-    const groups = days.filter(g=>selectedDay!==null ? g.day===selectedDay : selectedMonth===null || monthOf(g.day)===selectedMonth);
-    const count = groups.reduce((sum,g) => sum + g.notes.length,0);
-    const scope = recent ? 'Последние 7 дней' : selectedDay!==null ? formatDate(selectedDay)+' '+new Date(selectedDay).getFullYear() : selectedMonth!==null ? monthName.format(selectedMonth) : 'Все даты';
-    document.getElementById('historyCount').textContent = scope+' · '+(count ? 'Записей '+count
-      : search.value.trim() || filter || branch || selectedMonth!==null ? 'Совпадений нет' : 'Здесь появятся записи прошлых дней');
+    const start=recent?(flow?today:addDays(today,-6)):selectedDay??selectedMonth??-Infinity;
+    const end=recent?(flow?addDays(today,6):today):selectedDay??(selectedMonth===null?Infinity:addDays(shiftMonth(selectedMonth,1),-1));
+    const groups=matching.filter(g=>g.day>=start && g.day<=end);
+    const stat=periodStats(filtered,start,end,{openOnly:true});
+
+    const scope=recent?week.textContent:selectedDay!==null?localDate(selectedDay):selectedMonth!==null?monthName.format(selectedMonth):'Все даты';
+    document.getElementById('historyCount').textContent=scope+' · '+(flow?'По сроку '+stat.planned+' · Веток '+new Set(groups.flatMap(g=>g.notes.map(n=>n.branch))).size:
+      'Записей '+new Set(groups.flatMap(g=>g.notes.map(n=>n.id))).size+' · Внесено '+stat.created+' · Закрыто '+stat.closed)+' · План '+stat.planned;
+    if(flow && selectedDay===today) {
+      if(filtered.overdue.length) groups.push({day:today,notes:filtered.overdue,extra:'Прошлые сроки'});
+      if(filtered.undated.length) groups.push({day:today,notes:filtered.undated,extra:'Без срока'});
+    }
+    if(flow) {
+      const clustered=[];
+      for(const group of groups){
+        if(group.extra){clustered.push(group);continue;}
+        const buckets=new Map();
+        for(const n of group.notes){
+          const key=n.branch||'';
+          if(!buckets.has(key)) buckets.set(key,[]);
+          buckets.get(key).push(n);
+        }
+        for(const [id,notes] of buckets) clustered.push({day:group.day,notes,extra:localDate(group.day)+' · '+(BRANCHES[id]?.name||'Без ветки')});
+      }
+      groups.splice(0,groups.length,...clustered);
+    }
+    const renderedCount=groups.reduce((n,g)=>n+g.notes.length,0);
     let left = limit;
     const scroll = more === true ? rows.scrollTop : 0;
     const sections = [];
-    for (const {day,notes} of groups) {
+    for (const {day,notes,extra} of groups) {
       if (!left) break;
-      const heading = formatDate(day) + ' ' + new Date(day).getFullYear();
+      const heading = extra?escapeHtml(extra)+' · '+notes.length:localDate(day);
       const batch = notes.slice(0,left);
       left -= batch.length;
       const items = batch.map(n => {
-        const done = n.completedAt != null && n.completedAt < today;
-        const stamp = done ? n.completedAt : n.createdAt;
-        const status = done ? '✓ Выполнено' : n.completedAt != null ? 'Создано · выполнено сегодня' : 'Открыто';
-        return `<div class="past-note" data-history-id="${escapeHtml(n.id)}">${noteSlip(stickers.get('note:'+n.id))}<small>${clock.format(stamp)} · ${status}</small>${paperRow(n)}</div>`;
+        const names={created:'Внесено',closed:'Закрыто',reopened:'Возвращено'};
+        const events=filtered.history.get(day)?.find(r=>r.note.id===n.id)?.events??[];
+        const status=flow?(n.dueAt!=null?formatDue(n.dueAt):'Без срока'):
+          events.map(f=>names[f.kind]+' '+clock.format(f.at)).join(' · ');
+        return '<div class="past-note" data-history-id="'+escapeHtml(n.id)+'">'+stickers.badge('note:'+n.id,!flow)+'<small>'+escapeHtml(status)+'</small>'+paperRow(n)+'</div>';
       }).join('');
       const tag = stickers.get(dateKey(day));
       const dayButton = `<button type="button" data-day-slip="${day}" class="day-slip${tag?' marked-day':''}" style="--tag:${tag?stickers.color(tag):'transparent'}">${tag?escapeHtml(tag.label):'＋ На лист'}</button>`;
       sections.push(`<section><h3>${heading}${dayButton}</h3>${items}</section>`);
     }
-    rows.innerHTML = sections.join('')+(count>limit ? '<button type="button" id="archiveMore">Ещё '+Math.min(pageSize,count-limit)+' из '+(count-limit)+'</button>' : '');
+    rows.innerHTML = (sections.join('')||'<p>На этот день записей нет</p>')+(renderedCount>limit ? '<button type="button" id="archiveMore">Ещё '+Math.min(pageSize,renderedCount-limit)+' из '+(renderedCount-limit)+'</button>' : '');
     rows.scrollTop = scroll;
   }
   toggle.onclick = () => {
@@ -3651,7 +3714,9 @@ if (typeof document !== 'undefined') {
     allDates();
   }
   document.getElementById('historyBtn').onclick = () => {
+    flow=false;
     resetArchive();
+    jumpTo(Date.now());
     calendar.classList.remove('expanded');
     dialog.showModal();
     revealMonth();
@@ -3662,18 +3727,24 @@ if (typeof document !== 'undefined') {
     if (!b) return;
     const {kind,topic,period,date} = b.dataset;
     if (b.dataset.daySlip) return stickers.editDay(Number(b.dataset.daySlip));
-    if (kind!==undefined) { filter=kind; allDates(); }
-    else if (topic!==undefined) { branch=topic; allDates(); }
+    if (kind!==undefined) { filter=kind; showHistory(); }
+    else if (topic!==undefined) { branch=topic; showHistory(); }
     else if (period==='all') { calendar.classList.remove('expanded'); allDates(); }
     else if (period!==undefined) {
       recent=false;
-      selectedMonth=Number(period);
+      const target=Number(period);
+      const first=selectedDay??selectedMonth??startOfDay(Date.now());
+      const delta=(new Date(target).getFullYear()-new Date(first).getFullYear())*12+new Date(target).getMonth()-new Date(first).getMonth();
+      selectedMonth=target;
       selectedDay=null;
+      if(target!==monthOf(Date.now())) flow=target>monthOf(Date.now());
+      if(e.detail===2) selectedDay=shiftMonth(first,delta);
       calendar.classList.add('expanded');
       showHistory();
     } else if (date!==undefined) {
       recent=false;
-      selectedDay=selectedDay===Number(date)?null:Number(date);
+      selectedDay=Number(date);
+      if(selectedDay!==startOfDay(Date.now())) flow=selectedDay>startOfDay(Date.now());
       selectedMonth=monthOf(Number(date));
       calendar.classList.remove('expanded');
       showHistory();
@@ -3686,6 +3757,18 @@ if (typeof document !== 'undefined') {
   });
   refreshOpenHistory = () => { if (dialog.open) showHistory(); };
   search.oninput = allDates;
+  for(const [name,delta] of [['ArrowLeft',-1],['ArrowRight',1]]) dialog.addEventListener('keydown',e=>{
+    if(e.key===name&&!e.target.closest('input,select,textarea,button')) {e.preventDefault();jumpTo(addDays(selectedDay??Date.now(),delta));}
+  });
+  let start;
+  rows.addEventListener('touchstart',e=>{start=e.target.closest('button')?null:e.touches[0];},{passive:true});
+  rows.addEventListener('touchend',e=>{
+    const end=e.changedTouches[0];
+    if(!start||!end) return;
+    const dx=end.clientX-start.clientX,dy=end.clientY-start.clientY;
+    start=null;
+    if(Math.abs(dx)>65 && Math.abs(dx)>2*Math.abs(dy)) jumpTo(addDays(selectedDay??Date.now(),dx<0?1:-1));
+  },{passive:true});
   document.getElementById('closeHistory').onclick = () => dialog.close();
 }
 

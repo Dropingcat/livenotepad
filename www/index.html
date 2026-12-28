@@ -470,8 +470,13 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
     <button type="button" id="newSticker">＋ Стикер</button>
     <button id="closeHistory" type="button">К листу</button></div>
   </div>
+  <div id="archiveModes">
+    <button data-mode="history">История</button><button data-mode="flow">Поток</button>
+    <button data-mode="back" aria-label="Месяц назад">‹</button><input type="date" id="archivePicker" aria-label="Перейти к дате">
+    <button data-mode="forward" aria-label="Месяц вперёд">›</button><button data-mode="today">Сегодня</button>
+  </div>
   <div id="archiveToolbar">
-    <input type="search" id="historySearch" placeholder="Найти во всей истории" aria-label="Поиск по прошлым записям">
+    <input type="search" id="historySearch" placeholder="Запись или стикер" aria-label="Поиск по записям и стикерам">
     <button type="button" id="historyReset">Сбросить</button>
   </div>
   <div class="archive-layout">
@@ -482,7 +487,7 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
     <div class="archive-page">
       <div class="archive-jump">
         <button id="archiveOlder" aria-label="Предыдущий лист">‹</button>
-        <button id="archiveToggle" aria-controls="archiveCalendar">Календарь</button>
+        <button id="archiveToggle" aria-controls="archiveCalendar">Календарь и стикеры</button>
         <button id="archiveWeek">Последние 7 дней</button>
         <button id="archiveNewer" aria-label="Следующий лист">›</button>
       </div>

@@ -189,7 +189,24 @@ export function mountStickers({notes,changed,navigate}) {
       '<button data-pick="'+i+'" style="--slip:'+(scope==='archive'&&s.scope==='flow'?'#ddd':colors[s.color])+'">'+esc(s.label)+'</button>').join('')+
       '<button data-plus>＋ Ещё стикер</button></div>');
     modal.querySelector('[data-plus]').onclick=()=>edit([key],0,null,scope);
-    modal.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>edit([key],0,pile[Number(b.dataset.pick)],scope));
+    modal.querySelectorAll('[data-pick]').forEach(b=>{
+      const paper=pile[Number(b.dataset.pick)];
+      b.onclick=()=>edit([key],0,paper,scope);
+      if(pile.length<2) return;
+      const lift=document.createElement('button');
+      lift.textContent='Взять для переноса';
+      lift.onclick=()=>{
+        modal.close();
+        const row=[...document.querySelectorAll('#historySheet[open] [data-history-id],#list [data-id]')]
+          .find(r=>'note:'+(r.dataset.historyId||r.dataset.id)===key && r.closest('dialog')===document.querySelector('#historySheet[open]'));
+        const slip=row?.querySelector('.paper-slip');
+        if(!slip) return edit([key],0,paper,scope);
+        slip.dataset.lift=paper.id;
+        slip.textContent=paper.label+' ↗';
+        slip.scrollIntoView({block:'center'});
+      };
+      b.after(lift);
+    });
   }
   function drop(id,key) {
     if (!active().includes(key)) return;
