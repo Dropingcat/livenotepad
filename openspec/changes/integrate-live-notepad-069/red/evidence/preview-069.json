@@ -1,0 +1,34 @@
+{
+  "status": "ACTUAL",
+  "baseline": "green",
+  "command": "node scripts/mutations-069.mjs",
+  "scope": "five targeted mutations only",
+  "mutants": [
+    {
+      "module": "sticker-model",
+      "mutation": "max - 1",
+      "result": "KILLED"
+    },
+    {
+      "module": "paper-drag",
+      "mutation": "strictly greater than 7",
+      "result": "KILLED"
+    },
+    {
+      "module": "day-index",
+      "mutation": "remove month clamp",
+      "result": "KILLED"
+    },
+    {
+      "module": "cloud-profile",
+      "mutation": "allow temperature up to 3",
+      "result": "KILLED"
+    },
+    {
+      "module": "phrase-book",
+      "mutation": "remove case normalization",
+      "result": "KILLED"
+    }
+  ],
+  "archive": "BLOCKED"
+}

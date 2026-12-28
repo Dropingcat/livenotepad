@@ -1,7 +1,7 @@
 {
   "change_id": "integrate-live-notepad-069",
-  "status": "PLANNED",
-  "entry": "A1",
+  "status": "PREVIEW_DEPLOYED",
+  "entry": "A3",
   "requested_model": "opencode-go/deepseek-v4-pro",
   "tasks": [
     {
@@ -19,7 +19,7 @@
       "non_behavioral": true,
       "optional": false,
       "requirements": [],
-      "status": "PLANNED"
+      "status": "DONE"
     },
     {
       "card": "task",
@@ -38,7 +38,7 @@
       "non_behavioral": true,
       "optional": false,
       "requirements": [],
-      "status": "PLANNED"
+      "status": "PARTIAL"
     },
     {
       "card": "task",
@@ -57,7 +57,7 @@
       "non_behavioral": true,
       "optional": false,
       "requirements": [],
-      "status": "PLANNED"
+      "status": "BLOCKED"
     },
     {
       "card": "task",
@@ -87,7 +87,7 @@
       "requirements": [
         "notebook-recovery/R01"
       ],
-      "status": "PLANNED"
+      "status": "PARTIAL"
     },
     {
       "card": "task",
@@ -111,7 +111,7 @@
       "requirements": [
         "sticker-stacks/R02"
       ],
-      "status": "PLANNED"
+      "status": "DONE"
     },
     {
       "card": "task",
@@ -145,7 +145,7 @@
         "sticker-stacks/R03",
         "sticker-stacks/R04"
       ],
-      "status": "PLANNED"
+      "status": "PARTIAL"
     },
     {
       "card": "task",
@@ -173,7 +173,7 @@
       "requirements": [
         "notebook-recovery/R05"
       ],
-      "status": "PLANNED"
+      "status": "NOT_APPLICABLE"
     },
     {
       "card": "task",
@@ -208,7 +208,7 @@
         "paper-workspace/R06",
         "paper-workspace/R07"
       ],
-      "status": "PLANNED"
+      "status": "DONE"
     },
     {
       "card": "task",
@@ -239,7 +239,7 @@
         "sticker-stacks/R08",
         "sticker-stacks/R09"
       ],
-      "status": "PLANNED"
+      "status": "DONE"
     },
     {
       "card": "task",
@@ -270,7 +270,7 @@
         "sticker-stacks/R11",
         "sticker-stacks/R12"
       ],
-      "status": "PLANNED"
+      "status": "PARTIAL"
     },
     {
       "card": "task",
@@ -289,7 +289,7 @@
       "non_behavioral": true,
       "optional": false,
       "requirements": [],
-      "status": "PLANNED"
+      "status": "BLOCKED"
     },
     {
       "card": "task",
@@ -321,7 +321,7 @@
         "card-index-navigation/R13",
         "card-index-navigation/R14"
       ],
-      "status": "PLANNED"
+      "status": "DONE"
     },
     {
       "card": "task",
@@ -354,7 +354,7 @@
         "card-index-navigation/R15",
         "card-index-navigation/R16"
       ],
-      "status": "PLANNED"
+      "status": "DONE"
     },
     {
       "card": "task",
@@ -390,7 +390,7 @@
         "card-index-navigation/R17",
         "card-index-navigation/R18"
       ],
-      "status": "PLANNED"
+      "status": "DONE"
     },
     {
       "card": "task",
@@ -409,7 +409,7 @@
       "non_behavioral": true,
       "optional": false,
       "requirements": [],
-      "status": "PLANNED"
+      "status": "BLOCKED"
     },
     {
       "card": "task",
@@ -428,7 +428,7 @@
       "non_behavioral": true,
       "optional": false,
       "requirements": [],
-      "status": "PLANNED"
+      "status": "PARTIAL"
     },
     {
       "card": "task",
@@ -466,7 +466,7 @@
         "personal-branches/R19",
         "personal-branches/R20"
       ],
-      "status": "PLANNED"
+      "status": "DONE"
     },
     {
       "card": "task",
@@ -496,7 +496,7 @@
         "assistant-routing/R21",
         "assistant-routing/R22"
       ],
-      "status": "PLANNED"
+      "status": "DONE"
     },
     {
       "card": "task",
@@ -532,7 +532,7 @@
         "assistant-routing/R23",
         "assistant-routing/R24"
       ],
-      "status": "PLANNED"
+      "status": "DONE"
     },
     {
       "card": "task",
@@ -551,7 +551,7 @@
       "non_behavioral": true,
       "optional": false,
       "requirements": [],
-      "status": "PLANNED"
+      "status": "BLOCKED"
     },
     {
       "card": "task",
@@ -574,7 +574,7 @@
       "non_behavioral": true,
       "optional": false,
       "requirements": [],
-      "status": "PLANNED"
+      "status": "DONE"
     },
     {
       "card": "task",
@@ -593,7 +593,7 @@
       "non_behavioral": true,
       "optional": false,
       "requirements": [],
-      "status": "PLANNED"
+      "status": "BLOCKED"
     },
     {
       "card": "task",
@@ -612,7 +612,8 @@
       "non_behavioral": true,
       "optional": false,
       "requirements": [],
-      "status": "PLANNED"
+      "status": "DONE"
     }
-  ]
+  ],
+  "evidence": "execution.md"
 }
