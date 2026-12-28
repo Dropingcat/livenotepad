@@ -2,7 +2,7 @@
 // таймаут, кэш по хэшу, fallback (null → шаблоны). Без сети при отсутствии ключа/офлайне.
 
 export const REPLY_LIMIT = 120;
-export const TIMEOUT_MS = 10000; // браузерный замер 4.4–7.1 с (reasoning у модели); меньше — ответы терялись
+export const TIMEOUT_MS = 6500;
 export const CACHE_KEY = 'livenotepad.guardianLlmCache';
 export const KEY_FILE_GLOBAL = 'GUARDIAN_KEY_FILE';
 export const CLOUD_URL = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
@@ -178,7 +178,7 @@ const examples = {
   dog:'Хвост уже у двери. Пойдём вместе, хотя бы до первой галочки!'
 };
 
-export function buildCloudRequest(payload, key) {
+export function buildCloudRequest(payload, key, profile={}) {
   const role = payload && payload.role ? String(payload.role) : 'listik';
   const counts = (payload && payload.counts) || {};
   const ctx = {
@@ -203,12 +203,12 @@ export function buildCloudRequest(payload, key) {
     // с application/json браузер режет запрос («Failed to fetch»), с text/plain — 200 (проверено живьём).
     headers: { 'content-type': 'text/plain;charset=UTF-8', authorization: `Bearer ${key}` },
     body: JSON.stringify({
-      model: CLOUD_MODEL,
+      model: profile.model??CLOUD_MODEL,
       messages: [
         { role: 'system', content: systemPromptFor(role, { overdue: ctx.overdue, maxOverdueDays: ctx.maxOverdueDays, streakDays: ctx.streakDays, favoriteBranch: ctx.favoriteBranch }) },
         { role:'user', content: 'Время: '+(ctx.time || 'день')+'. '+scene+' Скажи мне одну короткую реплику от первого лица, как персонаж. Пример интонации: «'+(examples[role] || examples.listik)+'» Придумай другую фразу. Без чисел, статистики, кавычек и пояснений.' },
       ],
-      temperature: 0.9,
+      temperature: profile.temperature??0.9,
       max_tokens: 160,
     }),
   };
@@ -217,7 +217,7 @@ export function buildCloudRequest(payload, key) {
 export async function fetchGuardianReply({
   payload, key, fetchImpl, storage = null, now = Date.now(),
   timeoutMs = TIMEOUT_MS, ttlMs = 6 * 3600 * 1000, offline = false,
-  endpoint = CLOUD_URL, mode = null,
+  endpoint = CLOUD_URL, mode = null, profile={}, onCache=()=>{},
 } = {}) {
   if (!key) return null;
   if (offline) return null;
@@ -227,6 +227,7 @@ export async function fetchGuardianReply({
   const cache = readCache(storage);
   const hit = cache[ck];
   if (hit && Number.isFinite(hit.ts) && Number.isFinite(now) && now - hit.ts >= 0 && now - hit.ts < ttlMs && typeof hit.text === 'string') {
+    onCache();
     return hit.text;
   }
 
@@ -251,7 +252,7 @@ export async function fetchGuardianReply({
         body: JSON.stringify(payload),
         signal: controller ? controller.signal : undefined,
       }
-      : { ...buildCloudRequest(payload, key), signal: controller ? controller.signal : undefined };
+      : { ...buildCloudRequest(payload, key, profile), signal: controller ? controller.signal : undefined };
 
     const doFetch = Promise.resolve(fetchImpl(endpoint, reqInit)).then(async (res) => {
       if (settled) return null;

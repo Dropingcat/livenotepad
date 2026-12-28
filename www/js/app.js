@@ -4,7 +4,8 @@ import {installDrag} from './paper-drag.js';
 import {getStatus as getPrefsStatus} from './prefs-store.js';
 
 import { computeSheet, computeSheetDigest, orderSheet, sheetPage, PAGE_SIZE } from './sheet-view.js';
-import { APP_VERSION, TUNING, BRANCHES, BRANCH_KEYS } from './constants.js';
+import { PhraseBook } from './phrase-book.js';
+import { APP_VERSION, TUNING, BRANCHES, BRANCH_KEYS, saveLabel, BASE_LABELS } from './constants.js';
 import { Tokenizer } from './stemmer.js';
 import { SeedsClassifier, fallbackGuard } from './classifier.js';
 import { refreshReminders, reminderStatus } from './capacitor.js';
@@ -60,7 +61,8 @@ import { pickPhrase, renderTemplate, pluralRu, timeOfDay, truncateNote } from '.
 import { recordReaction, loadMemory, saveMemory } from './guardian-memory.js';
 import { computeDailyDigest, computeGuardianContext } from './guardian-digest.js';
 import { meetNeya, neyaPool, drawNeya } from './guardian-neya.js';
-import { pickRegister, resolveKey, buildPayload, fetchGuardianReply, clearCache } from './guardian-llm.js';
+import {profile,scopeCache} from './cloud-profile.js';
+import { CLOUD_MODEL, pickRegister, resolveKey, buildPayload, fetchGuardianReply, clearCache } from './guardian-llm.js';
 import { GUARDIAN_KEY_B64 } from './guardian-key.js';
 import { markerFor } from './priority.js'
 import { rankAgenda, compareDue, hasAgendaDue } from './agenda-order.js'
@@ -478,6 +480,10 @@ const WordLearningService = {
 };
 
 async function classify(text, ctx) {
+  if (typeof window!=='undefined') {
+    const id=new PhraseBook(window.localStorage).match(text);
+    if(id&&Object.hasOwn(BRANCHES,id)) return {branch:id,source:'USER_OVERRIDE',confidence:1,matched:text};
+  }
   const stems = Tokenizer.stems(text);
   if (stems.length === 0) return { branch: '', source: 'NONE', confidence: 0, matched: '' };
   
@@ -531,71 +537,27 @@ async function classify(text, ctx) {
 
 export { classify };
 
-const Corrections = (() => {
-  const chains = new Map();
-  const timers = new Map();
-  return {
-    correct(note, newBranch, now = Date.now(), originalSeedConf = 0) {
-      if (timers.has(note.id)) clearTimeout(timers.get(note.id));
-      let chain = chains.get(note.id);
-      if (!chain) {
-        chains.set(note.id, { originalBranch: note.branch, noteText: note.text, lastBranch: newBranch, lastTs: now, originalSeedConf });
-      } else {
-        if (newBranch === chain.originalBranch) { chains.delete(note.id); timers.delete(note.id); updatePendingUI(); return; }
-        chain.lastBranch = newBranch; chain.lastTs = now;
-      }
-      updatePendingUI();
-      timers.set(note.id, setTimeout(async () => {
-        const c = chains.get(note.id);
-        if (c && c.lastBranch !== c.originalBranch) {
-          try {
-            // M3-LEARN: override через UserOverrideService (без guard)
-            const now = Date.now();
-            const createdStems = await UserOverrideService.override(c.noteText, c.lastBranch, note.id, now, DB);
-            // Старое обучение тоже работает (для learned, но guard остаётся)
-            await WordLearningService.onCorrection(c.noteText, c.originalBranch, c.lastBranch, now, c.originalSeedConf, note.id);
-            Audit.log({ ts: now, type: 'CORRECT', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
-            Audit.log({ ts: now, type: 'BRANCH_CHANGE', source: 'ui', result: 'ok', noteId: note.id, from: c.originalBranch, to: c.lastBranch });
-            const notes = await DB.getAllNotes();
-            const n = notes.find(x => x.id === note.id);
-            if (n) {
-              n.branch = c.lastBranch;
-              n.branchSource = 'USER_CORRECTED';
-              n.correctionCount = (n.correctionCount || 0) + 1;
-              await DB.putNote(n);
-              await loadNotes();
-              await render();
-              // toast с учётом листов + undo
-              const cur = state.notes.find(x => x.id === note.id);
-              if (cur) {
-                const tgt = noteTargetSheet(cur, computeSheets(state.notes));
-                if (tgt !== state.activeSheet) {
-                  toast(`Запомнил: → ${BRANCHES[c.lastBranch]?.name || 'пусто'} · на листе`, { actionLabel: 'Открыть', onAction: () => switchSheetTo(tgt), duration: 4000 });
-                } else {
-                  showOverrideToast(createdStems, c.lastBranch, note.id);
-                }
-              }
-            }
-          } catch (e) { console.error('correction commit error:', e); Audit.error('db', e, { action: 'correctionCommit', noteId: note.id }); }
-        }
-        chains.delete(note.id);
-        timers.delete(note.id);
-        updatePendingUI();
-      }, TUNING.CORRECTION_DEBOUNCE_MS));
-    },
-    pendingCount() { return chains.size; }
-  };
-})();
-
-function updatePendingUI() {
-  const el = document.getElementById('corrPending');
-  const n = Corrections.pendingCount();
-  if (n > 0) {
-    el.textContent = `коррекция: ${n} · ${Math.ceil(TUNING.CORRECTION_DEBOUNCE_MS/1000)}с`;
-    el.classList.add('show');
-  } else {
-    el.classList.remove('show');
-  }
+async function assignBranch(note,id,remember) {
+  const before={...note},book=new PhraseBook(localStorage),prior=book.match(note.text);
+  const next={...note,branch:id,branchSource:'USER_CORRECTED',correctionCount:(note.correctionCount||0)+1};
+  await DB.putNote(next);
+  let saved=false;
+  try {
+    UserOverrideService.correctPhrase(book,note.text,id,remember);
+    saved=!!id && remember;
+  } catch { toast('Ветка изменена. Правило сохранить не удалось'); }
+  await loadNotes();
+  await render();
+  toast(saved?'Запомнила фразу':'Только эта запись',{duration:6000,actionLabel:'Отменить',onAction:async()=>{
+    const actual=state.notes.find(n=>n.id===note.id);
+    if(!actual || actual.branch!==id) return;
+    await DB.putNote({...actual,branch:before.branch,branchSource:before.branchSource,correctionCount:before.correctionCount});
+    const latest=new PhraseBook(localStorage);
+    if(saved && latest.match(before.text)===id) {
+      if(prior) latest.remember(before.text,prior); else latest.forget(before.text);
+    }
+    await loadNotes();await render();
+  }});
 }
 
 function collectContext(text) {
@@ -1734,6 +1696,7 @@ function openBranchMenu(noteId, x, y) {
   menu.innerHTML = `<div class="branch-menu-item edit" data-action="edit"><span class="branch-menu-swatch" style="background: var(--muted); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">✎</span><span>Редактировать · дата и текст</span></div>
     <div class="branch-menu-item" data-action="sticker"><span class="branch-menu-swatch" style="background:#ffe89a"></span><span>Стикер</span></div>
     <div class="branch-menu-item" data-action="share"><span class="branch-menu-swatch" style="background: var(--accent); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">↗</span><span>Поделиться</span></div>`
+    + '<label class="branch-menu-item" data-memory><input type="checkbox" id="rememberPhrase"> Запомнить всю фразу</label>'
     + statuses.map(({ key: k, sleeping }) => {
     const isCurrent = note.branch === k;
     const tail = isCurrent
@@ -1754,7 +1717,7 @@ function openBranchMenu(noteId, x, y) {
   });
   menu.style.left = left + 'px';
   menu.style.top = top + 'px';
-  menu.querySelectorAll('.branch-menu-item').forEach(item => {
+  menu.querySelectorAll('.branch-menu-item:not([data-memory])').forEach(item => {
     item.onclick = (e) => {
       e.stopPropagation();
       if (item.dataset.action === 'sticker') {
@@ -1789,9 +1752,9 @@ function openBranchMenu(noteId, x, y) {
         return;
       }
       const br = item.dataset.branch;
-            const originalSeedConf = (br === '') ? 0 : (note.branchConfidence >= TUNING.SEED_HIGH_CONFIDENCE && note.branchSource === 'SEED' ? note.branchConfidence : 0);
+
             const fromBranch = note.branch;
-            Corrections.correct(note, br, Date.now(), originalSeedConf);
+            assignBranch(note,br,menu.querySelector('#rememberPhrase').checked).catch(()=>toast('Не удалось изменить ветку'));
             Audit.log({ ts: Date.now(), type: 'REASSIGN_BRANCH', source: 'ui', result: 'ok', noteId: note.id, details: { from: fromBranch, to: br } });
             const ev = makeEvent({ type: 'REASSIGN_BRANCH', source: 'ui', result: 'ok', noteId: note.id, details: { from: fromBranch, to: br } });
                         applyMlEvent(ev);
@@ -1941,6 +1904,7 @@ const cheers={
 };
 function chooseGuardian(key) {
   if (key!=='off' && !Object.hasOwn(GUARDIANS,key)) return;
+  if(state.guardian!==key) sessionCache=new Map();
   state.guardian=key;
   persistGuardian(key);
   clearCache(window.localStorage);
@@ -1987,21 +1951,34 @@ function renderGuardianHome(mood = pickRegister()) {
 }
 
 let reviewKey = '';
+const profileKey='livenotepad.cloud.profile';
+let cloud={model:CLOUD_MODEL,temperature:0.9};
+try {cloud=profile(JSON.parse(localStorage.getItem(profileKey)));}catch{}
+let sessionCache=new Map();
+function guardianCache() {
+  const entries=sessionCache;
+  return scopeCache({getItem:k=>entries.get(k)??null,setItem:(k,v)=>entries.set(k,v),removeItem:k=>entries.delete(k)},cloud,state.guardian);
+}
+function privateDigest(digest){
+  const name=k=>BASE_LABELS[k]||null;
+  return {...digest,topBranch:name(digest.topBranch),favoriteBranch:name(digest.favoriteBranch),
+    byBranch:Object.fromEntries(Object.entries(digest.byBranch||{}).filter(([k])=>name(k)).map(([k,n])=>[name(k),n]))};
+}
 let guardianPrefetchTimer = null;
 function scheduleGuardianPrefetch(delayMs = 6000) {
-  if (state.guardian==='off' || rhythm==='quiet' || !reviewKey || !GUARDIAN_KEY_B64) return;
+  if (state.guardian==='off' || rhythm==='quiet' || !reviewKey) return;
   const key = reviewKey;
   if (key === null || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
   clearTimeout(guardianPrefetchTimer);
   guardianPrefetchTimer = setTimeout(() => {
     try {
+      if(key!==reviewKey || state.guardian==='off' || rhythm==='quiet') return;
       const now = Date.now();
       const digest = computeGuardianContext(state.notes, { now });
       const branchKey = digest.topBranch || '';
       const branch = branchKey ? (BRANCHES[branchKey]?.name || branchKey) : '';
-      const labeledBranches = Object.fromEntries(Object.entries(digest.byBranch || {}).map(([k, v]) => [BRANCHES[k]?.name || k, v]));
-      const payload = buildPayload({ role: state.guardian, digest: { ...digest, topBranch: branch || null, byBranch: labeledBranches }, time: timeOfDay(now), locale: 'ru' });
-      fetchGuardianReply({ payload, key, fetchImpl: fetch, storage: window.localStorage, offline: navigator.onLine === false }).catch(() => {});
+      const payload = buildPayload({ role: state.guardian, digest: privateDigest(digest), time: timeOfDay(now), locale: 'ru' });
+      fetchGuardianReply({ payload, key, fetchImpl: fetch, profile:cloud, storage:guardianCache(), offline: navigator.onLine === false }).catch(() => {});
     } catch (e) { /* prefetch не должен ломать UI */ }
   }, Math.max(0, delayMs));
 }
@@ -2035,7 +2012,6 @@ function showGirl(invited = false,cheer = false) {
   if (isNeya && avatar) drawNeya(avatar, mood);
   const branchKey = digest.topBranch || '';
   const branch = branchKey ? (BRANCHES[branchKey]?.name || branchKey) : '';
-  const labeledBranches = Object.fromEntries(Object.entries(digest.byBranch || {}).map(([k, v]) => [BRANCHES[k]?.name || k, v]));
   const count = digest.added;
   const targetNote=state.pendingDelete ? state.notes.find(n=>n.id===state.pendingDelete) :
     state.notes.find(n=>!n.deletedAt && !n.completedAt && n.branch===branchKey);
@@ -2079,13 +2055,14 @@ function showGirl(invited = false,cheer = false) {
     state.girlTimer = setTimeout(()=>hideGirl('dismissed'),ms);
   };
   if (!llmExpected) { countdown(4700); return; }
-  const payload = buildPayload({role:state.guardian,digest:{...digest,topBranch:branch||null,byBranch:labeledBranches},time:timeOfDay(now),locale:'ru'});
-  fetchGuardianReply({payload,key,fetchImpl:fetch,storage:null,ttlMs:0,timeoutMs:25000})
+  const payload = buildPayload({role:state.guardian,digest:privateDigest(digest),time:timeOfDay(now),locale:'ru'});
+  let cached=false;
+  fetchGuardianReply({payload,key,fetchImpl:fetch,profile:cloud,storage:guardianCache(),onCache:()=>{cached=true;}})
     .catch(()=>null).then(text=>{
       if (turn !== guardianTurn || key !== reviewKey) return;
       thinking.hidden = true;
       if (text) document.getElementById('girlPhrase').textContent=text;
-      source.textContent = text ? 'Cloud.ru' : 'Локально · нет ответа Cloud.ru';
+      source.textContent = text ? (cached?'Кэш · Cloud.ru':'Cloud.ru') : 'Локально · нет ответа Cloud.ru';
       countdown(5600);
     });
 }
@@ -2122,35 +2099,39 @@ if (draft) {
   const result = document.getElementById('checkResult');
   const apply = document.getElementById('useCheck');
   const status = document.getElementById('cloudStatus');
-  const site = location.origin === 'https://dropingcat.github.io' && location.pathname.startsWith('/livenotepad/preview/');
-  const preference = 'livenotepad.cloudOff';
-  let siteKey = resolveKey(null, GUARDIAN_KEY_B64);
+  const model=document.getElementById('cloudModel'),temp=document.getElementById('cloudTemp');
+  model.value=cloud.model;
+  temp.value=cloud.temperature;
   function setConnection(key) {
-    if (document.getElementById('girl').classList.contains('visible') && !state.pendingDelete) hideGirl();
-    reviewKey = key || '';
-    token.value = '';
-    token.hidden = !!reviewKey || !!siteKey;
-    connect.textContent = reviewKey ? 'Отключить' : 'Подключить';
-    status.textContent = reviewKey ? (reviewKey===siteKey ? 'Подключено · ключ сайта' : 'Подключено до перезагрузки') : 'Локальный режим';
+    if(document.getElementById('girl').classList.contains('visible') && !state.pendingDelete) hideGirl();
+    clearTimeout(guardianPrefetchTimer);
+    guardianTurn++;
+    sessionCache=new Map();
+    reviewKey=key||'';
+    token.value='';
+    token.hidden=model.disabled=temp.disabled=!!reviewKey;
+    connect.textContent=reviewKey?'Отключить':'Подключить';
+    status.textContent=reviewKey?'Ключ задан до перезагрузки · ответ ещё не проверен':'Локальный режим · ключ действует до перезагрузки';
     resetCheck();
+    if(reviewKey) scheduleGuardianPrefetch();
   }
-  connect.onclick = () => {
-    const next = reviewKey ? '' : siteKey || token.value.trim();
-    if (!next && !reviewKey) { token.focus(); return; }
-    try { localStorage.setItem(preference,next?'0':'1'); } catch {}
-    setConnection(next);
+  connect.onclick=()=>{
+    if(reviewKey) return setConnection('');
+    const key=resolveKey(token.value,null);
+    if(!key){token.focus();return;}
+    try {cloud=profile({model:model.value.trim(),temperature:temp.valueAsNumber});}
+    catch {status.textContent='Проверьте название модели и температуру от 0 до 2';return;}
+    try{localStorage.setItem(profileKey,JSON.stringify(cloud));}catch{}
+    setConnection(key);
   };
-  async function connectSite() {
-    if (site) {
-      try { siteKey = resolveKey(null,(await import('../../js/guardian-key.js')).GUARDIAN_KEY_B64); }
-      catch { return; }
-    }
-    if (!siteKey || reviewKey || token.value) return;
-    let off = false;
-    try { off = localStorage.getItem(preference)==='1'; } catch {}
-    setConnection(off ? '' : siteKey);
-  }
-  connectSite();
+  document.getElementById('probeCloud').onclick=async()=>{
+    if(!reviewKey){status.textContent='Сначала подключите личный ключ';return;}
+    const key=reviewKey,role=state.guardian;
+    if(role==='off'){status.textContent='Выберите хранителя для проверки';return;}
+    status.textContent='Проверяю без отправки записей…';
+    const reply=await fetchGuardianReply({key,fetchImpl:fetch,profile:cloud,payload:buildPayload({role}),storage:null,ttlMs:0});
+    if(key===reviewKey && role===state.guardian) status.textContent=reply?'Получен ответ Cloud.ru · ключ до перезагрузки':'Нет ответа · можно продолжить локально';
+  };
   document.getElementById('checkDraft').onclick = async e => {
     const text = draft.value.trim();
     if (!text || !reviewKey) return;
@@ -2159,7 +2140,7 @@ if (draft) {
     const current = request = new AbortController();
     e.currentTarget.disabled = true;
     result.textContent = 'Сверяю… Можно сохранить сразу';
-    const suggestion = await reviewDraft({text,key:reviewKey,signal:current.signal});
+    const suggestion = await reviewDraft({text,key:reviewKey,model:cloud.model,signal:current.signal});
     if (request !== current || text !== draft.value.trim()) return;
     document.getElementById('checkDraft').disabled = false;
     if (!suggestion) { result.textContent='Нет ответа. Сохраню локальный вариант'; return; }
@@ -2176,7 +2157,7 @@ if (draft) {
     };
   };
 }
-let writeDraft, draftStorage, draftTimer, draftDirty = false;
+let draftStorage, writeDraft, draftTimer, draftDirty = false;
 const pendingDrafts = [];
 function draftWarning() {
   const warning=document.getElementById('draftWarning');
@@ -2198,7 +2179,7 @@ if (draft) {
   try { draftStorage = window.localStorage; } catch {}
   writeDraft=draftWriter(draftStorage);
   draft.value = loadDraft(draftStorage);
-  try { if (!draft.value && draftStorage.getItem(DRAFT_KEY)!==null) draftWarning(); }
+  try { if (!draft.value && draftStorage.getItem(DRAFT_KEY)!=null) draftWarning(); }
   catch { draftWarning(); }
   if (draft.value) resizeDraft();
   const flushChanges = () => { if (draftDirty) flushDraft(); };
@@ -2273,8 +2254,32 @@ if (typeof document !== 'undefined') renderFooter();
 
 if (typeof document!=='undefined') {
   const el=id=>document.getElementById(id);
+  el('footer').tabIndex=0;
+  el('footer').setAttribute('role','button');
   el('footer').onclick=window.handleVersionTap;
   el('footer').onkeydown=e=>{ if(e.key==='Enter'||e.key===' ') {e.preventDefault();window.handleVersionTap();} };
+  function labelOptions() {
+    const select=el('labelTarget');
+    select.replaceChildren(new Option('＋ Новая ветка',''),...BRANCH_KEYS.map(k=>new Option(BRANCHES[k].name,k)));
+    el('labelValue').value='';
+    const list=el('phraseList');
+    list.replaceChildren();
+    const book=new PhraseBook(localStorage);
+    for(const [phrase,id] of book.list()){
+      const b=document.createElement('button');
+      b.textContent='Забыть · '+phrase+' → '+(BRANCHES[id]?.name||'');
+      b.onclick=()=>{new PhraseBook(localStorage).forget(phrase);labelOptions();};
+      list.append(b);
+    }
+  }
+  el('labels').ontoggle=labelOptions;
+  el('labelTarget').onchange=e=>{el('labelValue').value=BRANCHES[e.target.value]?.name||'';};
+  el('labelSave').onclick=()=>{
+    try {
+      saveLabel(localStorage,el('labelTarget').value,el('labelValue').value);
+      labelOptions();render();el('labelStatus').textContent='Сохранено';
+    }catch(e){el('labelStatus').textContent=e.message;}
+  };
   el('userCopies').onclick=()=>Monitor.open('backups');
   el('userBin').onclick=()=>{
     el('viewBtn').click();
@@ -3479,6 +3484,7 @@ if (typeof document !== 'undefined') {
   const branches = document.getElementById('archiveBranches');
   const filters = document.getElementById('archiveFilters');
   stickers=mountStickers({
+    inFlow:()=>flow,
     notes:()=>state.notes,
     changed:()=>{
       if (dialog.open) showHistory(true);

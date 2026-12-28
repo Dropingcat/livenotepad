@@ -111,7 +111,7 @@ export async function withStickers(next,write,merge=false) {
   }
 }
 
-export function mountStickers({notes,changed,navigate}) {
+export function mountStickers({notes,changed,navigate,inFlow=()=>false}) {
   const el = id=>document.getElementById(id);
   const modal = el('stickerDialog');
   const shelf = el('mainStickers');
@@ -175,7 +175,7 @@ export function mountStickers({notes,changed,navigate}) {
         if(dest!==key) transfer(next,item.id,dest);
       } else {
         const id=crypto.randomUUID();
-        next.push({...data,id,key:dest,scope,origin:{key:dest,createdAt:Date.now()}});
+        next.push({...data,id,key:dest,scope:dest.startsWith('note:')?scope:'archive',origin:{key:dest,createdAt:Date.now()}});
         transfer(next,id,dest);
       }
       save(next);
@@ -277,7 +277,7 @@ export function mountStickers({notes,changed,navigate}) {
       const s=view[b.closest('[data-card]')?.dataset.card];
       if ('close' in d) modal.close();
       if ('all' in d) list();
-      if ('add' in d) edit(targets);
+      if ('add' in d) edit(targets,0,null,inFlow()?'flow':'archive');
       if (!s) return;
       if ('go' in d) { modal.close(); navigate(s.key); }
       if ('edit' in d) edit([s.key],0,s);
@@ -316,7 +316,7 @@ export function mountStickers({notes,changed,navigate}) {
     });
   }
   el('allStickers').onclick=list;
-  el('newSticker').onclick=()=>edit(targets);
+  el('newSticker').onclick=()=>edit(targets,0,null,inFlow()?'flow':'archive');
   window.addEventListener('storage',e=>{
     if (e.key!==storageKey && e.key!==null) return;
     reload();

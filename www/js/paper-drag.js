@@ -107,7 +107,7 @@ export function installDrag(root, { drop, hit }) {
   }
 
   function onClick(e) {
-    if (!suppressClick) return;
+    if (!suppressClick || e.detail===0) return;
     suppressClick = false;
     e.preventDefault();
     e.stopPropagation();

@@ -189,4 +189,3 @@ await withBrowser(async ({ cdp, evaluate, url, disconnect }) => {
   assert.deepEqual(await evaluate('errors'),[])
   console.log('Offline archive PASS')
 })
-

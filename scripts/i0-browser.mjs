@@ -73,8 +73,8 @@ function connect(socket) {
   };
 }
 
-export async function withBrowser(run) {
-  const server = appServer(await realpath(new URL(process.env.LN_APK_TEST === '1' ? '../.opencode/.tmp/pages-068/preview/' : '../www/', import.meta.url)));
+export async function withBrowser(run,fixture=null) {
+  const server = appServer(await realpath(fixture??new URL(process.env.LN_APK_TEST === '1' ? '../.opencode/.tmp/pages-069/preview/' : '../www/', import.meta.url)));
   const tmp = fileURLToPath(new URL('../.opencode/.tmp/', import.meta.url));
   await mkdir(tmp, { recursive: true });
   const profile = await mkdtemp(join(tmp, 'i0-chrome-'));

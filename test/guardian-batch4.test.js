@@ -204,8 +204,8 @@ describe('LLM-клиент · ключ, fallback, приватность', () =>
     assert.equal(calls, 0);
   });
 
-  test('таймаут 2000мс (контракт) → null; кэш-хит без сети', async () => {
-    assert.equal(TIMEOUT_MS, 10000);
+  test('таймаут 6500мс (контракт 0.69) → null; кэш-хит без сети', async () => {
+    assert.equal(TIMEOUT_MS, 6500);
     const storage = fakeStorage();
     const payload = { role: 'cat', counts: { added: 1 } };
     let calls = 0;

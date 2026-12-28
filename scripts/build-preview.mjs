@@ -3,8 +3,8 @@ import {dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
-const dist=join(root,'.opencode','.tmp','pages-068','preview')
-const version='v0.68-preview.4'
+const dist=join(root,'.opencode','.tmp','pages-069','preview')
+const version='v0.69-preview.1'
 const worker=await readFile(join(root,'www','sw.js'),'utf8')
 const assets=new Set(['sw.js',...Array.from(worker.matchAll(/^\s*'\.\/([\w./-]+)',?\s*$/gm),m=>m[1])])
 if (!assets.has('js/stickers.js') || !assets.has('index.html') || !assets.has('js/guardian-key.js')) throw Error('Incomplete shell')
@@ -19,7 +19,7 @@ for(const name of assets) {
     data=await readFile(join(root,'www',name),'utf8')
     if (name.endsWith('.js')) data=data.replaceAll("'livenotepad.","'lnPreview.").replaceAll("indexedDB.open('livenotepad',","indexedDB.open('lnPreview',")
     if (name==='sw.js') data=data.replace("const CACHE_PREFIX = 'livenotepad-';","const CACHE_PREFIX = 'lnPreview-';")
-    if (['index.html','sw.js','js/constants.js'].includes(name)) data=data.replaceAll('v0.67',version)
+    if (['index.html','sw.js','js/constants.js'].includes(name)) data=data.replaceAll('v0.69',version)
     if (name==='index.html') data=data.replace('<meta charset="UTF-8">','<meta charset="UTF-8">\n<meta name="robots" content="noindex">\n<meta http-equiv="Content-Security-Policy" content="connect-src \'self\' https://foundation-models.api.cloud.ru">')
     if (name==='manifest.webmanifest') {
       const manifest=JSON.parse(data)
@@ -30,4 +30,3 @@ for(const name of assets) {
   await writeFile(path,data)
 }
 console.log(version, assets.size, 'assets')
-

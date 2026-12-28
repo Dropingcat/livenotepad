@@ -28,7 +28,7 @@ export function draftWriter(storage) {
   try { seen=storage.getItem(DRAFT_KEY); } catch { return () => false; }
   return text=>{
     try {
-      if (storage.getItem(DRAFT_KEY)!==seen || (seen!==null && !loadDraft(storage))) return false;
+      if (storage.getItem(DRAFT_KEY)!==seen || (seen!=null && !loadDraft(storage))) return false;
       if (!saveDraft(storage,text)) return false;
       seen=storage.getItem(DRAFT_KEY);
       return true;

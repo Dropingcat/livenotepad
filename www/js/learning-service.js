@@ -7,15 +7,10 @@ import { Tokenizer } from './stemmer.js';
 import { TUNING } from './constants.js';
 
 export const UserOverrideService = {
-  /**
-   * Создать override для всех content-токенов текста заметки.
-   * @param {string} text — текст заметки
-   * @param {string} toBranch — целевая ветка
-   * @param {string} noteId — id заметки
-   * @param {number} now — timestamp
-   * @param {object} DB — объект БД (DB из index.html)
-   * @returns {Promise<string[]>} созданные стемы
-   */
+  correctPhrase(book,text,branch,remember) {
+    if (!remember || !branch) return;
+    book.remember(text,branch);
+  },
   async override(text, toBranch, noteId, now, DB) {
     const tokens = Tokenizer.tokens(text);
     const stems = [...new Set(tokens.map(t => t.stem))];
@@ -63,13 +58,6 @@ export const UserOverrideService = {
     return stems;
   },
 
-  /**
-   * Найти override для стема среди переданных массивов.
-   * @param {string} stem
-   * @param {object[]} allMeta
-   * @param {object[]} allEvidence
-   * @returns {{ branch, confidence, source, matched } | null}
-   */
   findOverride(stem, allMeta, allEvidence) {
     const meta = allMeta.find(m => m.stem === stem);
     if (!meta || !meta.userCurated) return null;

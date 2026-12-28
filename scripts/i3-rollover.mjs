@@ -109,4 +109,3 @@ await withBrowser(async ({ cdp, evaluate, url, disconnect }) => {
   assert.equal(await evaluate('navigator.onLine'),false)
 })
 console.log('I3 offline rollover and NeYa memory passed')
-
