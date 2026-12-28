@@ -1,0 +1,505 @@
+- card: task
+  id: '1.1'
+  key: A1
+  title: Сверка ревизий и пересечений
+  agent: frontend-engineer.fast
+  depends_on: []
+  touches: []
+  goal: Сравнить рабочее дерево, основную ветку, опубликованную preview и последнюю установленную APK. Сверить webDir, origin, applicationId,
+    versionCode и совместимость подписи без раскрытия данных. Сопоставить с картой 16 changes.
+  observable_done:
+  - Для каждого расхождения указаны владелец и решение. Зафиксированы SHA и грязные пути. Неизвестные факты выделены.
+  non_behavioral: true
+  optional: false
+  requirements: []
+  status: PLANNED
+- card: task
+  id: '1.2'
+  key: A2
+  title: Контрольная сборка
+  agent: frontend-engineer.fast
+  depends_on:
+  - '1.1'
+  touches: []
+  goal: В изолированной копии снять исходный npm test, запустить сайт и собрать контрольную Android-версию. Сверить графы CodeGraph
+    и Graphify с исходниками при наличии.
+  observable_done:
+  - Версии среды, исходные падения, пути ввода, обучения и облака записаны. Отсутствие APK не принимается за успешную сборку.
+  non_behavioral: true
+  optional: false
+  requirements: []
+  status: PLANNED
+- card: task
+  id: '1.3'
+  key: A3
+  title: Потери при завершении процесса
+  agent: frontend-engineer.fast
+  depends_on:
+  - '1.2'
+  touches: []
+  goal: На тестовом профиле сравнить фон, смахивание, force-stop, обновление поверх установленного. Проверить бэкенд настроек, текст,
+    тему и сохранность подключения отдельно.
+  observable_done:
+  - Для каждого режима есть наблюдение либо BLOCKED. Отличены потеря данных, сессионный ключ и сетевая ошибка.
+  non_behavioral: true
+  optional: false
+  requirements: []
+  status: PLANNED
+- card: task
+  id: '2.1'
+  key: B1
+  title: Холодный запуск
+  agent: frontend-engineer.build
+  depends_on:
+  - '1.3'
+  touches:
+  - www/js/boot.js
+  - test/boot.test.js
+  - www/js/prefs-store.js
+  - test/prefs-store.test.js
+  - www/js/draft-store.js
+  - test/draft-store.test.js
+  - www/js/app.js
+  - test/app.test.js
+  goal: Сверить boot, prefs-store и draft-store. Переиспользовать действующее восстановление настроек. Устранить подтверждённые расхождения
+    при сбое и конкурентной записи.
+  observable_done:
+  - Ввод доступен даже при сбое, подтверждённая копия цела, пустой лист не затирает сохранённый.
+  non_behavioral: false
+  optional: false
+  requirements:
+  - notebook-recovery/R01
+  status: PLANNED
+- card: task
+  id: '2.2'
+  key: B2
+  title: Устойчивая модель стикера
+  agent: frontend-engineer.build
+  depends_on:
+  - '1.3'
+  touches:
+  - www/js/stickers.js
+  - test/stickers.test.js
+  goal: Ввести независимые ID, место, происхождение, область и два порядка. Оставить прежнее происхождение неизменным.
+  observable_done:
+  - Повтор цели разрешён. Повтор противоречивого ID отклонён до записи.
+  non_behavioral: false
+  optional: false
+  requirements:
+  - sticker-stacks/R02
+  status: PLANNED
+- card: task
+  id: '2.3'
+  key: B3
+  title: Миграция, обмен и откат
+  agent: frontend-engineer.build
+  depends_on:
+  - '2.1'
+  - '2.2'
+  touches:
+  - www/js/stickers.js
+  - test/stickers.test.js
+  - www/js/import.js
+  - test/import.test.js
+  - www/js/export-format.js
+  - test/export-format.test.js
+  - www/js/idb.js
+  - test/idb.test.js
+  - www/js/app.js
+  - test/app.test.js
+  goal: Провести перенос на копии. Проверить полный экспорт, импорт, merge, прерывание, корзину и откат через существующий механизм.
+  observable_done:
+  - Снимок до и после содержит те же связи, цвета, порядок и пользовательские данные. Повтор не создаёт дублей.
+  non_behavioral: false
+  optional: false
+  requirements:
+  - sticker-stacks/R03
+  - sticker-stacks/R04
+  status: PLANNED
+- card: task
+  id: '2.4'
+  key: B4
+  title: Личный лист из 03 · условно
+  agent: frontend-engineer.build
+  depends_on:
+  - '2.3'
+  touches:
+  - www/js/import.js
+  - test/import.test.js
+  - www/js/export-format.js
+  - test/export-format.test.js
+  - www/js/app.js
+  - test/app.test.js
+  goal: Только если есть переносимые данные. Предложить явный экспорт личного профиля 03 из исходного браузера и предварительный просмотр
+    перед импортом.
+  observable_done:
+  - Нет импорта примеров и чужих профилей, отмена не меняет базу. Иначе зафиксирован пропуск по объёму.
+  non_behavioral: false
+  optional: true
+  requirements:
+  - notebook-recovery/R05
+  status: PLANNED
+- card: task
+  id: '3.1'
+  key: C1
+  title: Бумажный лист и «Вид»
+  agent: frontend-engineer.build
+  depends_on:
+  - '2.1'
+  touches:
+  - www/js/app.js
+  - test/app.test.js
+  - www/js/paper.js
+  - test/paper.test.js
+  - www/js/ink.js
+  - test/ink.test.js
+  - www/js/render-note-row.js
+  - test/render-note-row.test.js
+  - www/js/sheet-view.js
+  - test/sheet-view.test.js
+  - www/index.html
+  - www/css/paper.css
+  goal: Собрать две команды, палитру и вход по версии. Сохранить маркер, важность, продолжение листа и пользовательские команды старых
+    меню.
+  observable_done:
+  - Проверить узкую ширину, темы и достижимость функций без открытия диагностики.
+  non_behavioral: false
+  optional: false
+  requirements:
+  - paper-workspace/R06
+  - paper-workspace/R07
+  status: PLANNED
+- card: task
+  id: '3.2'
+  key: C2
+  title: Стопка и приклеивание
+  agent: frontend-engineer.build
+  depends_on:
+  - '2.3'
+  - '3.1'
+  touches:
+  - www/js/stickers.js
+  - test/stickers.test.js
+  - www/js/render-note-row.js
+  - test/render-note-row.test.js
+  - www/js/app.js
+  - test/app.test.js
+  - www/css/paper.css
+  goal: Добавление, изменение, снятие и раскрытие по ID. Отделить временный вид бумаги от её цвета в данных.
+  observable_done:
+  - Три нажатия «＋» добавляют три бумажки. Снятие одной не меняет остальные.
+  non_behavioral: false
+  optional: false
+  requirements:
+  - sticker-stacks/R08
+  - sticker-stacks/R09
+  status: PLANNED
+- card: task
+  id: '3.3'
+  key: C3
+  title: Жест и главные стикеры
+  agent: frontend-engineer.build
+  depends_on:
+  - '3.2'
+  touches:
+  - www/js/gestures.js
+  - test/gestures.test.js
+  - www/js/stickers.js
+  - test/stickers.test.js
+  - www/js/app.js
+  - test/app.test.js
+  - www/css/paper.css
+  goal: Развести перенос бумаги, сортировку полки, выделение текста и свайп выполнения. Сохранить кнопочный путь.
+  observable_done:
+  - После переноса 3+1 → 2+2, отмены и повторного открытия все идентификаторы и главные сохранены.
+  non_behavioral: false
+  optional: false
+  requirements:
+  - sticker-stacks/R10
+  - sticker-stacks/R11
+  - sticker-stacks/R12
+  status: PLANNED
+- card: task
+  id: '3.4'
+  key: C4
+  title: Первая тестовая APK
+  agent: frontend-engineer.fast
+  depends_on:
+  - '3.3'
+  touches: []
+  goal: Выпустить локальный тестовый артефакт из той же ревизии, что сайт. Проверить обновление прежней совместимой установки на тестовом
+    устройстве.
+  observable_done:
+  - Файл, SHA-256, версия, результат обновления и реального жеста, после остановки сохранены черновик, тема и 2+2. Нет телефона — BLOCKED.
+  non_behavioral: true
+  optional: false
+  requirements: []
+  status: PLANNED
+- card: task
+  id: '4.1'
+  key: D1
+  title: События и сроки
+  agent: frontend-engineer.build
+  depends_on:
+  - '2.3'
+  - '3.3'
+  touches:
+  - www/js/note-history.js
+  - test/note-history.test.js
+  - www/js/audit.js
+  - test/audit.test.js
+  - www/js/app.js
+  - test/app.test.js
+  - www/js/time.js
+  - test/time.test.js
+  goal: Уточнить feat-history-stream. История группирует факты, Поток показывает план. Не дублировать заметки для хранения событий.
+  observable_done:
+  - Проверены создание, закрытие, возврат и граница суток. Факты прошлых дней не исчезают.
+  non_behavioral: false
+  optional: false
+  requirements:
+  - card-index-navigation/R13
+  - card-index-navigation/R14
+  status: PLANNED
+- card: task
+  id: '4.2'
+  key: D2
+  title: Календарь, фильтры и статистика
+  agent: frontend-engineer.build
+  depends_on:
+  - '4.1'
+  touches:
+  - www/js/app.js
+  - test/app.test.js
+  - www/js/stickers.js
+  - test/stickers.test.js
+  - www/js/stats-count.js
+  - test/stats-count.test.js
+  - www/js/sheet-view.js
+  - test/sheet-view.test.js
+  - www/index.html
+  - www/css/paper.css
+  goal: Собрать экран с лентой, полкой, корешками и календарём. Подключить общую выборку для статистики, поиска и навигации.
+  observable_done:
+  - На 120 днях переходы, счётчики и открытие источника согласованы, пустые дни доступны.
+  non_behavioral: false
+  optional: false
+  requirements:
+  - card-index-navigation/R15
+  - card-index-navigation/R16
+  status: PLANNED
+- card: task
+  id: '4.3'
+  key: D3
+  title: Редактор срока
+  agent: frontend-engineer.build
+  depends_on:
+  - '4.1'
+  - '3.1'
+  touches:
+  - www/js/due-parser.js
+  - test/due-parser.test.js
+  - www/js/time.js
+  - test/time.test.js
+  - www/js/note-edit.js
+  - test/note-edit.test.js
+  - www/js/capacitor.js
+  - test/capacitor.test.js
+  - www/js/app.js
+  - test/app.test.js
+  - www/js/render-note-row.js
+  - test/render-note-row.test.js
+  goal: Связать разбор строки, редактор, перенос, сброс и планирование напоминаний. Сохранить авторский текст.
+  observable_done:
+  - Ровно одна подпись срока. Повторная синхронизация не дублирует напоминание.
+  non_behavioral: false
+  optional: false
+  requirements:
+  - card-index-navigation/R17
+  - card-index-navigation/R18
+  status: PLANNED
+- card: task
+  id: '4.4'
+  key: D4
+  title: Доставка на телефоне
+  agent: frontend-engineer.fast
+  depends_on:
+  - '4.3'
+  touches: []
+  goal: Проверить разрешение, отказ, доставку после обычного закрытия, перенос, снятие срока и завершение. Отдельно отметить поведение
+    force-stop.
+  observable_done:
+  - Для каждого опыта есть ожидаемое и фактическое время либо причина отсутствия. Вызов планировщика не считается доставкой.
+  non_behavioral: true
+  optional: false
+  requirements: []
+  status: PLANNED
+- card: task
+  id: '5.1'
+  key: E1
+  title: Исходное обучение
+  agent: frontend-engineer.fast
+  depends_on:
+  - '1.2'
+  touches: []
+  goal: До корректировки снять прогноз на паре фраз. Проверить коррекцию сразу и после отложенного обучения, повтор, чужую фразу, чекбокс
+    и возврат.
+  observable_done:
+  - Записаны до и после для ветки, причины, видимого порядка и числа обучающих событий.
+  non_behavioral: true
+  optional: false
+  requirements: []
+  status: PLANNED
+- card: task
+  id: '5.2'
+  key: E2
+  title: Личные правила и ветки
+  agent: frontend-engineer.build
+  depends_on:
+  - '5.1'
+  - '2.3'
+  touches:
+  - www/js/learning-service.js
+  - test/learning-service.test.js
+  - www/js/classifier.js
+  - test/classifier.test.js
+  - www/js/branches.js
+  - test/branches.test.js
+  - www/js/app.js
+  - test/app.test.js
+  - www/js/stickers.js
+  - test/stickers.test.js
+  - www/js/import.js
+  - test/import.test.js
+  - www/js/export-format.js
+  - test/export-format.test.js
+  goal: Разделить одиночную коррекцию и точное правило. Поддержать отмену, забывание, переименование и ручную ветку.
+  observable_done:
+  - Нет переноса коррекции через слово «завтра». Переименование сохраняет связи и доступность в фильтре.
+  non_behavioral: false
+  optional: false
+  requirements:
+  - personal-branches/R19
+  - personal-branches/R20
+  status: PLANNED
+- card: task
+  id: '5.5'
+  key: E5
+  title: Два облачных канала
+  agent: frontend-engineer.build
+  depends_on:
+  - '1.3'
+  touches:
+  - www/js/guardian-llm.js
+  - test/guardian-llm.test.js
+  - www/js/draft-review.js
+  - test/draft-review.test.js
+  - www/js/app.js
+  - test/app.test.js
+  - www/index.html
+  goal: Связать действующие настройки провайдера с независимыми путями хранителя и сверки. Ограничить отправку текста. Не встраивать
+    общий секрет.
+  observable_done:
+  - Проверены состав запросов, защита ключей и отклонение подсказки без побочных действий.
+  non_behavioral: false
+  optional: false
+  requirements:
+  - assistant-routing/R21
+  - assistant-routing/R22
+  status: PLANNED
+- card: task
+  id: '5.3'
+  key: E3
+  title: Пять характеров и источники
+  agent: frontend-engineer.build
+  depends_on:
+  - '5.2'
+  - '5.5'
+  touches:
+  - www/js/guardian-llm.js
+  - test/guardian-llm.test.js
+  - www/js/guardian-neya.js
+  - test/guardian-neya.test.js
+  - www/js/guardian-templates.js
+  - test/guardian-templates.test.js
+  - www/js/guardian-memory.js
+  - test/guardian-memory.test.js
+  - www/js/guardian-digest.js
+  - test/guardian-digest.test.js
+  - www/js/app.js
+  - test/app.test.js
+  goal: Подключить локальные каталоги, прогрев, смену роли, кэш, Нeю и режим тишины. Отделить шаблон от подтверждённого ответа.
+  observable_done:
+  - Каждая роль работает локально, не получает чужие ответы. Ручной ключ не зависит от наличия ключа сайта.
+  non_behavioral: false
+  optional: false
+  requirements:
+  - assistant-routing/R23
+  - assistant-routing/R24
+  status: PLANNED
+- card: task
+  id: '5.4'
+  key: E4
+  title: Реальные прогоны помощников
+  agent: frontend-engineer.fast
+  depends_on:
+  - '5.3'
+  touches: []
+  goal: На синтетических данных проверить пять ролей и выключенный режим отдельно на сайте и в APK. Сверку строки проверить независимо.
+  observable_done:
+  - Указаны источник ответа, канал, версия, время и ошибка без ключей. Кэш и подмена транспорта не засчитаны как сеть.
+  non_behavioral: true
+  optional: false
+  requirements: []
+  status: PLANNED
+- card: task
+  id: '6.1'
+  key: F1
+  title: Веб-кандидат
+  agent: frontend-engineer.fast
+  depends_on:
+  - '3.4'
+  - '4.2'
+  - '4.4'
+  - '5.2'
+  - '5.4'
+  touches: []
+  goal: Сверить версии с package.json, обновление service worker, все зависимости, npm test, check-diff, офлайн, импорт и предыдущие
+    пользовательские функции.
+  observable_done:
+  - У каждой проверки есть ревизия, команда, исход и ограничения. Отдельно записаны исходные и новые падения.
+  non_behavioral: true
+  optional: false
+  requirements: []
+  status: PLANNED
+- card: task
+  id: '6.2'
+  key: F2
+  title: Итоговая Android-сборка
+  agent: frontend-engineer.fast
+  depends_on:
+  - '6.1'
+  touches: []
+  goal: Проверить cap copy и sync, затем сборку Gradle assembleDebug. Сверить содержимое с веб-кандидатом и обновить совместимую тестовую
+    установку.
+  observable_done:
+  - Есть путь, версия, SHA-256, результат установки поверх старой и проверка после холодного запуска.
+  non_behavioral: true
+  optional: false
+  requirements: []
+  status: PLANNED
+- card: task
+  id: '6.3'
+  key: F3
+  title: Решение о выпуске
+  agent: frontend-engineer.fast
+  depends_on:
+  - '6.2'
+  touches: []
+  goal: Свести блокирующие дефекты, путь отката и статус обязательных испытаний. Публикация и подписание отдельно.
+  observable_done:
+  - Есть обоснованное решение о готовности или остановке. Основной сайт, подпись и внешняя публикация не изменены.
+  non_behavioral: true
+  optional: false
+  requirements: []
+  status: PLANNED

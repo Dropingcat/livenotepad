@@ -32,21 +32,45 @@ const throughRe = new RegExp(
 const halfHourRe = new RegExp(`${B}через\\s+полчаса${E}`, 'u');
 const dayPartRe = /^\s*(утра|утром|дня|днём|вечера|вечером|ночи|ночью)/u;
 
+const months = 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ');
+const dateRe = /(?<![\p{L}\p{N}.,])(\d{1,2})(?:\.(\d{2})(?:\.(\d{4}))?|\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+(\d{4}))?)(?![\p{L}\p{N}]|[.,]\d)/u;
+
+export function wantsReminder(text) {
+  return /(?:^|[^\p{L}])(?:напомни(?:ть|те)?|напоминание)(?!\p{L})/iu.test(text)
+    && !/(?:^|[^\p{L}])(?:не|без)\s+(?:напом|уведом)/iu.test(text);
+}
+
 function build(dueAt, matchedText, confidence) {
   return { dueAt, source: 'PARSED', matchedText, confidence };
 }
 
 export const DueParser = {
   parse(text, now = Date.now()) {
-    const lower = text.toLowerCase();
+    let lower = text.toLowerCase();
     let baseDay = null;
     let dayMatched = null;
 
+    const calendar = dateRe.exec(lower);
+    if (calendar) {
+      const [,day,number,year,word,wordYear] = calendar;
+      const month = number ? Number(number)-1 : months.indexOf(word);
+      const explicitYear = year || wordYear;
+      let y = Number(explicitYear || new Date(now).getFullYear());
+      if (!explicitYear && new Date(y,month,Number(day)).getTime() < startOfDay(now)) y++;
+      const d = new Date(y,month,Number(day));
+      if (d.getFullYear() !== y || d.getMonth() !== month || d.getDate() !== Number(day)) return null;
+      baseDay = d.getTime();
+      dayMatched = calendar[0];
+      lower = lower.replace(calendar[0], ' # ');
+    }
+
     // 1. Относительные часы/минуты — точный момент, не конец дня.
     const half = halfHourRe.exec(lower);
+    if (half && calendar) return null;
     if (half) return build(now + 30 * 60000, half[0], 0.9);
 
     const rel = throughRe.exec(lower);
+    if (rel && calendar) return null;
     if (rel) {
       const n = parseInt(rel[1], 10);
       const unit = rel[2];

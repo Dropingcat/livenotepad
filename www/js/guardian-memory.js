@@ -34,6 +34,7 @@ export function loadMemory(storage) {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return emptyMemory();
     return {
+      ...(parsed.neya ? { neya: { days: parsed.neya.days, lastDay: parsed.neya.lastDay } } : {}),
       reactions: Array.isArray(parsed.reactions) ? parsed.reactions : [],
       favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
     };

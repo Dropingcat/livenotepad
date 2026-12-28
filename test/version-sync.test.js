@@ -43,10 +43,14 @@ describe('Версии · единый источник', () => {
     assert.deepEqual(assets, jsFiles, 'состав ASSETS должен совпадать с www/js');
   });
 
-  test('D-05: index.html title и футер держат display(package.version)', () => {
+  test('D-05: title синхронизирован, футер берёт APP_VERSION', () => {
     const html = readFileSync(path.join(root, 'www/index.html'), 'utf8');
     const disp = displayForm(pkg.version);
     assert.match(html, new RegExp(`<title>[^<]*·\\s*${disp}</title>`), 'title');
-    assert.match(html, new RegExp(`<footer id="footer">[^<]*·\\s*${disp}</footer>`), 'footer');
+    const app = readFileSync(path.join(root, "www/js/app.js"), "utf8");
+    assert.match(html, /<footer id="footer"><\/footer>/);
+    assert.doesNotMatch(app, /\bv0\.(?:4|67)\b/);
+    assert.match(app, /function renderFooter\([^)]*\)\s*\{[^]*?\$\{APP_VERSION\}/);
+    assert.equal(app.match(/getElementById\('footer'\)\.textContent\s*=/g)?.length, 1);
   });
 });

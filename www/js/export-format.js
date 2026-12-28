@@ -2,6 +2,7 @@
 // Чистый модуль — без DOM и IndexedDB.
 // Содержит canonicalJson, sha256, checksum, buildExport, validateExport, computeFileHash.
 
+import { checkedStickers } from './stickers.js';
 import { TUNING } from './constants.js';
 
 export const CURRENT_SCHEMA_VERSION = 4;
@@ -35,7 +36,6 @@ function rightRotate(x, n) {
 
 /**
  * SHA-256 дайджест по FIPS 180‑4.
- * @param {Uint8Array} message — байты сообщения.
  * @returns {string} — 64-символьная hex-строка (lowercase).
  */
 export function sha256(message) {
@@ -172,18 +172,7 @@ export function checksum(data) {
 
 // ── buildExport — построение манифеста экспорта ─────────────────────────────
 
-/**
- * Собирает объект экспорта формата 4.
- * @param {Object} opts
- * @param {string} opts.mode — 'full' | 'notes' | 'learning' | 'logs'
- * @param {Object} opts.dbSnapshot — результат DB.getSnapshot()
- * @param {string} opts.appVersion
- * @param {string} opts.deviceId
- * @param {string} opts.sessionId
- * @param {number} [opts.exportsSince]
- * @param {Object} [opts.extra] — доп. поля (опционально)
- * @returns {Object} — манифест { format, formatVersion, schemaVersion, appVersion, exportedAt, exportId, mode, sections, counts, tuning, data, checksum }
- */
+// В формате 4 стикеры входят в данные заметок и в общую контрольную сумму.
 export function buildExport(opts) {
   const { mode, dbSnapshot, appVersion, deviceId, sessionId, exportsSince, extra } = opts;
 
@@ -193,6 +182,10 @@ export function buildExport(opts) {
   if (mode === 'full' || mode === 'notes') {
     sections.notes = true;
     data.notes = dbSnapshot.notes || [];
+    if (dbSnapshot.stickers!==undefined) {
+      sections.stickers = true;
+      data.stickers = checkedStickers(dbSnapshot.stickers,data.notes);
+    }
   }
   if (mode === 'full' || mode === 'learning') {
     sections.word_evidence = true;
@@ -206,6 +199,7 @@ export function buildExport(opts) {
   }
 
   const counts = {};
+  if (data.stickers) counts.stickers = data.stickers.length;
   counts.notes = (data.notes || []).length;
   counts.evidence = (data.word_evidence || []).length;
   counts.meta = (data.word_meta || []).length;
@@ -284,7 +278,7 @@ export function validateExport(data) {
   if (sv === undefined) {
     warnings.push('schemaVersion отсутствует (legacy)');
   } else if (!SUPPORTED_SCHEMA_VERSIONS.includes(sv)) {
-    warnings.push('schemaVersion: ' + sv + ' не из поддерживаемых ' + JSON.stringify(SUPPORTED_SCHEMA_VERSIONS));
+    errors.push('schemaVersion: ' + sv + ' не из поддерживаемых ' + JSON.stringify(SUPPORTED_SCHEMA_VERSIONS));
   } else if (sv !== CURRENT_SCHEMA_VERSION) {
     warnings.push('schemaVersion: ' + sv + ' (легаси-схема, данные совместимы)');
   }
@@ -333,7 +327,7 @@ export function validateExport(data) {
   if (errors.length > 0) return { errors, warnings, content, counts };
 
   const SECTION_KEYS = ['notes', 'word_evidence', 'word_meta', 'training_log'];
-  const sectionMap = { notes: 'notes', word_evidence: 'word_evidence', word_meta: 'word_meta', training_log: 'training_log' };
+  const sectionMap = { notes: 'notes', word_evidence: 'evidence', word_meta: 'meta', training_log: 'logs' };
 
   // Проверяем sections (boolean-карта)
   for (const key of SECTION_KEYS) {
@@ -353,13 +347,28 @@ export function validateExport(data) {
         errors.push('data.' + key + ': ожидается массив');
       } else {
         content[key] = arr;
-        counts[key] = arr.length;
+        counts[sectionMap[key]] = arr.length;
       }
     }
   }
 
+  if (hasOwn(data.data,'stickers') || hasOwn(data.sections,'stickers') || hasOwn(data.counts,'stickers')) {
+    if (data.sections.stickers!==true || data.sections.notes!==true || !['full','notes'].includes(data.mode)) {
+      errors.push('Стикеры требуют раздел заметок');
+    } else {
+      try {
+        content.stickers=checkedStickers(data.data.stickers,content.notes);
+        counts.stickers=content.stickers.length;
+        if (data.counts.stickers!==counts.stickers) errors.push('Не совпадает число стикеров');
+      } catch (e) { errors.push(e.message); }
+    }
+  }
   if (presentSections.length === 0) {
     errors.push('нет известных секций в sections');
+  }
+
+  if (data.mode === 'full' && presentSections.length < 4) {
+    errors.push('full-экспорт требует все четыре секции: notes, word_evidence, word_meta, training_log');
   }
 
   // Проверка counts: должны совпадать с длинами
@@ -393,8 +402,6 @@ export function validateExport(data) {
 
 /**
  * Вычисляет хэш файла для IMPORT-события.
- * @param {Uint8Array} fileBytes — байты JSON-файла.
- * @param {string} exportId — exportId из манифеста.
  * @returns {string} — 'sha256:' + lowercase hex.
  */
 export function computeFileHash(fileBytes, exportId) {

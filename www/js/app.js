@@ -1,14 +1,19 @@
+import {getStatus as getPrefsStatus} from './prefs-store.js';
 
+import { computeSheet, computeSheetDigest, orderSheet, sheetPage, PAGE_SIZE } from './sheet-view.js';
 import { APP_VERSION, TUNING, BRANCHES, BRANCH_KEYS } from './constants.js';
 import { Tokenizer } from './stemmer.js';
 import { SeedsClassifier, fallbackGuard } from './classifier.js';
+import { refreshReminders, reminderStatus } from './capacitor.js';
+import { reviewDraft } from './draft-review.js';
+import { loadDraft, draftWriter, DRAFT_KEY } from './draft-store.js';
 import { DueParser } from './due-parser.js';
 import { DueState, DueStateCalculator, isOverdue } from './due-state.js';
-import { filterLiveSheet, filterDeletedToday } from './live-sheet.js';
 import { branchStatuses } from './branches.js';
-import { nextMidnight, startOfDay } from './time.js';
+import { filterDeletedToday } from './live-sheet.js';
+import { addDays, formatDue, nextMidnight, startOfDay } from './time.js';
 import { applyTextEdit } from './note-edit.js';
-import { GESTURE, resolveTouchAction, resolveMouseAction, placeMenu } from './gestures.js';
+import { GESTURE, resolveTouchAction, resolveMouseAction, resolveSheetSwipe, placeMenu } from './gestures.js';
 import { isDuplicateAdd } from './dedup.js';
 import { createSerialQueue } from './add-queue.js';
 import { validateImport, planImport } from './import.js';
@@ -26,6 +31,9 @@ import { loadBias, saveBias, biasToLabel, biasToAriaValueText } from './mood-bia
 import { loadConfig, saveConfig, getConfigValue } from './ml-config.js';
 import { appendSalienceSample, shouldRecalibrate, computeCalibration } from './ml-calibration.js';
 import { renderNoteRow } from './render-note-row.js';
+import { mountPaper, paperRow } from './paper.js';
+import { stickerSnapshot,withStickers,checkedStickers,mountStickers,dateKey,stampOf,noteSlip } from './stickers.js';
+import { archiveMonth, historyDays } from './note-history.js';
 import { pushHistory, buildMonitorData, buildSparklinePath } from './service-monitor.js';
 import { installControlSystem, getViewportMetrics } from './control.js';
 import { SHORTCUT_ACTIONS, installShortcuts } from './shortcuts.js';
@@ -48,9 +56,11 @@ import { computeLatency, bumpPostpone, stallDays } from './stats-count.js';
 import { pickPhrase, renderTemplate, pluralRu, timeOfDay, truncateNote } from './guardian-templates.js';
 import { recordReaction, loadMemory, saveMemory } from './guardian-memory.js';
 import { computeDailyDigest, computeGuardianContext } from './guardian-digest.js';
-import { resolveKey, buildPayload, fetchGuardianReply, clearCache } from './guardian-llm.js';
+import { meetNeya, neyaPool, drawNeya } from './guardian-neya.js';
+import { pickRegister, resolveKey, buildPayload, fetchGuardianReply, clearCache } from './guardian-llm.js';
 import { GUARDIAN_KEY_B64 } from './guardian-key.js';
-import { comparePriority, markerFor } from './priority.js';
+import { markerFor } from './priority.js'
+import { rankAgenda, compareDue, hasAgendaDue } from './agenda-order.js'
 
 export { APP_VERSION };
 
@@ -106,7 +116,9 @@ if (typeof window !== 'undefined') { window.handleVersionTap = function handleVe
     diagTapCount = 0;
     state.diagMode = !state.diagMode;
     toast(state.diagMode ? 'Монитор открыт' : 'Монитор скрыт');
-    if (!state.diagMode) document.body.classList.remove('diag-on');
+    document.body.classList.toggle('diag-on',state.diagMode);
+    renderFooter();
+    if(state.diagMode) Monitor.open(); else Monitor.close();
     render();
   }
 };
@@ -147,6 +159,21 @@ const DB = (() => {
     isReady() { return db !== null; },
     async getAllNotes() { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('notes', 'readonly'); return promTx(tx, tx.objectStore('notes').getAll()); },
     async putNote(note) { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('notes', 'readwrite'); return promTx(tx, tx.objectStore('notes').put(note)); },
+    async setInk(note, ink) {
+      const tx = db.transaction('notes', 'readwrite');
+      const store = tx.objectStore('notes');
+      const req = store.get(note.id);
+      return new Promise((resolve,reject) => {
+        tx.onabort = () => reject(tx.error || new Error('Note changed'));
+        tx.oncomplete = () => resolve();
+        req.onsuccess = () => {
+          const current = req.result;
+          if (!current || current.deletedAt != null || current.text !== note.text ||
+              JSON.stringify(current.ink) !== JSON.stringify(note.ink)) return tx.abort();
+          store.put({...current,ink});
+        };
+      });
+    },
     async getAllEvidence() { if (!db) return []; const tx = db.transaction('word_evidence', 'readonly'); return promTx(tx, tx.objectStore('word_evidence').getAll()); },
     async putEvidence(e) { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('word_evidence', 'readwrite'); return promTx(tx, tx.objectStore('word_evidence').put(e)); },
     async deleteEvidence(key) { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('word_evidence', 'readwrite'); return promTx(tx, tx.objectStore('word_evidence').delete(key)); },
@@ -157,7 +184,8 @@ const DB = (() => {
     async getSnapshot() {
       if (!db) throw new Error('DB not initialized');
       const tx = db.transaction(['notes', 'word_evidence', 'word_meta', 'training_log'], 'readonly');
-      return readSnapshot(tx);
+      const data = await readSnapshot(tx);
+      return {...data,stickers:stickerSnapshot(data.notes)};
     },
     async addLog(entry) { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('training_log', 'readwrite'); return promTx(tx, tx.objectStore('training_log').add(entry)); },
     async clearLogs() { if (!db) throw new Error('DB not initialized'); const tx = db.transaction('training_log', 'readwrite'); return promTx(tx, tx.objectStore('training_log').clear()); },
@@ -183,13 +211,25 @@ const DB = (() => {
         exportedAt: Date.now(),
         reason: reason || 'manual',
         notes: snapshot.notes,
+        stickers: snapshot.stickers,
         word_evidence: snapshot.evidence,
         word_meta: snapshot.meta,
         training_log: snapshot.logs
       };
       const tx = db.transaction('backup', 'readwrite');
-      const req = tx.objectStore('backup').add(backup);
-      return promTx(tx, req);
+      const store = tx.objectStore('backup');
+      const req = store.add(backup);
+      const id = await promTx(tx, req);
+      if (reason === 'replace-all') {
+        const readTx = db.transaction('backup', 'readonly');
+        const readStore = readTx.objectStore('backup');
+        const readReq = readStore.get(id);
+        const stored = await promTx(readTx, readReq);
+        if (!stored || Object.keys(backup).some(key=>JSON.stringify(stored[key])!==JSON.stringify(backup[key]))) {
+          throw new Error('Резервная копия не сохранена или не читается: замена отменена');
+        }
+      }
+      return id;
     },
     async listBackups() {
       if (!db) throw new Error('DB not initialized');
@@ -203,23 +243,8 @@ const DB = (() => {
       const tx = db.transaction('backup', 'readonly');
       const backup = await promTx(tx, tx.objectStore('backup').get(backupId));
       if (!backup) throw new Error('Бэкап не найден');
-      const rwTx = db.transaction(['notes', 'word_evidence', 'word_meta', 'training_log'], 'readwrite');
-      rwTx.objectStore('notes').clear();
-      rwTx.objectStore('word_evidence').clear();
-      rwTx.objectStore('word_meta').clear();
-      rwTx.objectStore('training_log').clear();
-      for (const note of (backup.notes || [])) rwTx.objectStore('notes').put(note);
-      for (const row of (backup.word_evidence || [])) rwTx.objectStore('word_evidence').put(row);
-      for (const row of (backup.word_meta || [])) rwTx.objectStore('word_meta').put(row);
-      for (const entry of (backup.training_log || [])) {
-        if (Number.isInteger(entry.id) && entry.id >= 0) {
-          rwTx.objectStore('training_log').put(entry);
-        } else {
-          const { id, ...rest } = entry;
-          rwTx.objectStore('training_log').add(rest);
-        }
-      }
-      return promTx(rwTx, rwTx.objectStore('notes').count());
+      const next = backup.stickers===undefined ? undefined : checkedStickers(backup.stickers,backup.notes);
+      return withStickers(next,()=>this.replaceAll(backup));
     },
     async deleteBackup(backupId) {
       if (!db) throw new Error('DB not initialized');
@@ -230,20 +255,25 @@ const DB = (() => {
     async replaceAll(data) {
       if (!db) throw new Error('DB not initialized');
       const tx = db.transaction(['notes', 'word_evidence', 'word_meta', 'training_log'], 'readwrite');
-      tx.objectStore('notes').clear();
-      tx.objectStore('word_evidence').clear();
-      tx.objectStore('word_meta').clear();
-      tx.objectStore('training_log').clear();
-      for (const note of (data.notes || [])) tx.objectStore('notes').put(note);
-      for (const row of (data.word_evidence || [])) tx.objectStore('word_evidence').put(row);
-      for (const row of (data.word_meta || [])) tx.objectStore('word_meta').put(row);
-      for (const entry of (data.training_log || [])) {
-        if (Number.isInteger(entry.id) && entry.id >= 0) {
-          tx.objectStore('training_log').put(entry);
-        } else {
-          const { id, ...rest } = entry;
-          tx.objectStore('training_log').add(rest);
+      try {
+        tx.objectStore('notes').clear();
+        tx.objectStore('word_evidence').clear();
+        tx.objectStore('word_meta').clear();
+        tx.objectStore('training_log').clear();
+        for (const note of (data.notes || [])) tx.objectStore('notes').put(note);
+        for (const row of (data.word_evidence || [])) tx.objectStore('word_evidence').put(row);
+        for (const row of (data.word_meta || [])) tx.objectStore('word_meta').put(row);
+        for (const entry of (data.training_log || [])) {
+          if (Number.isInteger(entry.id) && entry.id >= 0) {
+            tx.objectStore('training_log').put(entry);
+          } else {
+            const { id, ...rest } = entry;
+            tx.objectStore('training_log').add(rest);
+          }
         }
+      } catch (error) {
+        tx.abort();
+        throw error;
       }
       return promTx(tx, tx.objectStore('notes').count());
     },
@@ -631,6 +661,7 @@ function applyPalette() {
 // ── Хранители (нативность): листик / кошка / ворона / собака ────────────────
 const GUARDIAN_KEY_APP = 'livenotepad.guardian';
 const GUARDIANS = Object.freeze({
+  neya: { name: 'Нея', emoji: '🔮', tint: '#CDB5ED' },
   listik: { name: 'Листик', emoji: '🌿', tint: '#A5D6A7' },
   cat: { name: 'Кошка', emoji: '🐱', tint: '#FFCC80' },
   crow: { name: 'Ворона', emoji: '🐦', tint: '#90A4AE' },
@@ -695,7 +726,7 @@ async function recordStallEvals(now = Date.now()) {
   }
 }
 
-const state = typeof window !== 'undefined' ? { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), palette: loadPalette(), guardian: loadGuardian(), guardianMemory: loadMemory(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: loadSalienceStats(window.localStorage), lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null, shortcutsActive: false } : null;
+const state = typeof window !== 'undefined' ? { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, sheetOrderNewest: false, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), palette: loadPalette(), guardian: loadGuardian(), guardianMemory: loadMemory(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: loadSalienceStats(window.localStorage), lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null, shortcutsActive: false } : null;
 
 // Аффорданс жестов: подсказки «⋮/шеврон» показываются первые 3 сессии, потом прячутся.
 function bumpSessionHints() {
@@ -717,7 +748,7 @@ if (motionWatcher) motionWatcher.init();
 let sheetRenderSeq = 0;
 const addQueue = createSerialQueue();
 
-function liveSheet() { return filterLiveSheet(state.notes, Date.now()); }
+function liveSheet() { return computeSheet(state.notes, { now: Date.now() }); }
 
 function applyMlEvent(ev) {
   const beforeS = state.S_struct;
@@ -844,7 +875,7 @@ function playCapsuleFlip(el, firstRect) {
   else clearStyles();
 }
 
-async function addNote(text) {
+async function addNote(text, choice = null) {
   const trimmed = text.trim();
   if (!trimmed || state.adding) return;
   const now = Date.now();
@@ -852,8 +883,10 @@ async function addNote(text) {
   state.adding = true;
   try {
     const ctx = collectContext(trimmed);
-    const due = DueParser.parse(trimmed, now);
-    const cls = await classify(trimmed, ctx);
+    const due = choice?.dueAt != null
+      ? {dueAt:choice.dueAt,source:'USER',confidence:1} : DueParser.parse(trimmed, now);
+    const cls = choice?.branch
+      ? {branch:choice.branch,source:'USER_CORRECTED',confidence:1,matched:''} : await classify(trimmed, ctx);
     const note = {
       id: generateId(),
       text: trimmed, createdAt: now, completedAt: null, reopenedAt: null,
@@ -880,6 +913,7 @@ async function addNote(text) {
     await render();
     const sheets = computeSheets(state.notes);
     notifyIfOtherSheet(note, sheets);
+    refreshReminders(state.notes, toast, note);
   } finally {
     state.adding = false;
   }
@@ -916,6 +950,10 @@ async function toggleNote(id) {
   const prev = state.activeSheet;
   await render();
   checkSheetDisappear(prev);
+  if (completing && rhythm==='lively' && !state.pendingDelete && now-lastCheer>=60000) {
+    lastCheer=now;
+    showGirl(false,true);
+  }
 }
 
 async function deleteNote(id) {
@@ -985,25 +1023,6 @@ async function loadNotes() {
   state.notes = await DB.getAllNotes();
 }
 
-function formatDue(dueAt) {
-  const now = new Date(); now.setHours(0,0,0,0);
-  const d = new Date(dueAt);
-  const dDay = new Date(d); dDay.setHours(0,0,0,0);
-  const dayDiff = Math.round((dDay - now) / 86400000);
-  const hh = d.getHours().toString().padStart(2,'0');
-  const mm = d.getMinutes().toString().padStart(2,'0');
-  const months = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
-  let dayLabel;
-  if (dayDiff === 0) dayLabel = 'сегодня';
-  else if (dayDiff === 1) dayLabel = 'завтра';
-  else if (dayDiff === 2) dayLabel = 'послезавтра';
-  else if (dayDiff === -1) dayLabel = 'вчера';
-  else dayLabel = `${d.getDate()} ${months[d.getMonth()]}`;
-  const timeLabel = `${hh}:${mm}`;
-  if (timeLabel === '23:59') return dayLabel;
-  return `${dayLabel} ${timeLabel}`;
-}
-
 function formatTimeAgo(ts) {
   const diff = Date.now() - ts;
   const mins = Math.floor(diff / 60000);
@@ -1049,9 +1068,17 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-function renderSheetBar(sheets, activeKey, hiddenCounts = new Map()) {
+export function orderAgendaSheet(rows, newest) {
+  return {
+    notes: orderSheet(rows, { sort: 'agenda', filter: 'all', newest }),
+    canOrder: rows.filter(n => !hasAgendaDue(n)).length >= 2
+  };
+}
+
+let lastSheetDots = '';
+function renderSheetBar(sheets, activeKey, hiddenCounts = new Map(), canOrder = false) {
   const bar = document.getElementById('sheetBar');
-  if (sheets.length <= 1) {
+  if (sheets.length <= 1 && !canOrder) {
     bar.hidden = true;
     return;
   }
@@ -1059,25 +1086,40 @@ function renderSheetBar(sheets, activeKey, hiddenCounts = new Map()) {
   // Заголовок
   const active = sheets.find(s => s.key === activeKey) || sheets[0];
   document.getElementById('sheetTitle').textContent = `${active.title} · ${active.count}`;
+  const orderBtn = document.getElementById('sheetOrder');
+  if (!canOrder) {
+    orderBtn.hidden = true;
+  } else {
+    orderBtn.hidden = false;
+    orderBtn.textContent = state.sheetOrderNewest ? 'Сначала новые' : 'Сначала старые';
+    orderBtn.setAttribute('aria-pressed', String(state.sheetOrderNewest));
+  }
   // Точки
   const dots = document.getElementById('sheetDots');
-  dots.innerHTML = sheets.map(s => {
+  const markup = sheets.map(s => {
     const isActive = s.key === activeKey;
     const color = s.key === null ? 'var(--accent)' : `var(--branch-${s.key})`;
     const hidden = hiddenCounts.get(s.key) ?? 0;
     const hiddenLabel = hidden > 0 ? `, свёрнуто: ${hidden}` : '';
     return `<button class="sheet-dot${isActive ? ' active' : ''}" type="button" data-sheet="${s.key === null ? 'main' : s.key}" style="--dot-color: ${color}" aria-label="${s.title}, заметок: ${s.count}${hiddenLabel}" ${isActive ? 'aria-current="page"' : ''}>${sheetBarCountDot(hidden)}</button>`;
   }).join('');
+  if (markup !== lastSheetDots) {
+    dots.innerHTML = markup;
+    lastSheetDots = markup;
+  }
   // Стрелки
   const idx = sheets.indexOf(active);
   document.getElementById('sheetPrev').disabled = idx <= 0;
   document.getElementById('sheetNext').disabled = idx >= sheets.length - 1;
 }
 
-function switchSheetTo(key) {
+const sheetLimits = new Map();
+let revealId = null;
+function switchSheetTo(key, target = null) {
   const sheets = computeSheets(state.notes);
   if (key !== null) key = resolveActiveSheet(sheets, key);
-  if (key === state.activeSheet) return;
+  if (key === state.activeSheet && !target) return;
+    revealId = target;
     state.activeSheet = key;
     state.capsuleUi = closeCapsuleOnSheetChange(state.capsuleUi, key);
     render();
@@ -1093,7 +1135,7 @@ function switchSheetTo(key) {
 function switchSheetBy(delta) {
   const sheets = computeSheets(state.notes);
   const next = shiftSheet(sheets, state.activeSheet, delta);
-  if (next === null || next === state.activeSheet) return;
+  if (next === state.activeSheet) return;
   switchSheetTo(next);
 }
 
@@ -1119,8 +1161,9 @@ function checkSheetDisappear(prevActive) {
 
 async function render() {
   const seq = ++sheetRenderSeq;
-  if (seq !== sheetRenderSeq) return;
+  refreshReminders(state.notes, toast);
   await recordStallEvals();
+  if (seq !== sheetRenderSeq) return;
   document.getElementById('dateTitle').textContent = 'Сегодня';
   document.getElementById('dateSub').textContent = formatDate(Date.now());
   const list = document.getElementById('list');
@@ -1130,6 +1173,7 @@ async function render() {
   const sheets = computeSheets(state.notes);
   state.activeSheet = resolveActiveSheet(sheets, state.activeSheet);
   const activeKey = state.activeSheet;
+  if (activeKey !== null) document.getElementById('dateTitle').textContent = sheetTitle(activeKey);
   const overflow = new Set(overflowKeys(sheets));
 
   // Живой лист, отфильтрованный по активному листу
@@ -1157,7 +1201,9 @@ async function render() {
         }
         // Просачивание: surfaced — на лист, остальное — капсула (аккордеон UI — позже)
                 const openCountBefore = open.length;
-            const { surfaced, capsule } = partitionNotes(open, {
+            const { surfaced, capsule } = activeKey !== null
+              ? { surfaced: open.slice(), capsule: null }
+              : partitionNotes(open, {
           S_struct: state.S_struct ?? 0.5,
           thetaSurface: getConfigValue(state.mlConfig, 'salience.thetaSurface'),
           salienceFn: (note, o) => computeSalience(note, { now: o.now }),
@@ -1178,29 +1224,32 @@ async function render() {
                         } else if (!hadCapsuleBefore) {
                           showCapsuleToast(capsule.count, activeKey);
                         }
-  open.sort((a, b) => comparePriority(a, b, { now }));
+  const agenda = rankAgenda(open, now)
+  const byId = new Map(open.map(n => [n.id, n]))
+  const ordered = agenda.order.map(id => byId.get(id))
+  open.length = 0
+  open.push(...ordered)
+  const agendaReasons = agenda.reasons;
+  const agendaSpans = agenda.spans || {};
   closed.sort((a,b) => b.completedAt - a.completedAt);
 
   // «Просрочено»: на главном глобальное, на листе ветки — только её
   let overdue, rest;
   if (activeKey === null) {
     const allOpen = allSheet.filter(n => n.completedAt === null);
-    allOpen.sort((a, b) => comparePriority(a, b, { now }));
-    overdue = allOpen.filter(n => isOverdue(DueStateCalculator.of(n, now)));
+    overdue = allOpen.filter(n => isOverdue(DueStateCalculator.of(n, now))).sort(compareDue);
     const overdueIds = new Set(overdue.map(n => n.id));
     rest = open.filter(n => !overdueIds.has(n.id));
   } else {
     overdue = open.filter(n => isOverdue(DueStateCalculator.of(n, now)));
     rest = open.filter(n => !isOverdue(DueStateCalculator.of(n, now)));
   }
+  const orderedSheet = orderAgendaSheet(rest, state.sheetOrderNewest);
+  rest = orderedSheet.notes;
 
   const overdueIds = new Set(overdue.map(n => n.id));
   const capsuleGroups = [];
-  if (activeKey !== null) {
-    if (capsule && capsule.count > 0) {
-      capsuleGroups.push({ key: activeKey, notes: capsule.notes, count: capsule.count });
-    }
-  } else {
+  if (activeKey === null) {
     const grouped = new Map();
     const pushGrouped = (key, note) => {
       if (overdueIds.has(note.id)) return;
@@ -1249,12 +1298,16 @@ async function render() {
                 for (const n of capsule.notes) {
                                   html += renderNoteRow(n, {
                                     variant: 'capsule',
+                                    paperRow,
                                     now,
                                     classes: { base: 'capsule-note', capsule: 'note--capsule' },
                                     showBranch: false,
                                     showDue: false,
                                     showPin: false,
                                   });
+                  if (activeKey === null && overflow.has(n.branch)) {
+                    html += `<button class="jump-sheet" data-jump="${escapeHtml(n.id)}">На лист «${escapeHtml(sheetTitle(n.branch))}» →</button>`;
+                  }
                                 }
                 html += `</div>`;
               }
@@ -1290,7 +1343,8 @@ async function render() {
               for (const nid of showIds) {
                 const n = allUrgent.find(x => x.id === nid);
                 if (n) {
-                  html += `<div class="digest-item" data-id="${escapeHtml(nid)}"><span>· ${escapeHtml(n.text)}</span></div>`;
+                  const digest = computeSheetDigest([n]);
+                  html += `<div class="digest-item" data-id="${escapeHtml(nid)}"><span>· ${escapeHtml(digest.fragments[0] ?? n.text)}</span></div>`;
                 }
               }
               if (extra) html += `<div class="digest-item">${extra}</div>`;
@@ -1304,7 +1358,25 @@ async function render() {
         }
       }
     }
-    rest.forEach(n => html += renderNote(n, now));
+    const page = activeKey === null ? null : sheetPage(rest, sheetLimits.get(activeKey), revealId);
+    if (page && revealId) sheetLimits.set(activeKey,page.maxRows);
+    if (page && rest.length > PAGE_SIZE) {
+      html += `<div class="section-head" aria-live="polite">На листе · ${page.rows.length} из ${rest.length}</div>`;
+    }
+    (page?.rows ?? rest).forEach(n => {
+      const reason = agendaReasons[n.id];
+      const suffix = reason === 'due-condition' && agendaSpans[n.id]
+        ? ' — ' + agendaSpans[n.id] + ' · по условию поездки'
+        : '';
+      html += renderNote(n, now, suffix);
+    });
+    if (page && rest.length > PAGE_SIZE) {
+      html += '<div class="continuation">';
+      if (page.remaining) html += `<button data-page="next">↓ Ещё ${Math.min(PAGE_SIZE,page.remaining)}</button>`;
+      if (page.remaining > PAGE_SIZE) html += `<button data-page="all">Показать все ${rest.length}</button>`;
+      if (page.rows.length > PAGE_SIZE) html += '<button data-page="fold">↑ Свернуть</button>';
+      html += '</div>';
+    }
     if (closed.length > 0) {
       html += `<div class="section-head">Сделано сегодня · ${closed.length}</div>`;
       closed.forEach(n => html += renderNote(n, now));
@@ -1318,7 +1390,30 @@ async function render() {
       <div class="trash-body" id="trashBody"${state.trashExpanded ? '' : ' hidden'}>${deleted.map(renderDeleted).join('')}</div>
     </div>`;
   }
+  if (seq !== sheetRenderSeq) return;
   list.innerHTML = html;
+  for (const button of list.querySelectorAll('[data-page]')) {
+    button.onclick = async () => {
+      const action = button.dataset.page;
+      const before = sheetLimits.get(activeKey) ?? PAGE_SIZE;
+      sheetLimits.set(activeKey,action === 'all' ? Infinity : action === 'fold' ? PAGE_SIZE : before + PAGE_SIZE);
+      await render();
+      if (state.activeSheet !== activeKey) return;
+      const first = action === 'fold' ? 0 : before;
+      const row = list.querySelectorAll(':scope > .note:not(.closed):not(.deleted)')[first];
+      if (row) {
+        row.tabIndex = -1;
+        row.focus({preventScroll:true});
+        row.scrollIntoView({block:'nearest'});
+      }
+    };
+  }
+  for (const button of list.querySelectorAll('[data-jump]')) {
+    button.onclick = () => {
+      const note = state.notes.find(n => n.id === button.dataset.jump);
+      if (note) switchSheetTo(note.branch,note.id);
+    };
+  }
   list.querySelectorAll('.capsule-toggle').forEach(capsuleToggle => {
     capsuleToggle.onclick = async (e) => {
       e.stopPropagation();
@@ -1366,16 +1461,18 @@ async function render() {
     const body = document.getElementById('overdueBody');
     const block = document.getElementById('overdueBlock');
     const head = document.getElementById('overdueHead');
-    let expanded = false;
+    let expanded = true;
+    block.classList.add('expanded');
     const renderBody = () => {
       const show = expanded ? overdue : overdue.slice(0, 2);
       body.innerHTML = show.map(n => renderNoteRow(n, {
         variant: 'overdue',
+        paperRow,
         swipeBg: true,
         showDue: false,
         showBranch: false,
         showPin: false,
-        formatDue: (note) => (note.dueAt ? formatDue(note.dueAt) : ''),
+        formatDue: (note) => (note.dueAt ? (note.dueSource === 'USER' ? 'Новый срок · ' : '') + formatDue(note.dueAt) : ''),
       })).join('') + (!expanded && overdue.length > 2 ? `<div class="overdue-more" id="overdueMore">ещё ${overdue.length - 2}</div>` : '');
       // Жесты (тап/долгое нажатие/ПКМ) вешает attachNoteHandlers на .overdue-item тоже —
       // отдельный click-обработчик не нужен (иначе двойной toggle).
@@ -1397,16 +1494,27 @@ async function render() {
         salienceFn: (note, o) => computeSalience(note, { now: o.now }),
       })
     : new Map();
-  renderSheetBar(sheets, activeKey, hiddenCounts);
+  for (const key of overflow) hiddenCounts.delete(key);
+  renderSheetBar(sheets, activeKey, hiddenCounts, orderedSheet.canOrder);
   attachNoteHandlers();
+  paintLiveStickers();
+  if (revealId) {
+    const row = list.querySelector(`[data-id="${CSS.escape(revealId)}"]`);
+    revealId = null;
+    if (row) {
+      row.tabIndex = -1;
+      row.focus({preventScroll:true});
+      row.scrollIntoView({block:'center'});
+    }
+  }
 }
 
-function renderNote(n, now) {
+function renderNote(n, now, suffix = '') {
   const closed = n.completedAt !== null;
   const dueState = DueStateCalculator.of(n, now);
-  const dueLabel = n.dueAt ? formatDue(n.dueAt) : null;
+  const dueLabel = n.dueAt ? (n.dueSource === 'USER' ? 'Новый срок · ' : '') + formatDue(n.dueAt, now) : null;
   let dueHtml = '';
-  if (dueLabel && !closed) dueHtml = `<div class="note-due ${isOverdue(dueState) ? 'overdue' : ''}">до ${dueLabel}</div>`;
+  if (dueLabel && !closed) dueHtml = `<div class="note-due ${isOverdue(dueState) ? 'overdue' : ''}">${dueLabel}</div>`;
   
   // ИСПРАВЛЕНО: подпись срока жизни в диагностике
   let lifetimeHtml = '';
@@ -1424,6 +1532,7 @@ function renderNote(n, now) {
 
     return renderNoteRow(n, {
       variant: 'sheet',
+      paperRow, suffix,
       now,
       classes: { completed: 'closed' },
       swipeBg: true,
@@ -1444,6 +1553,23 @@ function renderDeleted(n) {
 function attachNoteHandlers() {
   document.querySelectorAll('.note:not(.deleted), .capsule-note:not(.deleted), .overdue-item[data-id]').forEach(el => {
     const id = el.dataset.id;
+    const dots = el.querySelector('.note-hint');
+    if (dots) {
+      const menuBtn = document.createElement('button');
+      menuBtn.type = 'button';
+      menuBtn.className = 'note-hint';
+      menuBtn.textContent = '⋮';
+      menuBtn.setAttribute('aria-label','Действия с записью');
+      for (const type of ['mousedown','mouseup','touchstart','touchmove','touchend','contextmenu']) {
+        menuBtn.addEventListener(type,e=>e.stopPropagation());
+      }
+      menuBtn.onclick = e=>{
+        e.stopPropagation();
+        const rect = menuBtn.getBoundingClientRect();
+        openBranchMenu(id,rect.left,rect.bottom);
+      };
+      dots.replaceWith(menuBtn);
+    }
 
     // ── Касание ──────────────────────────────────────────────────────────
     let startX = 0, startY = 0, dxRaw = 0, dyRaw = 0;
@@ -1598,7 +1724,8 @@ function openBranchMenu(noteId, x, y) {
   const menu = document.getElementById('branchMenu');
   const statuses = branchStatuses(state.notes, BRANCH_KEYS, Date.now())
     .sort((a, b) => Number(a.sleeping) - Number(b.sleeping) || (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
-  menu.innerHTML = `<div class="branch-menu-item edit" data-action="edit"><span class="branch-menu-swatch" style="background: var(--muted); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">✎</span><span>Изменить текст</span></div>
+  menu.innerHTML = `<div class="branch-menu-item edit" data-action="edit"><span class="branch-menu-swatch" style="background: var(--muted); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">✎</span><span>Редактировать · дата и текст</span></div>
+    <div class="branch-menu-item" data-action="sticker"><span class="branch-menu-swatch" style="background:#ffe89a"></span><span>Стикер</span></div>
     <div class="branch-menu-item" data-action="share"><span class="branch-menu-swatch" style="background: var(--accent); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">↗</span><span>Поделиться</span></div>`
     + statuses.map(({ key: k, sleeping }) => {
     const isCurrent = note.branch === k;
@@ -1623,6 +1750,11 @@ function openBranchMenu(noteId, x, y) {
   menu.querySelectorAll('.branch-menu-item').forEach(item => {
     item.onclick = (e) => {
       e.stopPropagation();
+      if (item.dataset.action === 'sticker') {
+        menu.classList.remove('visible');
+        stickers.editNote(note.id);
+        return;
+      }
       if (item.dataset.action === 'edit') {
         menu.classList.remove('visible');
         startEdit(note.id);
@@ -1664,30 +1796,78 @@ function openBranchMenu(noteId, x, y) {
 function startEdit(id) {
   const note = state.notes.find(n => n.id === id);
   if (!note) return;
-  const el = document.querySelector(`[data-id="${CSS.escape(id)}"] .note-text`);
-  if (!el) return;
-  Audit.log({ type: 'UI', source: 'ui', result: 'ok', noteId: note.id, details: { action: 'startEdit' } });
-  if (!el) return;
-  const ta = document.createElement('textarea');
-  ta.className = 'note-edit';
+  Audit.log({ type:'UI', source:'ui', result:'ok', noteId:id, details:{action:'startEdit'} });
+  const panel = document.createElement('dialog');
+  panel.id = 'editSheet';
+  panel.setAttribute('aria-labelledby','editTitle');
+  panel.innerHTML = `<h2 id="editTitle">Редактировать</h2>
+    <textarea class="note-edit" rows="3" aria-label="Текст записи"></textarea>
+    <div class="edit-grid">
+      <label>День<input id="editDay" type="date"></label>
+      <label>Время<input id="editTime" type="time"></label>
+    </div>
+    <div class="edit-quick"><button data-when="0">Сегодня</button><button data-when="1">Завтра</button><button data-clear>Без срока</button></div>
+    <div class="edit-info"><output aria-live="polite"></output><button data-auto>Из текста</button></div>
+    <div class="edit-actions"><button data-cancel>Отмена</button><button data-save>Сохранить</button></div>`;
+  document.body.appendChild(panel);
+  const find = selector => panel.querySelector(selector);
+  const ta = find('textarea'), day = find('#editDay'), time = find('#editTime');
+  const info = find('output');
   ta.value = note.text;
-  ta.rows = 1;
-  el.replaceWith(ta);
-  const autosize = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
-  autosize();
-  ta.focus();
-  ta.setSelectionRange(ta.value.length, ta.value.length);
-  ta.addEventListener('input', autosize);
-  ['mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'contextmenu'].forEach(evt =>
-    ta.addEventListener(evt, e => e.stopPropagation())
-  );
+  const pad = n=>String(n).padStart(2,'0');
+  const localDate = d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-');
+  let override;
+  function display(ms) {
+    const d = new Date(ms);
+    day.value = ms == null ? '' : localDate(d);
+    time.value = ms == null || (d.getHours()===23 && d.getMinutes()===59 && !ta.value.includes('23:59'))
+      ? '' : pad(d.getHours())+':'+pad(d.getMinutes());
+    describe();
+  }
+  function describe() {
+    const manual = override !== 'auto' && (override !== undefined || note.dueSource==='USER');
+    const stamp = day.value ? new Date(day.value+'T'+(time.value || '23:59')).getTime() : null;
+    info.textContent = stamp == null ? 'Без срока' : (manual ? 'Вручную · ' : 'Из текста · ')+formatDue(stamp);
+    find('[data-auto]').hidden = !manual;
+  }
+  function changed() {
+    if (!day.value) time.value = '';
+    override = day.value ? new Date(day.value+'T'+(time.value || '23:59')).getTime() : null;
+    describe();
+  }
+  function parseText() {
+    override = 'auto';
+    display(DueParser.parse(ta.value)?.dueAt ?? null);
+  }
+  day.oninput = changed;
+  time.oninput = () => {
+    if (time.value && !day.value) day.value = localDate(new Date());
+    changed();
+  };
+  ta.oninput = () => {
+    if (override==='auto' || (override===undefined && note.dueSource!=='USER')) parseText();
+  };
+  for (const b of panel.querySelectorAll('[data-when]')) b.onclick = ()=>{
+    day.value = localDate(new Date(addDays(Date.now(),Number(b.dataset.when))));
+    changed();
+  };
+  find('[data-clear]').onclick = ()=>{override=null;display(null);};
+  find('[data-auto]').onclick = parseText;
+  display(note.dueAt);
+  panel.addEventListener('close',()=>panel.remove(),{once:true});
+  hideToast();
+  panel.showModal();
   let done = false;
   const finish = async (save) => {
     if (done) return;
+    if (save && !ta.value.trim()) { ta.focus(); info.textContent='Введите текст записи'; return; }
+    if (save && (!day.validity.valid || !time.validity.valid || Number.isNaN(override))) {
+      info.textContent='Проверьте день и время'; return;
+    }
     done = true;
     if (save) {
       const now = Date.now();
-      const updated = applyTextEdit(note, ta.value, now);
+      const updated = applyTextEdit(note, ta.value, now, override);
       if (updated) {
         const oldDue = note.dueAt;
         const newDue = updated.dueAt;
@@ -1710,16 +1890,23 @@ function startEdit(id) {
         await DB.putNote(updated);
         Audit.log({ ts: Date.now(), type: 'EDIT', source: 'ui', result: 'ok', noteId: note.id, text: truncateText(updated.text) });
         await loadNotes();
-            toast('Текст изменён');
+        toast(oldDue !== newDue ? 'Срок изменён' : 'Текст изменён');
+        refreshReminders(state.notes, toast, updated);
       }
     }
+    panel.close();
     await render();
   };
+  find('[data-save]').onclick = () => finish(true).catch(()=>{
+    done=false;
+    info.textContent='Не удалось сохранить запись';
+  });
+  find('[data-cancel]').onclick = ()=>panel.close();
   ta.addEventListener('keydown', e => {
-    if ((e.key === 'Enter' || e.key === '\n') && !e.shiftKey) { e.preventDefault(); finish(true); }
+    if ((e.key === 'Enter' || e.key === '\n') && !e.shiftKey) { e.preventDefault(); find('[data-save]').click(); }
     else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
   });
-  ta.addEventListener('blur', () => finish(true));
+
 }
 
 typeof document !== 'undefined' && document.addEventListener('click', e => {
@@ -1734,23 +1921,69 @@ typeof document !== 'undefined' && document.addEventListener('click', e => {
 }, true);
 
 const PHRASES = ['Оно сейчас пропадёт…', 'Сочно? Ещё три секунды…', 'Уйдёт. Уверен?', 'Подожди, можно вернуть…', 'Уношу? Ну ладно…'];
-function renderGuardianHome() {
+let guardianTurn = 0;
+const rhythmKey='livenotepad.guardianRhythm';
+let rhythm='normal', lastCheer=0;
+try { rhythm=localStorage.getItem(rhythmKey)||'normal'; } catch {}
+const cheers={
+  listik:['Ещё одна галочка. Как новый листочек.','Тихонько отмечу это на полях.'],
+  cat:['Мур. Теперь точно можно потянуться.','Эту галочку я бы повесила над лежанкой.'],
+  crow:['Кар! А я уже приготовилась напомнить.','Блестящая галочка. Можно в гнездо?'],
+  dog:['Сделано! Дай лапу!','Я видел, как ты справился!'],
+  neya:['Я знала, что получится. Почти на сто процентов…','Галочку ставишь ты, а улыбаюсь я.']
+};
+function chooseGuardian(key) {
+  if (key!=='off' && !Object.hasOwn(GUARDIANS,key)) return;
+  state.guardian=key;
+  persistGuardian(key);
+  clearCache(window.localStorage);
+  clearTimeout(guardianPrefetchTimer);
+  const selector=document.getElementById('paperGuardian');
+  if (selector) selector.value=key;
+  if (key==='off') hideGirl();
+  else if (rhythm==='quiet') { hideGirl(); renderGuardianHome(); }
+  else showGirl();
+}
+if (typeof document!=='undefined') {
+  const selector=document.getElementById('paperGuardian');
+  if (selector) {
+    selector.innerHTML=Object.entries(GUARDIANS).map(([key,g])=>`<option value="${key}">${g.emoji} ${g.name}</option>`).join('')+'<option value="off">Выключен</option>';
+    selector.value=state.guardian;
+    selector.onchange=()=>chooseGuardian(selector.value);
+    const mode=document.getElementById('guardianRhythm');
+    mode.value=rhythm;
+    mode.onchange=()=>{
+      rhythm=mode.value;
+      try { localStorage.setItem(rhythmKey,rhythm); } catch {}
+      if (rhythm==='quiet') { clearTimeout(guardianPrefetchTimer); hideGirl(); }
+    };
+  }
+}
+
+function renderGuardianHome(mood = pickRegister()) {
   const home = typeof document !== 'undefined' ? document.getElementById('guardianHome') : null;
   if (!home) return;
   const on = state.guardian !== 'off';
   home.hidden = !on;
   const g = GUARDIANS[state.guardian] || GUARDIANS.listik;
   const av = document.getElementById('guardianHomeAvatar');
-  if (av) av.textContent = g.emoji;
+  if (av) {
+    av.style.display = 'grid';
+    av.style.width = av.style.height = state.guardian === 'neya' ? '39px' : '';
+    if (state.guardian === 'neya') drawNeya(av, mood, false);
+    else av.textContent = g.emoji;
+  }
   home.style.background = on ? `linear-gradient(135deg, ${g.tint}33, ${g.tint}11)` : '';
   const girlEl = document.getElementById('girl');
   home.setAttribute('aria-pressed', girlEl && girlEl.classList.contains('visible') ? 'true' : 'false');
   home.setAttribute('aria-label', on ? `Хранитель: ${g.name} — позвать` : 'Хранитель выключен');
 }
 
+let reviewKey = '';
 let guardianPrefetchTimer = null;
 function scheduleGuardianPrefetch(delayMs = 6000) {
-  const key = resolveKey(null, GUARDIAN_KEY_B64);
+  if (state.guardian==='off' || rhythm==='quiet' || !reviewKey || !GUARDIAN_KEY_B64) return;
+  const key = reviewKey;
   if (key === null || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
   clearTimeout(guardianPrefetchTimer);
   guardianPrefetchTimer = setTimeout(() => {
@@ -1766,7 +1999,20 @@ function scheduleGuardianPrefetch(delayMs = 6000) {
   }, Math.max(0, delayMs));
 }
 
-function showGirl() {
+function showGirl(invited = false,cheer = false) {
+  const neutral = state.pendingDelete && (rhythm==='quiet' || state.guardian==='off');
+  const box = document.getElementById('girl');
+  box.classList.toggle('neutral',Boolean(neutral));
+  if (neutral) {
+    guardianTurn++;
+    document.getElementById('girlPhrase').textContent='Запись в корзине';
+    document.getElementById('girlThinking').hidden=true;
+    document.getElementById('girlUndo').hidden=false;
+    box.classList.add('visible');
+    clearTimeout(state.girlTimer);
+    state.girlTimer=setTimeout(()=>hideGirl(),4000);
+    return;
+  }
   if (state.guardian === 'off') return;
   const guardian = GUARDIANS[state.guardian] || GUARDIANS.listik;
   const girl = document.getElementById('girl');
@@ -1775,48 +2021,69 @@ function showGirl() {
   if (avatar) { avatar.textContent = guardian.emoji; avatar.style.background = `linear-gradient(135deg, ${guardian.tint}, ${guardian.tint}cc)`; }
   if (name) name.textContent = guardian.name;
   const now = Date.now();
-  const digest = computeDailyDigest(state.notes, { now });
+  const turn = ++guardianTurn;
+  const isNeya = state.guardian === 'neya';
+  const digest = isNeya ? computeGuardianContext(state.notes, { now }) : computeDailyDigest(state.notes, { now });
+  const mood = pickRegister({ now, ...digest });
+  if (isNeya && avatar) drawNeya(avatar, mood);
   const branchKey = digest.topBranch || '';
   const branch = branchKey ? (BRANCHES[branchKey]?.name || branchKey) : '';
   const labeledBranches = Object.fromEntries(Object.entries(digest.byBranch || {}).map(([k, v]) => [BRANCHES[k]?.name || k, v]));
   const count = digest.added;
-  const noteText = (state.pendingDelete && state.notes.find(n => n.id === state.pendingDelete))?.text || '';
+  const targetNote=state.pendingDelete ? state.notes.find(n=>n.id===state.pendingDelete) :
+    state.notes.find(n=>!n.deletedAt && !n.completedAt && n.branch===branchKey);
+  const noteText = targetNote?.text || 'первая строчка';
+  document.getElementById('girlUndo').hidden = !state.pendingDelete;
   const shownHistory = (state.guardianMemory.reactions || [])
     .filter(r => r && r.type === 'shown' && r.phraseId)
     .slice(-2)
     .map(r => r.phraseId);
-  const tpl = pickPhrase({ role: state.guardian, rng: Math.random, history: shownHistory, favorites: state.guardianMemory.favorites || [] });
-  const phrase = renderTemplate(tpl, { branch, count, plural: pluralRu(count), time: timeOfDay(now), note: truncateNote(noteText) });
+  const previous = state.guardianMemory.neya;
+  if (isNeya && invited) state.guardianMemory.neya = meetNeya(previous, now);
+  const progress = state.guardianMemory.neya;
+  const greeting = isNeya && invited && mood !== 'concern' && progress.days !== previous?.days && [3,7].includes(progress.days);
+  const lines = cheer ? cheers[state.guardian] : isNeya ? neyaPool(mood, progress) : null;
+  const pool = lines && (greeting ? lines.slice(0,2) : lines).filter(line => !shownHistory.includes(line));
+  const tpl = pickPhrase({ pool, role: state.guardian, rng: Math.random, history: shownHistory, favorites: state.guardianMemory.favorites || [] });
+  const phrase = renderTemplate(tpl, { branch:branch||'блокнот', count, plural: pluralRu(count), time: timeOfDay(now), note: truncateNote(noteText) });
   document.getElementById('girlPhrase').textContent = phrase;
   state.guardianMemory = recordReaction(state.guardianMemory, { type: 'shown', phraseId: tpl, ts: now });
   saveMemory(window.localStorage, state.guardianMemory);
   girl.classList.add('visible');
-  renderGuardianHome();
+  renderGuardianHome(mood);
   const bar = document.getElementById('girlBar');
   bar.style.transition = 'none'; bar.style.width = '100%';
-  requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = 'width 3.5s linear'; bar.style.width = '0%'; }));
   clearTimeout(state.girlTimer);
-  const key = resolveKey(null, GUARDIAN_KEY_B64);
-  const llmExpected = key !== null && navigator.onLine !== false;
-  // с ключом ждём ответ LLM до 6 с (задержка cloud.ru 2.7–4.4 с); без ключа — прежние 3.7 с
-  state.girlTimer = setTimeout(() => hideGirl('dismissed'), llmExpected ? 9500 : 3700);
+  const key = reviewKey || null;
+  const llmExpected = !cheer && !state.pendingDelete && (!greeting || invited) && key !== null && navigator.onLine !== false;
+  const source = document.getElementById('guardianSource');
   const thinking = document.getElementById('girlThinking');
-  if (thinking) thinking.hidden = !llmExpected;
-  if (llmExpected) {
-    const payload = buildPayload({ role: state.guardian, digest: { ...digest, topBranch: branch || null, byBranch: labeledBranches }, time: timeOfDay(now), locale: 'ru' });
-    fetchGuardianReply({ payload, key, fetchImpl: fetch, storage: window.localStorage, offline: navigator.onLine === false })
-      .then(text => {
-        if (!text) return;
-        document.getElementById('girlPhrase').textContent = text;
-        const th = document.getElementById('girlThinking');
-        if (th) th.hidden = true;
-        clearTimeout(state.girlTimer);
-        state.girlTimer = setTimeout(() => hideGirl('dismissed'), 3700);
-      })
-      .catch(() => {});
-  }
+  source.textContent = llmExpected ? '' : 'Локально';
+  thinking.hidden = !llmExpected;
+  const countdown = ms => {
+    clearTimeout(state.girlTimer);
+    bar.style.transition = 'none';
+    bar.style.width = '100%';
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if (turn !== guardianTurn) return;
+      bar.style.transition = 'width '+ms+'ms linear';
+      bar.style.width = '0%';
+    }));
+    state.girlTimer = setTimeout(()=>hideGirl('dismissed'),ms);
+  };
+  if (!llmExpected) { countdown(4700); return; }
+  const payload = buildPayload({role:state.guardian,digest:{...digest,topBranch:branch||null,byBranch:labeledBranches},time:timeOfDay(now),locale:'ru'});
+  fetchGuardianReply({payload,key,fetchImpl:fetch,storage:null,ttlMs:0,timeoutMs:25000})
+    .catch(()=>null).then(text=>{
+      if (turn !== guardianTurn || key !== reviewKey) return;
+      thinking.hidden = true;
+      if (text) document.getElementById('girlPhrase').textContent=text;
+      source.textContent = text ? 'Cloud.ru' : 'Локально · нет ответа Cloud.ru';
+      countdown(5600);
+    });
 }
 function hideGirl(reason) {
+  guardianTurn++;
   document.getElementById('girl').classList.remove('visible');
   renderGuardianHome();
   const th = document.getElementById('girlThinking');
@@ -1833,9 +2100,110 @@ function hideGirl(reason) {
 let inputDebounce = null;
 const draft = typeof document !== 'undefined' ? document.getElementById('draft') : null;
 const hint = typeof document !== 'undefined' ? document.getElementById('inputHint') : null;
-typeof draft !== 'undefined' && draft !== null && draft.addEventListener('input', () => {
+let accepted = null, request = null;
+function resetCheck() {
+  request?.abort();
+  request = accepted = null;
+  document.getElementById('draftCheck').hidden = !reviewKey || !draft.value.trim();
+  document.getElementById('checkDraft').disabled = false;
+  document.getElementById('useCheck').hidden = true;
+  document.getElementById('checkResult').textContent = '';
+}
+if (draft) {
+  const token = document.getElementById('assistantToken');
+  const connect = document.getElementById('assistantConnect');
+  const result = document.getElementById('checkResult');
+  const apply = document.getElementById('useCheck');
+  const status = document.getElementById('cloudStatus');
+  const site = location.origin === 'https://dropingcat.github.io' && location.pathname.startsWith('/livenotepad/preview/');
+  const preference = 'livenotepad.cloudOff';
+  let siteKey = resolveKey(null, GUARDIAN_KEY_B64);
+  function setConnection(key) {
+    if (document.getElementById('girl').classList.contains('visible') && !state.pendingDelete) hideGirl();
+    reviewKey = key || '';
+    token.value = '';
+    token.hidden = !!reviewKey || !!siteKey;
+    connect.textContent = reviewKey ? 'Отключить' : 'Подключить';
+    status.textContent = reviewKey ? (reviewKey===siteKey ? 'Подключено · ключ сайта' : 'Подключено до перезагрузки') : 'Локальный режим';
+    resetCheck();
+  }
+  connect.onclick = () => {
+    const next = reviewKey ? '' : siteKey || token.value.trim();
+    if (!next && !reviewKey) { token.focus(); return; }
+    try { localStorage.setItem(preference,next?'0':'1'); } catch {}
+    setConnection(next);
+  };
+  async function connectSite() {
+    if (site) {
+      try { siteKey = resolveKey(null,(await import('../../js/guardian-key.js')).GUARDIAN_KEY_B64); }
+      catch { return; }
+    }
+    if (!siteKey || reviewKey || token.value) return;
+    let off = false;
+    try { off = localStorage.getItem(preference)==='1'; } catch {}
+    setConnection(off ? '' : siteKey);
+  }
+  connectSite();
+  document.getElementById('checkDraft').onclick = async e => {
+    const text = draft.value.trim();
+    if (!text || !reviewKey) return;
+    resetCheck();
+    if (text.length>1200) { result.textContent='Для сверки нужно до 1200 знаков'; return; }
+    const current = request = new AbortController();
+    e.currentTarget.disabled = true;
+    result.textContent = 'Сверяю… Можно сохранить сразу';
+    const suggestion = await reviewDraft({text,key:reviewKey,signal:current.signal});
+    if (request !== current || text !== draft.value.trim()) return;
+    document.getElementById('checkDraft').disabled = false;
+    if (!suggestion) { result.textContent='Нет ответа. Сохраню локальный вариант'; return; }
+    const label = [BRANCHES[suggestion.branch]?.name,suggestion.dueAt && formatDue(suggestion.dueAt)].filter(Boolean).join(' · ');
+    result.textContent = 'Предложение: '+label;
+    apply.hidden = false;
+    apply.onclick = () => {
+      if (request !== current || text !== draft.value.trim()) return;
+      accepted = {text,...suggestion};
+      hint.textContent = '';
+      result.textContent = 'Выбрано: '+label;
+      apply.hidden = true;
+      draft.focus();
+    };
+  };
+}
+let writeDraft, draftStorage, draftTimer, draftDirty = false;
+const pendingDrafts = [];
+function draftWarning() {
+  const warning=document.getElementById('draftWarning');
+  warning.hidden=false;
+  warning.textContent='Черновик изменён в другом окне или недоступен. Скопируйте свой текст перед обновлением.';
+}
+function flushDraft() {
+  clearTimeout(draftTimer);
+  const text = [...pendingDrafts, draft.value].filter(value => value.trim()).join('\n');
+  draftDirty = !writeDraft(text);
+  if (draftDirty) draftWarning();
+}
+function resizeDraft() {
+  resetCheck();
   draft.style.height = 'auto';
   draft.style.height = draft.scrollHeight + 'px';
+}
+if (draft) {
+  try { draftStorage = window.localStorage; } catch {}
+  writeDraft=draftWriter(draftStorage);
+  draft.value = loadDraft(draftStorage);
+  try { if (!draft.value && draftStorage.getItem(DRAFT_KEY)!==null) draftWarning(); }
+  catch { draftWarning(); }
+  if (draft.value) resizeDraft();
+  const flushChanges = () => { if (draftDirty) flushDraft(); };
+  window.addEventListener('pagehide', flushChanges);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushChanges(); });
+}
+typeof draft !== 'undefined' && draft !== null && draft.addEventListener('input', () => {
+  resizeDraft();
+  draftDirty = true;
+  clearTimeout(draftTimer);
+  if (draft.value.trim()) draftTimer = setTimeout(flushDraft, 300);
+  else flushDraft();
   clearTimeout(inputDebounce);
   const text = draft.value.trim();
   if (!text) { hint.innerHTML = ''; return; }
@@ -1846,7 +2214,14 @@ typeof draft !== 'undefined' && draft !== null && draft.addEventListener('input'
       let chips = [];
       if (due) chips.push(`<span class="hint-chip due">срок: ${formatDue(due.dueAt)}</span>`);
       if (cls.branch) chips.push(`<span class="hint-chip">ветка: ${BRANCHES[cls.branch]?.name || cls.branch} · ${Math.round(cls.confidence*100)}%</span>`);
-      chips.push(`<span class="hint-chip">src: ${cls.source}</span>`);
+      const status = reminderStatus(text,due?.dueAt);
+      if (status) {
+        const label = status === 'ready'
+          ? (globalThis.Capacitor?.isNativePlatform?.() ? 'Напомнить в срок' : 'Уведомления только в Android')
+          : status;
+        chips.push('<span class="hint-chip">'+label+'</span>');
+      }
+      if (draft.value.trim() !== text || accepted) return;
       hint.innerHTML = chips.join('');
     } catch (e) { console.error('input hint error:', e); Audit.error('note', e, { action: 'inputHint' }); }
   }, 200);
@@ -1856,40 +2231,57 @@ typeof draft !== 'undefined' && draft !== null && draft.addEventListener('keydow
     e.preventDefault();
     const text = draft.value.trim();
     if (text) {
+      const choice = accepted?.text === text ? accepted : null;
+      clearTimeout(inputDebounce);
+      const original = draft.value;
+      pendingDrafts.push(original);
       draft.value = '';
+      flushDraft();
+      resetCheck();
       draft.style.height = 'auto';
       hint.innerHTML = '';
       addQueue.enqueue(async () => {
         try {
-          await addNote(text);
+          await addNote(text, choice);
         } catch (err) {
+          draft.value = draft.value.trim() ? original + '\n' + draft.value : original;
+          resizeDraft();
           console.error('addNote error:', err);
           Audit.error('note', err, { action: 'addNote' });
           toast('Ошибка: ' + (err && (err.message || err.name)) || String(err));
-          if (!draft.value.trim()) {
-            draft.value = text;
-            draft.style.height = 'auto';
-          }
+        } finally {
+          pendingDrafts.shift();
+          flushDraft();
         }
       });
     }
   }
 });
 
-typeof document !== 'undefined' && document.getElementById('settingsBtn').addEventListener('click', () => {
-  state.diagTapCount++;
-  if (state.diagTapCount >= TUNING.DIAGNOSTIC_TAPS_REQUIRED) {
-    state.diagMode = !state.diagMode;
-    document.body.classList.toggle('diag-on', state.diagMode);
-    state.diagTapCount = 0;
-    toast(`Диагностика ${state.diagMode ? 'включена' : 'выключена'}`);
-    document.getElementById('footer').textContent = `Живой блокнот · v0.4 · диагностика: ${state.diagMode ? 'вкл' : 'выкл'}`;
-    render();
-  } else {
-    document.getElementById('footer').textContent = `Живой блокнот · v0.4 · ${state.diagTapCount}/${TUNING.DIAGNOSTIC_TAPS_REQUIRED} тапов`;
-  }
-});
+function renderFooter(detail = state.diagMode ? 'диагностика: вкл' : '') {
+  document.getElementById('footer').textContent = `Живой блокнот · ${APP_VERSION}` + (detail ? ' · ' + detail : '');
+}
 
+if (typeof document !== 'undefined') renderFooter();
+
+if (typeof document!=='undefined') {
+  const el=id=>document.getElementById(id);
+  el('footer').onclick=window.handleVersionTap;
+  el('footer').onkeydown=e=>{ if(e.key==='Enter'||e.key===' ') {e.preventDefault();window.handleVersionTap();} };
+  el('userCopies').onclick=()=>Monitor.open('backups');
+  el('userBin').onclick=()=>{
+    el('viewBtn').click();
+    const block=el('trashBlock');
+    if(!block) return toast('Корзина пуста');
+    if(!state.trashExpanded) block.querySelector('button,[id*=oggle]')?.click();
+    block.scrollIntoView({block:'center'});
+  };
+  el('userAlerts').onclick=()=>toast('Для напоминания укажите дату и время в записи. '+(window.Capacitor?.isNativePlatform?.()?'Проверьте разрешение на уведомления.':'Уведомления доступны в приложении Android.'));
+  for(const b of document.querySelectorAll('[data-theme]')) b.onclick=()=>{
+    el('paperTheme').value=b.dataset.theme;
+    el('paperTheme').dispatchEvent(new Event('change',{bubbles:true}));
+  };
+}
 
 typeof document !== 'undefined' && (document.readyState === 'loading'
   ? document.addEventListener('DOMContentLoaded', () => { renderGuardianHome(); scheduleGuardianPrefetch(8000); }, { once: true })
@@ -1898,7 +2290,7 @@ typeof document !== 'undefined' && (document.readyState === 'loading'
 typeof document !== 'undefined' && document.getElementById('guardianHome')?.addEventListener('click', () => {
   const girl = document.getElementById('girl');
   if (girl.classList.contains('visible')) hideGirl('dismissed');
-  else showGirl();
+  else showGirl(true);
 });
 typeof document !== 'undefined' && document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
@@ -1914,6 +2306,7 @@ typeof document !== 'undefined' && document.getElementById('girlUndo').addEventL
 typeof document !== 'undefined' && document.getElementById('girl').addEventListener('click', e => { if (e.target.id !== 'girlUndo') undoDelete(); });
 
 let toastTimer = null;
+if (typeof document !== 'undefined') document.getElementById('toast')?.addEventListener('click', hideToast);
 let overrideUndo = null;
 
 function showOverrideToast(stems, branch, noteId) {
@@ -1989,9 +2382,10 @@ const Monitor = (() => {
   let monitorRenderSeq = 0;
   let activeRenderSeq = 0;
 
-  function open() {
+  function open(tab='overview') {
+    document.getElementById('monitorBackdrop').classList.toggle('copies-only',tab==='backups');
     document.getElementById('monitorBackdrop').classList.add('visible');
-    currentTab = 'overview';
+    currentTab = tab;
     updateTabs();
     renderTab();
     Audit.log({ type: 'UI', source: 'ui', result: 'ok', details: { action: 'monitorOpen' } });
@@ -2363,7 +2757,7 @@ const Monitor = (() => {
     document.getElementById('monDownloadAudit').onclick = async () => {
       try {
         const data = await Audit.buildExport();
-        downloadJSON(data, 'livenotepad-audit');
+        await downloadJSON(data, 'livenotepad-audit');
         Audit.log({
           type: 'EXPORT_AUDIT', source: 'export', result: 'ok',
           counts: data.counts,
@@ -2431,7 +2825,7 @@ const Monitor = (() => {
           <div class="mon-backup-meta">
             <span class="k">Дата:</span> <span class="v">${escapeHtml(date)}</span> ·
             <span class="k">Причина:</span> <span class="v">${escapeHtml(b.reason || 'manual')}</span> ·
-            <span class="k">Заметок:</span> <span class="v">${noteCount}</span>
+            <span class="k">Заметок:</span> <span class="v">${noteCount}</span> · Стикеров: ${b.stickers?.length??'—'}
           </div>
           <div class="mon-backup-actions">
             <button class="monitor-btn primary" data-restore-id="${escapeHtml(String(b.id))}">Восстановить</button>
@@ -2479,21 +2873,28 @@ const Monitor = (() => {
             return;
           }
           // Валидация с помощью import-модуля
-          const { validateImport, validateExport } = await import('./import.js');
+          const { validateImport } = await import('./import.js');
           let importContent, importCounts;
           const manifestValidation = validateExport(data);
           if (manifestValidation.errors.length > 0) {
-            const val = validateImport(data);
-            if (val.errors.length > 0) {
-              toast('Импорт отклонён: ' + val.errors[0]);
-              return;
-            }
-            importContent = val.content;
-            importCounts = val.counts;
-          } else {
-            importContent = manifestValidation.content;
-            importCounts = manifestValidation.counts;
+            toast('Импорт отклонён: ' + manifestValidation.errors[0]);
+            return;
           }
+          if (data.formatVersion !== 4 || data.mode !== 'full' || manifestValidation.warnings.length > 0) {
+            toast('Импорт отклонён: требуется полный формат 4 без предупреждений схемы');
+            return;
+          }
+          if (!data.counts || typeof data.counts !== 'object' || !['notes','evidence','meta','logs'].every(k => Number.isInteger(data.counts[k]) && data.counts[k] >= 0)) {
+            toast('Импорт отклонён: требуются все 4 счётчика');
+            return;
+          }
+          const val = validateImport(data);
+          if (val.errors.length > 0) {
+            toast('Импорт отклонён: ' + val.errors[0]);
+            return;
+          }
+          importContent = val.content;
+          importCounts = val.counts;
           if (!importContent) {
             toast('Нет данных для импорта');
             return;
@@ -2505,7 +2906,8 @@ const Monitor = (() => {
             training_log: importContent.training_log || []
           };
           try {
-            await DB.replaceAll(plan);
+            await withStickers(manifestValidation.content.stickers,()=>DB.replaceAll(plan));
+            stickers.reload();
             Audit.log({ ts: Date.now(), type: 'IMPORT', mode: 'replace', source: 'ui', result: 'ok', backupId, details: { message: 'replace-all import' } });
             await loadNotes();
             await render();
@@ -2529,7 +2931,8 @@ const Monitor = (() => {
       }
       try {
         const backupId = await DB.createBackup('reset');
-        await DB.clearAll();
+        await withStickers([],()=>DB.clearAll());
+        stickers.reload();
         state.notes = [];
         const seeds = ['позвонить маме до 20', 'купить молока', 'дочитать отчёт завтра в 11', 'записаться к зубу в пятницу', 'подкачай шины'];
         for (const text of seeds) {
@@ -2553,6 +2956,7 @@ const Monitor = (() => {
         if (!confirm('Это действие необратимо. Продолжить?')) return;
         try {
           await DB.restoreBackup(id);
+          stickers.reload();
           Audit.log({ ts: Date.now(), type: 'RESTORE_BACKUP', source: 'ui', result: 'ok', backupId: id });
           await loadNotes();
           await render();
@@ -2576,14 +2980,18 @@ const Monitor = (() => {
       };
     });
   }
-  const downloadJSON = (data, filename) => {
-    const json = JSON.stringify(data, null, 2);
-    const blob = new Blob([json], { type: 'application/json' });
+  const downloadJSON = async (data, filename, ext = 'json') => {
+    const json = ext === 'jsonl' ? data : JSON.stringify(data, null, 2);
+    if (window.Capacitor?.getPlatform?.() === 'android') {
+      const name = filename + '-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext;
+      return window.Capacitor.Plugins.NotebookFiles.save({ name, json });
+    }
+    const blob = new Blob([json], { type: 'application/' + ext });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     a.href = url;
-    a.download = `${filename}-${stamp}.json`;
+    a.download = `${filename}-${stamp}.${ext}`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -2617,7 +3025,7 @@ const Monitor = (() => {
         deviceId: getOrCreateDeviceId(auditStorage()),
         sessionId: Audit.meta.sessionId
       });
-      downloadJSON(data, 'livenotepad-full');
+      await downloadJSON(data, 'livenotepad-full');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { notes: data.counts.notes, evidence: data.counts.evidence, meta: data.counts.meta, logs: data.counts.logs }, mode: 'all' });
       toast('Полный экспорт сохранён');
     } catch (e) { Audit.error('export', e, { action: 'exportAll' }); toast('Ошибка: ' + e.message); }
@@ -2649,7 +3057,10 @@ const Monitor = (() => {
       let importCounts;
       const manifestValidation = validateExport(data);
       if (manifestValidation.errors.length > 0) {
-        // Если манифест не прошёл — пробуем старый validateImport
+        if (data.formatVersion===4 || data.data?.stickers!==undefined) {
+          toast('Импорт отклонён: '+manifestValidation.errors[0]);
+          return;
+        }
         const val = validateImport(data);
         if (val.errors.length > 0) {
           Audit.log({ type: 'IMPORT', source: 'ui', result: 'error', mode: 'merge', details: { message: val.errors[0], errors: val.errors.slice(0, 10) } });
@@ -2719,6 +3130,7 @@ const Monitor = (() => {
           }
         );
         const summary = `Слияние без удаления:\n`
+          + (importContent.stickers ? `стикеров в файле: ${importContent.stickers.length} (при совпадении остаются местные)\n` : '')
           + `заметки: +${plan.stats.notesAdded}, обновится ${plan.stats.notesUpdated}\n`
           + `evidence: +${plan.stats.evidenceAdded}, обновится ${plan.stats.evidenceUpdated}\n`
           + `meta пересчитано: ${plan.stats.metaRecomputed}\n`
@@ -2732,7 +3144,8 @@ const Monitor = (() => {
 
       plan.logs.push(Audit.event({ ts: Date.now(), type: 'IMPORT', mode: 'merge', source: 'ui', result: 'ok', counts: plan.stats, fileHash, exportId: data.exportId || undefined }));
       try {
-        await DB.mergeAll(plan);
+        await withStickers(importContent.stickers,()=>DB.mergeAll(plan),true);
+        stickers.reload();
       } catch (err) {
         toast('Ошибка импорта: ' + safeError(err));
         logImportError(err);
@@ -2763,7 +3176,8 @@ const Monitor = (() => {
     }
     try {
       const backupId = await DB.createBackup('reset');
-      await DB.clearAll();
+      await withStickers([],()=>DB.clearAll());
+      stickers.reload();
       state.notes = [];
       
       // Загружаем seed-заметки
@@ -2792,7 +3206,7 @@ const Monitor = (() => {
         deviceId: getOrCreateDeviceId(auditStorage()),
         sessionId: Audit.meta.sessionId
       });
-      downloadJSON(data, 'livenotepad-notes');
+      await downloadJSON(data, 'livenotepad-notes');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { notes: data.counts.notes }, mode: 'notes' });
       toast(`Экспортировано ${data.counts.notes} заметок`);
     } catch (e) { Audit.error('export', e, { action: 'exportNotes' }); toast('Ошибка: ' + e.message); }
@@ -2808,7 +3222,7 @@ const Monitor = (() => {
         deviceId: getOrCreateDeviceId(auditStorage()),
         sessionId: Audit.meta.sessionId
       });
-      downloadJSON(data, 'livenotepad-learning');
+      await downloadJSON(data, 'livenotepad-learning');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { evidence: data.counts.evidence, meta: data.counts.meta }, mode: 'learning' });
       toast('Обучение экспортировано');
     } catch (e) { Audit.error('export', e, { action: 'exportLearning' }); toast('Ошибка: ' + e.message); }
@@ -2834,16 +3248,7 @@ const Monitor = (() => {
           userCurated: m ? (m.userCurated || false) : false
         });
       }).join('\n');
-      const blob = new Blob([lines], { type: 'application/jsonl' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-      a.href = url;
-      a.download = `livenotepad-learning-jsonl-${stamp}.jsonl`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ } }, 1000);
+      await downloadJSON(lines, 'livenotepad-learning-jsonl', 'jsonl');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { evidence: evidence.length, meta: meta.length }, mode: 'jsonl' });
       toast(`JSONL экспортирован: ${evidence.length} строк`);
     } catch (e) { Audit.error('export', e, { action: 'exportLearningJSONL' }); toast('Ошибка: ' + e.message); }
@@ -2859,7 +3264,7 @@ const Monitor = (() => {
         deviceId: getOrCreateDeviceId(auditStorage()),
         sessionId: Audit.meta.sessionId
       });
-      downloadJSON(data, 'livenotepad-logs');
+      await downloadJSON(data, 'livenotepad-logs');
       Audit.log({ type: 'EXPORT', source: 'export', result: 'ok', counts: { logs: data.counts.logs }, mode: 'logs' });
       toast(`Экспортировано ${data.counts.logs} записей`);
     } catch (e) { Audit.error('export', e, { action: 'exportLogs' }); toast('Ошибка: ' + e.message); }
@@ -2867,12 +3272,16 @@ const Monitor = (() => {
 
   async function renderSettings(body, footer, seq) {
     if (seq !== monitorRenderSeq) return;
+    const prefs = getPrefsStatus();
     Audit.log({ type: 'UI', details: { action: 'settingsOpen' } });
 
     body.innerHTML = `
       <div class="mon-section-title">Настройки</div>
             <div class="mon-item">
               <span class="k">Версия приложения:</span> <span class="v" id="appVersion" style="cursor:pointer" onclick="window.handleVersionTap()">${APP_VERSION}</span>
+            </div>
+            <div class="mon-item" id="prefsStatus">
+              <span class="k">Хранилище настроек</span> <span class="v">${escapeHtml(prefs.backend)}</span> · ${prefs.error ? escapeHtml(prefs.error) : "Ошибок записи нет"}
             </div>
             <div class="setting-row">
               <label for="moodBiasSlider" class="setting-label">Характер листа</label>
@@ -2908,24 +3317,13 @@ const Monitor = (() => {
       document.body.classList.toggle('diag-on', state.diagMode);
       state.diagTapCount = 0;
       toast(`Диагностика ${state.diagMode ? 'включена' : 'выключена'}`);
-      if (state.diagMode) {
-        document.getElementById('footer').textContent = `Живой блокнот · v0.4 · диагностика: вкл`;
-      } else {
-        document.getElementById('footer').textContent = `Живой блокнот · v0.4`;
-      }
+      renderFooter();
       render();
       renderTab();
     };
 
     document.getElementById('monToggleDarkTheme').onclick = () => {
-      const isDarkNow = document.documentElement.getAttribute('data-force-dark') === 'true';
-      if (isDarkNow) {
-        document.documentElement.removeAttribute('data-force-dark');
-        toast('Тёмная тема: по системе');
-      } else {
-        document.documentElement.setAttribute('data-force-dark', 'true');
-        toast('Тёмная тема: включена');
-      }
+      togglePaperNight();
       renderTab();
     };
 
@@ -2965,18 +3363,9 @@ const Monitor = (() => {
         document.querySelectorAll('[data-guardian]').forEach(btn => {
           btn.onclick = () => {
             const key = btn.dataset.guardian;
-            if (key !== 'off' && !Object.prototype.hasOwnProperty.call(GUARDIANS, key)) return;
-            state.guardian = key;
-            persistGuardian(key);
-            clearCache(window.localStorage);
+            chooseGuardian(key);
             renderTab();
-            if (key === 'off') {
-              hideGirl();
-              toast('Хранитель выключен');
-            } else {
-              showGirl();
-              toast(`Хранитель: ${GUARDIANS[key].name}`);
-            }
+            toast(key==='off'?'Хранитель выключен':`Хранитель: ${GUARDIANS[key].name}`);
           };
         });
       }
@@ -2984,7 +3373,6 @@ const Monitor = (() => {
       return { open, close, setTab, renderTab };
 })();
 
-typeof document !== 'undefined' && document.getElementById('monitorBtn').addEventListener('click', () => Monitor.open());
 typeof document !== 'undefined' && document.getElementById('monitorClose').addEventListener('click', () => Monitor.close());
 typeof document !== 'undefined' && document.getElementById('monitorBackdrop').addEventListener('click', (e) => {
   if (e.target.id === 'monitorBackdrop') Monitor.close();
@@ -2998,12 +3386,36 @@ typeof document !== 'undefined' && document.querySelectorAll('.monitor-tab').for
 // ── Смена дня: полночь и возврат в приложение ──────────────────────────────
 let lastDay = startOfDay(Date.now());
 let midnightTimer = null;
+let stickers;
+function paintLiveStickers() {
+  if (!stickers) return;
+  document.querySelectorAll('#list .paper-slip').forEach(b=>b.remove());
+  for (const row of document.querySelectorAll('#list [data-id]:not(.deleted)')) {
+    const s=stickers.get('note:'+row.dataset.id);
+    const body=row.querySelector('.note-text');
+    if (!s || !body) continue;
+    body.insertAdjacentHTML('afterend',noteSlip(s));
+    const button=body.nextElementSibling;
+    for (const name of ['touchstart','touchmove','touchend','mousedown','mouseup','contextmenu','click']) {
+      button.addEventListener(name,e=>e.stopPropagation());
+    }
+    button.onclick=()=>stickers.editNote(row.dataset.id);
+  }
+}
+let refreshOpenHistory = null;
 
 async function onDayRollover(showToast = false) {
   const today = startOfDay(Date.now());
   if (today === lastDay) return false;
+  const previous = lastDay;
   lastDay = today;
-  await render();
+  try {
+    await render();
+    refreshOpenHistory?.();
+  } catch (error) {
+    if (lastDay === today) lastDay = previous;
+    throw error;
+  }
   if (showToast) toast('Новый лист');
   return true;
 }
@@ -3025,14 +3437,13 @@ typeof window !== 'undefined' && scheduleMidnight();
 const intervalId = typeof window !== 'undefined' ? setInterval(async () => {
   try {
     const rolled = await onDayRollover(false);
-    if (!rolled) await render();
+    if (!rolled && !document.documentElement.hasAttribute('data-marking')) await render();
   } catch (e) { console.error('render tick:', e); Audit.error('render', e, { action: 'renderTick' }); }
 }, 60000) : null;
 
 async function onResume() {
   try {
-    await onDayRollover(false);
-    await render();
+    if (!await onDayRollover(false)) await render();
     scheduleMidnight();
   } catch (e) { console.error('resume:', e); Audit.error('window', e, { action: 'resume' }); }
 }
@@ -3051,8 +3462,236 @@ typeof window !== 'undefined' && window.addEventListener('pageshow', e => {
 });
 typeof window !== 'undefined' && window.addEventListener('focus', onResume);
 
+if (typeof document !== 'undefined') {
+  const dialog = document.getElementById('historySheet');
+  const search = document.getElementById('historySearch');
+  const rows = document.getElementById('historyRows');
+  const clock = new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  const dates = document.getElementById('archiveDates');
+  const calendar = document.getElementById('archiveCalendar');
+  const branches = document.getElementById('archiveBranches');
+  const filters = document.getElementById('archiveFilters');
+  stickers=mountStickers({
+    notes:()=>state.notes,
+    changed:()=>{
+      if (dialog.open) showHistory(true);
+      paintLiveStickers();
+    },
+    navigate:key=>{
+      recent = false;
+      search.value=branch=filter='';
+      selectedDay=selectedMonth=null;
+      if (key.startsWith('branch:')) branch=key.slice(7);
+      if (key.startsWith('month:')) selectedMonth=stampOf(key);
+      if (key.startsWith('day:')) {
+        selectedDay=stampOf(key);
+        selectedMonth=monthOf(selectedDay);
+      }
+      if (key.startsWith('note:')) {
+        const id=key.slice(5);
+        const group=historyDays(state.notes,Date.now()).find(g=>g.notes.some(n=>n.id===id));
+        if (!group) {
+          const note=state.notes.find(n=>n.id===id);
+          if (note) { dialog.close(); switchSheetTo(note.branch??null,id); }
+          return;
+        }
+        selectedDay=group.day;
+        selectedMonth=monthOf(group.day);
+        limit=Math.max(pageSize,group.notes.findIndex(n=>n.id===id)+1);
+        showHistory(true);
+        const row=rows.querySelector('[data-history-id="'+CSS.escape(id)+'"]');
+        if (row) {
+          row.classList.add('slip-found');
+          row.scrollIntoView({block:'center'});
+          row.querySelector('.paper-slip')?.focus({preventScroll:true});
+        }
+        return;
+      }
+      showHistory();
+    }
+  });
+  rows.addEventListener('click',e=>{
+    const slip=e.target.closest('.attach-slip,.paper-slip');
+    if (slip) stickers.editNote(slip.closest('[data-history-id]').dataset.historyId);
+  });
+  const monthLabels = ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
+  const monthName = new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric'});
+  const pageSize = 30;
+  let branch = '', filter = '', selectedMonth = null, selectedDay = null, limit = pageSize;
+  let recent = false;
+  const week = document.getElementById('archiveWeek');
+  const toggle = document.getElementById('archiveToggle');
+  const older = document.getElementById('archiveOlder');
+  const newer = document.getElementById('archiveNewer');
+  const monthOf = ms => {
+    const d = new Date(ms);
+    return new Date(d.getFullYear(),d.getMonth(),1).getTime();
+  };
+  function tab(key,value,label,active,disabled = false) {
+    return `<button type="button" data-${key}="${value}" aria-pressed="${active}" ${disabled?'disabled':''}>${label}</button>`;
+  }
+  function drawCalendar(groups,now) {
+    const months = [...new Set(groups.map(g => monthOf(g.day)))];
+    const visible = selectedMonth ?? months[0] ?? monthOf(now);
+    stickers.refresh({day:selectedDay,month:visible,branch});
+    const year = new Date(visible).getFullYear();
+    const month = new Date(visible).getMonth();
+    const years = [...new Set([year,...months.map(t => new Date(t).getFullYear())])].sort((a,b)=>b-a);
+    dates.innerHTML = '<div class="archive-line"><select id="archiveYear" aria-label="Год">'+years.map(y =>
+      `<option ${year===y?'selected':''}>${y}</option>`).join('')+'</select>'+
+      tab('period','all','Все даты',!recent && selectedMonth===null)+'</div><div class="archive-months">'+monthLabels.map((label,i)=>{
+        const ms = new Date(year,i,1).getTime();
+        return tab('period',ms,label+stickers.pin(dateKey(ms,true)),ms===visible,!months.includes(ms));
+      }).join('')+'</div>';
+    dates.querySelector('select').onchange = e => {
+      recent = false;
+      selectedMonth = months.find(ms=>new Date(ms).getFullYear()===Number(e.target.value)) ?? null;
+      selectedDay = null;
+      calendar.classList.add('expanded');
+      showHistory();
+    };
+    document.getElementById('monthGrid').innerHTML = '<div class="archive-line"><strong>'+monthName.format(visible)+'</strong></div><div class="archive-grid">'+
+      ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>'<span>'+d+'</span>').join('')+
+      archiveMonth(groups,year,month).map(cell=>{
+        if (!cell) return '<span></span>';
+        const {day,count} = cell;
+        return `<button type="button" data-date="${day}" aria-pressed="${day===selectedDay}" title="${formatDate(day)} · записей ${count}" ${count?'':'disabled'}>${new Date(day).getDate()}${stickers.pin(dateKey(day))}${count?'<i style="opacity:'+Math.min(1,0.25+count/10)+'"></i>':''}</button>`;
+      }).join('')+'</div>';
+  }
+  function revealMonth() {
+    const strip = dates.querySelector('.archive-months');
+    const active = strip.querySelector('[aria-pressed=true]');
+    if (active && strip.scrollWidth>strip.clientWidth) {
+      strip.scrollLeft += active.getBoundingClientRect().left-strip.getBoundingClientRect().left-(strip.clientWidth-active.offsetWidth)/2;
+    }
+  }
+  window.addEventListener('resize', () => { if (dialog.open) revealMonth(); });
+  function showHistory(more = false) {
+    if (more !== true) limit = pageSize;
+    const now = Date.now();
+    const today = startOfDay(now);
+    const source = filter==='sticker' ? state.notes.filter(n=>stickers.get('note:'+n.id)) : state.notes;
+    const all = historyDays(source,now,search.value,{filter});
+    const byBranch = new Map();
+    let total = 0;
+    const matching = [];
+    for (const group of all) {
+      total += group.notes.length;
+      for (const note of group.notes) byBranch.set(note.branch,(byBranch.get(note.branch)||0)+1);
+      const notes = branch ? group.notes.filter(n=>n.branch===branch) : group.notes;
+      if (notes.length) matching.push({day:group.day,notes});
+    }
+    drawCalendar(matching,now);
+    if (dialog.open) revealMonth();
+    branches.innerHTML = tab('topic','','Все <small>'+total+'</small>',!branch)+Object.entries(BRANCHES).map(([key,b]) =>
+      tab('topic',key,'<span class="branch-label branch-label-'+key+'">'+escapeHtml(b.name)+'</span> <small>'+(byBranch.get(key)||0)+'</small>'+stickers.pin('branch:'+key),key===branch)).join('');
+    filters.innerHTML = tab('kind','','Все',!filter)+tab('kind','star','<span class="priority-star">★</span> Важные',filter==='star')+tab('kind','ink','Выделенные',filter==='ink')+tab('kind','sticker','Стикеры',filter==='sticker');
+    const weekStart = addDays(today,-7);
+    const days = recent ? matching.filter(g=>g.day>=weekStart) : matching;
+    const pos = days.findIndex(g=>selectedDay!==null ? g.day===selectedDay : selectedMonth===null || monthOf(g.day)===selectedMonth);
+    const jump = (button,index) => {
+      const target = pos>=0 && days[index];
+      button.disabled = !target;
+      button.onclick = () => {
+        if (!target) return;
+        recent = false;
+        selectedDay = target.day;
+        selectedMonth = monthOf(selectedDay);
+        calendar.classList.remove('expanded');
+        showHistory();
+      };
+    };
+    jump(older,selectedDay===null ? pos : pos+1);
+    jump(newer,pos-1);
+    week.setAttribute('aria-pressed',String(recent));
+    toggle.setAttribute('aria-expanded',String(calendar.classList.contains('expanded')));
+    const groups = days.filter(g=>selectedDay!==null ? g.day===selectedDay : selectedMonth===null || monthOf(g.day)===selectedMonth);
+    const count = groups.reduce((sum,g) => sum + g.notes.length,0);
+    const scope = recent ? 'Последние 7 дней' : selectedDay!==null ? formatDate(selectedDay)+' '+new Date(selectedDay).getFullYear() : selectedMonth!==null ? monthName.format(selectedMonth) : 'Все даты';
+    document.getElementById('historyCount').textContent = scope+' · '+(count ? 'Записей '+count
+      : search.value.trim() || filter || branch || selectedMonth!==null ? 'Совпадений нет' : 'Здесь появятся записи прошлых дней');
+    let left = limit;
+    const scroll = more === true ? rows.scrollTop : 0;
+    const sections = [];
+    for (const {day,notes} of groups) {
+      if (!left) break;
+      const heading = formatDate(day) + ' ' + new Date(day).getFullYear();
+      const batch = notes.slice(0,left);
+      left -= batch.length;
+      const items = batch.map(n => {
+        const done = n.completedAt != null && n.completedAt < today;
+        const stamp = done ? n.completedAt : n.createdAt;
+        const status = done ? '✓ Выполнено' : n.completedAt != null ? 'Создано · выполнено сегодня' : 'Открыто';
+        return `<div class="past-note" data-history-id="${escapeHtml(n.id)}">${noteSlip(stickers.get('note:'+n.id))}<small>${clock.format(stamp)} · ${status}</small>${paperRow(n)}</div>`;
+      }).join('');
+      const tag = stickers.get(dateKey(day));
+      const dayButton = `<button type="button" data-day-slip="${day}" class="day-slip${tag?' marked-day':''}" style="--tag:${tag?stickers.color(tag):'transparent'}">${tag?escapeHtml(tag.label):'＋ На лист'}</button>`;
+      sections.push(`<section><h3>${heading}${dayButton}</h3>${items}</section>`);
+    }
+    rows.innerHTML = sections.join('')+(count>limit ? '<button type="button" id="archiveMore">Ещё '+Math.min(pageSize,count-limit)+' из '+(count-limit)+'</button>' : '');
+    rows.scrollTop = scroll;
+  }
+  toggle.onclick = () => {
+    toggle.setAttribute('aria-expanded',String(calendar.classList.toggle('expanded')));
+  };
+  week.onclick = () => {
+    recent = !recent;
+    selectedDay = selectedMonth = null;
+    calendar.classList.remove('expanded');
+    showHistory();
+  };
+  function allDates() {
+    recent = false;
+    selectedMonth = selectedDay = null;
+    showHistory();
+  }
+  function resetArchive() {
+    calendar.classList.remove('expanded');
+    search.value = branch = filter = '';
+    allDates();
+  }
+  document.getElementById('historyBtn').onclick = () => {
+    resetArchive();
+    calendar.classList.remove('expanded');
+    dialog.showModal();
+    revealMonth();
+  };
+  document.getElementById('historyReset').onclick = resetArchive;
+  dialog.addEventListener('click',e=>{
+    const b = e.target.closest('button');
+    if (!b) return;
+    const {kind,topic,period,date} = b.dataset;
+    if (b.dataset.daySlip) return stickers.editDay(Number(b.dataset.daySlip));
+    if (kind!==undefined) { filter=kind; allDates(); }
+    else if (topic!==undefined) { branch=topic; allDates(); }
+    else if (period==='all') { calendar.classList.remove('expanded'); allDates(); }
+    else if (period!==undefined) {
+      recent=false;
+      selectedMonth=Number(period);
+      selectedDay=null;
+      calendar.classList.add('expanded');
+      showHistory();
+    } else if (date!==undefined) {
+      recent=false;
+      selectedDay=selectedDay===Number(date)?null:Number(date);
+      selectedMonth=monthOf(Number(date));
+      calendar.classList.remove('expanded');
+      showHistory();
+    } else if (b.id==='archiveMore') {
+      limit+=pageSize;
+      showHistory(true);
+    } else return;
+    const key = ['kind','topic','period','date'].find(k=>k in b.dataset);
+    if (key) dialog.querySelector(`[data-${key}="${b.dataset[key]}"]`)?.focus({preventScroll:true});
+  });
+  refreshOpenHistory = () => { if (dialog.open) showHistory(); };
+  search.oninput = allDates;
+  document.getElementById('closeHistory').onclick = () => dialog.close();
+}
+
 // Клавиатура: переключение листов
 typeof document !== 'undefined' && document.addEventListener('keydown', e => {
+  if (document.getElementById('editSheet') || document.getElementById('historySheet').open || document.getElementById('stickerDialog').open) return;
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const t = e.target;
@@ -3065,11 +3704,30 @@ typeof document !== 'undefined' && document.addEventListener('keydown', e => {
   switchSheetBy(e.key === 'ArrowRight' ? 1 : -1);
 });
 
+const togglePaperNight = typeof document !== 'undefined' && mountPaper({
+  find: id => state.notes.find(n => n.id === id && n.deletedAt == null),
+  notify: toast,
+  async save(note, ink) {
+    try {
+      await DB.setInk(note, ink);
+    } catch (error) {
+      state.notes = await DB.getAllNotes();
+      await render();
+      throw error;
+    }
+    state.notes = await DB.getAllNotes();
+    await render();
+  }
+});
+
 // Полоска листов: жесты и клики
 if (typeof document !== 'undefined') {
   const bar = document.getElementById('sheetBar');
   let barStart = null, barMoved = false;
   let suppressSheetClick = 0;
+  bar.addEventListener('click', e => {
+    if (e.detail && performance.now() < suppressSheetClick) e.stopPropagation();
+  }, true);
 
   bar.addEventListener('pointerdown', e => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -3089,10 +3747,10 @@ if (typeof document !== 'undefined') {
     barStart = null;
     const action = resolveSheetSwipe({ dx, dy });
     if (action !== 'none') {
-      suppressSheetClick = Date.now() + 150;
+      suppressSheetClick = performance.now() + 150;
       switchSheetBy(action === 'next' ? 1 : -1);
     } else if (barMoved) {
-      suppressSheetClick = Date.now() + 150;
+      suppressSheetClick = performance.now() + 150;
     }
   });
   bar.addEventListener('pointercancel', () => { barStart = null; });
@@ -3101,13 +3759,17 @@ if (typeof document !== 'undefined') {
   document.getElementById('sheetDots').addEventListener('click', e => {
     const btn = e.target.closest('[data-sheet]');
     if (!btn) return;
-    if (Date.now() < suppressSheetClick) return;
     switchSheetTo(btn.dataset.sheet === 'main' ? null : btn.dataset.sheet);
   });
 
   // Стрелки
   document.getElementById('sheetPrev').addEventListener('click', () => switchSheetBy(-1));
   document.getElementById('sheetNext').addEventListener('click', () => switchSheetBy(1));
+
+  document.getElementById('sheetOrder').addEventListener('click', () => {
+    state.sheetOrderNewest = !state.sheetOrderNewest;
+    render();
+  });
 }
 
 // Глобальный перехват: runtime-ошибки и необработанные промисы.
@@ -3149,7 +3811,7 @@ if (typeof window !== 'undefined') {
                   {
                     onBack: async () => {
                       // APK: hardware back → закрыть монитор / капсулу / выйти
-                      if (state.diagMode) { state.diagMode = false; render(); return; }
+                      if (state.diagMode) { state.diagMode = false; renderFooter(); render(); return; }
                       if (state.capsuleUi.open) {
                         const firstRect = capsuleElementFor(state.activeSheet)?.getBoundingClientRect() ?? null;
                         state.capsuleUi = toggleCapsule(state.capsuleUi, state.activeSheet, Date.now());
@@ -3247,15 +3909,19 @@ if (typeof window !== 'undefined') {
             }
           }
           if (backupRows.length > 0) {
-            const blob = new Blob([JSON.stringify(backupRows, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'repair-backup.json';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 1000);
+            if (window.Capacitor?.getPlatform?.() === 'android') {
+              await window.Capacitor.Plugins.NotebookFiles.save({name:'repair-backup.json', json:JSON.stringify(backupRows, null, 2)});
+            } else {
+              const blob = new Blob([JSON.stringify(backupRows, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'repair-backup.json';
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 1000);
+            }
           }
           for (const n of notes) {
             if (n.text) {
@@ -3294,7 +3960,7 @@ if (typeof window !== 'undefined') {
     await render();
     console.log('[INIT] Render complete');
     if (document.readyState === 'complete' || document.readyState === 'interactive') {
-      setTimeout(() => draft.focus(), 100);
+      setTimeout(() => { if (!draft.value) draft.focus(); }, 100);
     }
     if (state.notes.length === 0) {
       console.log('[INIT] No notes found, adding seeds...');
@@ -3314,14 +3980,12 @@ if (typeof window !== 'undefined') {
     console.log('[INIT] Initialization complete');
     // Capacitor native init (не блокирует, тихо падает если не нативное окно)
     try {
-      const { initCapacitor, shareNote, isNative, hapticLight, hapticSuccess, scheduleOverdueCheck } = await import('./capacitor.js');
+      const { initCapacitor, shareNote, isNative, hapticLight, hapticSuccess } = await import('./capacitor.js');
       window.__shareNote = shareNote;
       window.__hapticLight = hapticLight;
       window.__hapticSuccess = hapticSuccess;
       window.__isNative = isNative;
-      window.__scheduleOverdueCheck = scheduleOverdueCheck;
       await initCapacitor();
-      scheduleOverdueCheck(state.notes);
     } catch (_) { /* ignore — не Capacitor */ }
   } catch (e) {
     console.error('[INIT] Initialization error:', e);
@@ -3350,7 +4014,7 @@ window.__clearTraining = () => { clearTrainingLog(window.localStorage); };
 
 // Регистрация service worker: app shell в кэше, офлайн-перезапуск.
 // После определения Audit, чтобы не было TDZ.
-if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+if (typeof navigator !== 'undefined' && !globalThis.Capacitor?.isNativePlatform?.() && 'serviceWorker' in navigator) {
   const register = () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
     .then(reg => { swUpdateTimer = setInterval(() => reg.update(), 1800000); })
     .catch(err => { try { Audit.error('pwa', err, { action: 'registerSW' }); } catch (_) {} });

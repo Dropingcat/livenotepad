@@ -8,6 +8,11 @@ const ASSETS = [
   './index.html',
   './manifest.webmanifest',
   './css/platform.css',
+  './css/paper.css',
+  './js/branch-label.js',
+  './js/ink.js',
+  './js/note-history.js',
+  './js/paper.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/maskable-512.png',
@@ -15,7 +20,11 @@ const ASSETS = [
   './js/action-log.js',
   './js/adaptive-state.js',
   './js/add-queue.js',
+  './js/agenda-order.js',
   './js/app.js',
+  './js/boot.js',
+  './js/draft-store.js',
+  './js/prefs-store.js',
   './js/audit-rewards.js',
   './js/audit.js',
   './js/backup.js',
@@ -30,6 +39,7 @@ const ASSETS = [
   './js/control.js',
   './js/dedup.js',
   './js/distance.js',
+  './js/draft-review.js',
   './js/due-parser.js',
   './js/due-state.js',
   './js/entities.js',
@@ -39,6 +49,8 @@ const ASSETS = [
   './js/guardian-key.js',
   './js/guardian-llm.js',
   './js/guardian-memory.js',
+  './js/guardian-neya.js',
+  './js/stickers.js',
   './js/guardian-templates.js',
   './js/idb.js',
   './js/import.js',
@@ -54,6 +66,7 @@ const ASSETS = [
   './js/reason.js',
   './js/render-note-row.js',
   './js/sanitize.js',
+  './js/sheet-view.js',
   './js/service-monitor.js',
   './js/sheet-policy.js',
   './js/sheets.js',
@@ -96,7 +109,7 @@ self.addEventListener('fetch', event => {
   } catch (e) {
     return;
   }
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(new URL('./',self.location.href).pathname)) return;
 
   const isNavigation = request.mode === 'navigate';
 

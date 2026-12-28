@@ -1,3 +1,4 @@
+import { orderAgendaSheet } from '../www/js/app.js';
 // Приёмка T2: приоритет в UI (сортировка, маркер срочности, меню важности).
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,14 +10,19 @@ const html = readFileSync(new URL('../www/index.html', import.meta.url), 'utf8')
 describe('Проводка приоритета (приёмка T2)', () => {
   test('P2-01 app.js импортирует и использует priority.js', () => {
     assert.ok(/from '\.\/priority\.js'/.test(app), 'импорт priority.js');
-    assert.ok(app.includes('comparePriority'), 'сортировка по comparePriority');
+    assert.match(app, /orderAgendaSheet\(rest, state\.sheetOrderNewest\)/);
     assert.ok(app.includes('markerFor'), 'маркер через markerFor');
   });
 
-  test('P2-02 сортировка open заменена на comparePriority (нет старого DueStateComparator-сортировщика)', () => {
-    const idx = app.indexOf('comparePriority(');
-    assert.ok(idx > 0, 'вызов comparePriority');
-    // старый компаратор .sort по DueStateCalculator допускается только как tie-break внутри comparePriority
+  test('P2-02 важные без срока идут после срочных и до обычных при обоих направлениях', () => {
+    const rows = [
+      { id: 'ordinary', createdAt: 1 },
+      { id: 'important', importance: 1, createdAt: 2 },
+      { id: 'due', dueAt: 100, createdAt: 3 }
+    ];
+    for (const newest of [false, true]) {
+      assert.deepEqual(orderAgendaSheet(rows, newest).notes.map(n => n.id), ['due','important','ordinary']);
+    }
     const hasLegacySort = /\.sort\(\(a,\s*b\)\s*=>\s*\{\s*const sa = DueStateCalculator\.sortKey/.test(app);
     assert.equal(hasLegacySort, false, 'старые sort-блоки должны быть заменены');
   });
