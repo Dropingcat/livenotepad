@@ -1,66 +1,48 @@
-# Превью для телефона
+# Ветки и локальный запуск
 
-## 1. LAN (работает сейчас)
+[Все руководства](README.md) · [Выпуск](RELEASE.md)
 
-Требования: телефон и компьютер в одной Wi-Fi сети.
+## Какую версию вы проверяете
 
-1. На компьютере: `npm run dev` (порт 8080).
-2. На телефоне открыть: **http://<IP-компьютера>:8080**
+| Источник | Состояние на 29 декабря 2026 года |
+| --- | --- |
+| [Основной сайт](https://dropingcat.github.io/livenotepad/) | Версия 0.69.2. Прежний адрес превью ведёт сюда же. |
+| [Опубликованные файлы](https://github.com/Dropingcat/livenotepad/tree/df6ba9dd1cf9a3582af0a1404d00fefd5c82daba) | Готовая сборка. Входная страница содержит код и стили. |
+| [main на момент проверки](https://github.com/Dropingcat/livenotepad/tree/b28719ac6be70a805f5dfaf5f73a47c5f6f90578) | `package.json` содержит 0.6.7, `APP_VERSION` — v0.67. В заголовке и подвале HTML осталось v0.66. |
+| [PR #8](https://github.com/Dropingcat/livenotepad/pull/8) | Работа над 0.69. Содержимое ветки разработки может отличаться от опубликованной страницы. |
+| Android | 0.69-preview.2 — тестовая сборка. Файл APK и установленный сайт используют разные хранилища. |
+| [Расширение](https://github.com/Dropingcat/livenotepad/tree/extension) | Отдельная ветка и команды сборки. Совпадение версий с сайтом не предполагается. |
 
-Сервер слушает все интерфейсы. В брандмауэре Windows добавлено правило `LiveNotepad dev 8080 (Private LAN)`:
-- входящий TCP 8080, профиль Private, только локальная подсеть.
+## Запуск из исходников
 
-Если телефон не открывает:
-- проверьте, что Wi-Fi тот же и это Private-сеть (не «Общедоступная»);
-- проверьте `Test-NetConnection <IP-компьютера> -Port 8080` на компьютере;
-- при смене IP (DHCP) адрес изменится: `Get-NetIPAddress -AddressFamily IPv4`.
+Из корня проекта в выбранной ветке с Node.js 22 и npm выполните команды по очереди.
 
-Ограничения LAN:
-- работает только дома;
-- HTTP, не HTTPS: `crypto.subtle` и `crypto.randomUUID` отсутствуют (`isSecureContext=false`); приложение работает через fallback, но checksum экспорта на LAN появится только после JS-SHA-256 fallback в 002b. Для полного функционала — Pages HTTPS;
-- `navigator.clipboard` может отсутствовать — «Копировать» использует textarea-fallback;
-- IndexedDB привязан к origin `http://<IP-компьютера>:8080`;
-- **не импортируйте новые файлы формата 4 в старые сборки (до AUD-002a):** старый `importAll` стирает базу (F-1). Новые файлы — только в текущую версию.
-
-## 2. GitHub Pages
-
-Репозиторий: `Dropingcat/livenotepad` (публичный). Сайт: **https://dropingcat.github.io/livenotepad/**.
-
-Источник Pages — ветка **`gh-pages`** (содержимое `www/` в корне ветки). Обновление после изменений в `main`:
-
-```bash
-git add -A
-git commit -m "..."
-git push origin main
-git subtree push --prefix www origin gh-pages
+```sh
+npm ci
+npm test
+npm run dev
 ```
 
-Плюсы:
-- HTTPS, работает из любой сети;
-- `crypto.subtle`, clipboard, downloads — в защищённом контексте;
-- удобно тестировать на телефоне без привязки к домашней Wi-Fi.
+Откройте [localhost:8080](http://localhost:8080). Сервер отдаёт `www/`. Для проверки только документации подходит `node --test test/docs-consistency.test.js`. Если падают проверки версий, сравните `package.json`, `www/index.html`, `www/js/constants.js` и `www/sw.js`. Не отключайте проверки ради совпадения со скриншотом сайта.
 
-Workflow `.github/workflows/pages.yml` — опциональный путь на будущее; он требует OAuth scope `workflow`
-(`gh auth refresh -h github.com -s workflow`) и сейчас в репозиторий не входит.
+## Копия сайта
 
-Важно: IndexedDB **не переносится** между LAN- и Pages-origin. Заметки, созданные на `http://<IP-компьютера>:8080`,
-не появятся на `https://dropingcat.github.io/livenotepad/`. Для переноса — экспорт/импорт или тестируйте на одном origin.
+Чтобы воспроизвести именно опубликованную 0.69.2 без переключения своей ветки, создайте отдельное рабочее дерево. Понадобятся Git и Python 3. Выберите свободный путь для каталога.
 
-Как установить приложение на телефон и что значит «Установить приложение»: [GETTING_STARTED.md](GETTING_STARTED.md), раздел 2.
+```sh
+git fetch origin gh-pages
+git worktree add --detach ../livenotepad-site df6ba9dd1cf9a3582af0a1404d00fefd5c82daba
+python -m http.server 8081 --bind 127.0.0.1 --directory ../livenotepad-site
+```
 
-## 3. Аудит на телефоне
+Откройте [локальную копию](http://127.0.0.1:8081/). Проверьте номер версии, **Вид → Настройки блокнота** и [переход из превью](http://127.0.0.1:8081/preview/). Остановите сервер с помощью **Ctrl+C**.
 
-1. Открыть монитор (📊).
-2. Вкладка **Логи** → **Скачать аудит**.
-3. Файл `livenotepad-audit-*.json` сохранится в Downloads (Chrome) или откроется share sheet (Safari).
-4. Если скачивание недоступно — **Копировать** и вставить в заметки/мессенджер.
+Браузер ведёт разные хранилища для сайта и локальной копии. Для проверок используйте вымышленные записи. Для телефона по Wi-Fi понадобится адрес компьютера в локальной сети. Для проверки установки и офлайна на телефоне используйте HTTPS-сайт.
 
-Файл содержит `format`, `version`, `exportedAt`, `appVersion`, `sessionId`, `deviceId`, `userAgent`, `platform`,
-`counts`, `events[]`. Полный текст заметок не пишется — только первые 100 символов в `text`.
+## Android и расширение
 
-## 4. Сброс/импорт
+Перед сборкой Android проверьте наличие конфигурации Capacitor, Android SDK и JDK для выбранной ветки. В проверенной ревизии `main` нет корневого файла `capacitor.config.*`. Один только чистый клон не воспроизводит тестовую сборку 0.69-preview.2.
 
-До появления 002d (копии/сброс/восстановление):
-- не делайте «Сброс» до сохранения аудита — он очищает `training_log`;
-- импорт «объединяет» и не удаляет данные;
-- «заменить всё» появится только вместе с резервными копиями.
+В подготовленном окружении `npm run build:android` создаёт ресурсы и синхронизирует Capacitor. Сам APK собирает Gradle из каталога `android` командой `./gradlew assembleDebug` или `.\gradlew.bat assembleDebug` на Windows. Обычный путь результата — `android/app/build/outputs/apk/debug/app-debug.apk`. Перед обновлением проверьте идентификатор приложения, подпись и номер сборки.
+
+Для расширения в отдельном рабочем дереве ветки `extension` доступны `npm run extension` для Firefox и `npm run extension:chrome` для Chrome.
