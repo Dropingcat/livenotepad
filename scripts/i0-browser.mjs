@@ -18,7 +18,7 @@ function appServer(root) {
     try {
       const path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
       if (!/^\/[a-z0-9_./-]*$/i.test(path) || path.includes('..')) return res.writeHead(403).end();
-      const file = await realpath(join(root, path === '/' ? 'index.html' : path));
+      const file = await realpath(join(root, path.endsWith('/') ? path+'index.html' : path));
       if (!file.startsWith(root + sep)) return res.writeHead(403).end();
       const data = await readFile(file);
       res.writeHead(200, {
@@ -74,7 +74,7 @@ function connect(socket) {
 }
 
 export async function withBrowser(run,fixture=null) {
-  const server = appServer(await realpath(fixture??new URL(process.env.LN_APK_TEST === '1' ? '../.opencode/.tmp/pages-069/preview/' : '../www/', import.meta.url)));
+  const server = appServer(await realpath(fixture??new URL(process.env.LN_PAGES_TEST === '1' ? '../.opencode/.tmp/root069/' : process.env.LN_APK_TEST === '1' ? '../.opencode/.tmp/android694/preview/' : '../www/', import.meta.url)));
   const tmp = fileURLToPath(new URL('../.opencode/.tmp/', import.meta.url));
   await mkdir(tmp, { recursive: true });
   const profile = await mkdtemp(join(tmp, 'i0-chrome-'));

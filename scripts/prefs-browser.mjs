@@ -36,7 +36,7 @@ await withBrowser(async ({cdp,evaluate:E,url}) => {
   await cdp('Page.reload',{ignoreCache:true})
   await waitFor('!window.priorPage && !!document.querySelector("#list .note")')
   assert.deepEqual(await E('[paperTheme.value,draft.value]'),['night','first\nsecond'])
-  await E('monitorBtn.click();document.querySelector("[data-tab=settings]").click();true')
+  await E('for(let i=0;i<7;i++) document.querySelector("#footer").click();document.querySelector("[data-tab=settings]").click();true')
   await waitFor('!!document.querySelector("#prefsStatus")')
   assert.match(await E('document.querySelector("#prefsStatus").textContent'),/native.*Ошибок записи нет/s)
   console.log('PASS: restored theme and multiline draft after clearing WebView storage (mock bridge)')

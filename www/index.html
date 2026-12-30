@@ -410,37 +410,13 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
     </div>
   </header>
   <div id="paperPrefs" class="paper-panel" hidden>
-    <button class="tool-btn" id="inkBtn" aria-expanded="false" aria-controls="inkBar">Маркер</button>
-    <button id="userCopies">Копии и перенос</button>
-    <button id="userBin">Корзина</button>
-    <button id="userAlerts">Напоминания</button>
     <div class="swatches" aria-label="Бумага"><button data-theme="auto">Авто</button><button data-theme="day">Белая</button><button data-theme="cream">Кремовая</button><button data-theme="night">Ночь</button></div>
     <select hidden id="paperTheme"  aria-label="Цвет бумаги">
       <option value="auto">Как в системе</option><option value="day">День</option>
       <option value="cream">Кремовая</option><option value="night">Ночь</option>
     </select>
-    <label><input type="checkbox" id="paperDots"> В точку</label>
-    <label><input type="checkbox" id="paperLarge"> Крупный текст</label>
-    <label>Хранитель <select id="paperGuardian" aria-label="Хранитель"></select></label>
-    <label>Общение <select id="guardianRhythm" aria-label="Общение с хранителем">
-      <option value="quiet">По зову</option><option value="normal">Обычно</option><option value="lively">Живо</option>
-    </select></label>
-    <details id="assistantPrefs">
-      <summary>Помощник · Cloud.ru</summary>
-      <p>Хранители получают только сводку. «Сверить» отправляет одну запись в Cloud.ru. Не отправляйте личные данные.</p>
-      <p id="cloudStatus" role="status">Локальный режим. Личный ключ действует до перезагрузки.</p>
-      <label>Модель <input id="cloudModel" maxlength="120" autocomplete="off"></label>
-      <label>Температура <input id="cloudTemp" type="number" min="0" max="2" step="0.1"></label>
-      <button id="probeCloud" type="button">Проверить связь</button>
-      <input id="assistantToken"  type="password" autocomplete="off" placeholder="Ключ Cloud.ru" aria-label="Ключ Cloud.ru">
-      <button id="assistantConnect" type="button">Подключить</button>
-    </details>
-    <details id="labels"><summary>Ветки и запомненные фразы</summary>
-      <select id="labelTarget" aria-label="Ветка"></select>
-      <input id="labelValue" maxlength="28" placeholder="Название" aria-label="Название ветки">
-      <button id="labelSave">Сохранить</button><small id="labelStatus" role="status"></small>
-      <div id="phraseList"></div></details>
-    <button id="paperReset">Сбросить</button>
+    <button id="inkBtn" aria-expanded="false" aria-controls="inkBar">Маркер</button>
+    <button id="openSettings" aria-haspopup="dialog" aria-controls="notebookSettings">Настройки блокнота ›</button>
   </div>
   <div id="inkBar" class="paper-panel" hidden>
     <span>Выделите слова в записи и нажмите на цвет</span>
@@ -472,7 +448,59 @@ footer { padding: 8px 20px 14px; font-size: 10px; color: var(--muted); text-alig
   <footer id="footer"></footer>
 </div>
 
+<dialog id="notebookSettings" aria-labelledby="settingsTitle">
+  <div class="settings-head">
+    <h2 id="settingsTitle">Настройки</h2>
+    <button id="settingsDone" autofocus>Готово</button>
+  </div>
+  <section>
+    <h3>Страница</h3>
+    <label class="paper-check">Лист в точку <input type="checkbox" id="paperDots"></label>
+    <label class="paper-check">Крупный текст <input type="checkbox" id="paperLarge"></label>
+    <button id="paperReset">Сбросить оформление</button>
+  </section>
+  <section>
+    <h3>Хранитель</h3>
+    <label>Персонаж <select id="paperGuardian" aria-label="Хранитель"></select></label>
+    <label>Общение <select id="guardianRhythm" aria-label="Общение с хранителем">
+      <option value="quiet">По зову</option><option value="normal">Обычно</option><option value="lively">Живо</option>
+    </select></label>
+  </section>
+  <section>
+    <details id="assistantPrefs">
+      <summary>Помощник · Cloud.ru</summary>
+      <p>Хранители получают только сводку. «Сверить» отправляет одну запись в Cloud.ru. Не отправляйте личные данные.</p>
+      <p id="cloudStatus" role="status">Локальный режим. Личный ключ действует до перезагрузки.</p>
+      <label>Модель <input id="cloudModel" maxlength="120" autocomplete="off"></label>
+      <label>Температура <input id="cloudTemp" type="number" min="0" max="2" step="0.1"></label>
+      <button id="probeCloud" type="button">Проверить связь</button>
+      <input id="assistantToken"  type="password" autocomplete="off" placeholder="Ключ Cloud.ru" aria-label="Ключ Cloud.ru">
+      <button id="assistantConnect" type="button">Подключить</button>
+    </details>
+    <details id="labels"><summary>Ветки и запомненные фразы</summary>
+      <select id="labelTarget" aria-label="Ветка"></select>
+      <input id="labelValue" maxlength="28" placeholder="Название" aria-label="Название ветки">
+      <button id="labelSave">Сохранить</button><small id="labelStatus" role="status"></small>
+      <div id="phraseList"></div></details>
+    <details><summary>Напоминания</summary><p id="userAlerts"></p></details>
+  </section>
+  <section>
+    <h3>Мои записи</h3>
+    <button id="userCopies">Копии и перенос ›</button>
+    <button id="userBin">Корзина ›</button>
+  </section>
+</dialog>
 <dialog id="historySheet" aria-labelledby="historyTitle">
+  <div id="archivePhone" hidden>
+    <div class="archive-top"></div>
+    <div class="archive-nav">
+      <button id="archiveFind" aria-controls="archiveSearchPanel" aria-expanded="false">Поиск и фильтры</button>
+    </div>
+  </div>
+  <div id="archiveScroll" hidden>
+    <div id="archiveDatePanel" hidden><div class="archive-select"></div></div>
+    <div id="archiveSearchPanel" hidden></div>
+  </div>
   <div class="history-head"><h2 id="historyTitle">Картотека</h2>
     <div class="slip-actions"><button type="button" id="allStickers">Стикеры</button>
     <button type="button" id="newSticker">＋ Стикер</button>

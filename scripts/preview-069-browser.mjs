@@ -17,6 +17,7 @@ await withBrowser(async ({cdp,evaluate,url})=>{
   await run(()=>document.querySelector('#footer').click())
   assert.equal(await run(()=>!!document.querySelector('#monitorBackdrop.visible')),true)
   await run(()=>document.querySelector('#monitorClose').click())
+  assert.equal(await run(()=>document.body.classList.contains('diag-on') || document.querySelector('#footer').innerText.includes('диагностика')),false)
   const initial=await run(()=>document.querySelectorAll('#list [data-id]').length)
   for(const text of ['Проверить отчёт завтра в 11','Позвонить маме']){
     await evaluate("document.querySelector('#draft').value="+JSON.stringify(text))

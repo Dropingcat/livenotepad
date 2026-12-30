@@ -3,8 +3,9 @@ import {dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
-const dist=join(root,'.opencode','.tmp','pages-069','preview')
-const version='v0.69-preview.1'
+const android=process.argv.includes('--android')
+const dist=join(root,'.opencode','.tmp',android?'android694':'pages-069','preview')
+const version=android?'v0.69-preview.4':'v0.69-preview.2'
 const worker=await readFile(join(root,'www','sw.js'),'utf8')
 const assets=new Set(['sw.js',...Array.from(worker.matchAll(/^\s*'\.\/([\w./-]+)',?\s*$/gm),m=>m[1])])
 if (!assets.has('js/stickers.js') || !assets.has('index.html') || !assets.has('js/guardian-key.js')) throw Error('Incomplete shell')

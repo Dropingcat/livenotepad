@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GESTURE, resolveTouchAction, resolveMouseAction, placeMenu, resolveSheetSwipe } from '../www/js/gestures.js';
 
-test('касание: тап 120 мс — toggle', () => {
-  assert.equal(resolveTouchAction({ dx: 0, dy: 0, durationMs: 120 }), 'toggle');
+test('касание: тап 120 мс — none', () => {
+  assert.equal(resolveTouchAction({ dx: 0, dy: 0, durationMs: 120 }), 'none');
 });
 
 test('касание: удержание 400 мс без движения — none', () => {
@@ -30,12 +30,12 @@ test('касание: long-press — menu', () => {
   assert.equal(resolveTouchAction({ dx: 0, dy: 0, durationMs: 350, longPressed: true }), 'menu');
 });
 
-test('касание: граница 0/0/0 — toggle', () => {
-  assert.equal(resolveTouchAction({ dx: 0, dy: 0, durationMs: 0 }), 'toggle');
+test('касание: граница 0/0/0 — none', () => {
+  assert.equal(resolveTouchAction({ dx: 0, dy: 0, durationMs: 0 }), 'none');
 });
 
-test('касание: аргументы по умолчанию — пустой вызов даёт toggle', () => {
-  assert.equal(resolveTouchAction(), 'toggle');
+test('касание: аргументы по умолчанию — пустой вызов даёт none', () => {
+  assert.equal(resolveTouchAction(), 'none');
 });
 
 test('мышь: правая кнопка (button 2) — none', () => {
@@ -67,8 +67,8 @@ test('касание: граница свайпа −60 — toggle, −59 — no
   assert.equal(resolveTouchAction({ dx: -(GESTURE.SWIPE_MIN - 1), dy: 0, durationMs: 200 }), 'none');
 });
 
-test('касание: граница тапа 299 — toggle, 300 — none', () => {
-  assert.equal(resolveTouchAction({ dx: 0, dy: 0, durationMs: GESTURE.TAP_MAX_MS - 1 }), 'toggle');
+test('касание: граница тапа 299 — none, 300 — none', () => {
+  assert.equal(resolveTouchAction({ dx: 0, dy: 0, durationMs: GESTURE.TAP_MAX_MS - 1 }), 'none');
   assert.equal(resolveTouchAction({ dx: 0, dy: 0, durationMs: GESTURE.TAP_MAX_MS }), 'none');
 });
 
@@ -76,8 +76,8 @@ test('касание: равная диагональ −100/−100 — none', (
   assert.equal(resolveTouchAction({ dx: -100, dy: -100, durationMs: 200 }), 'none');
 });
 
-test('касание: сдвиг ровно на порог движения 8 — ещё тап', () => {
-  assert.equal(resolveTouchAction({ dx: GESTURE.MOVE_THRESHOLD, dy: 0, durationMs: 100 }), 'toggle');
+test('касание: сдвиг ровно на порог движения 8 — не меняет статус', () => {
+  assert.equal(resolveTouchAction({ dx: GESTURE.MOVE_THRESHOLD, dy: 0, durationMs: 100 }), 'none');
 });
 
 test('инвариант: порог свайпа больше порога движения', () => {
@@ -136,4 +136,9 @@ test('sheetSwipe: defaults → none', () => {
 
 test('sheetSwipe: invariant SWIPE_MIN > MOVE_THRESHOLD', () => {
   assert.ok(GESTURE.SHEET_SWIPE_MIN > GESTURE.MOVE_THRESHOLD);
+});
+test('касание: при прокрутке с наклоном влево нужен уверенный горизонтальный жест', () => {
+  assert.equal(resolveTouchAction({dx:-80,dy:70}), 'none');
+  assert.equal(resolveTouchAction({dx:-60,dy:40}), 'toggle');
+  assert.equal(resolveTouchAction({dx:-60,dy:41}), 'none');
 });

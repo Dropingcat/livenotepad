@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moveMain, dateKey, parseStickers, noteSlip } from '../www/js/stickers.js';
+import { moveMain, dateKey, parseStickers, noteSlip, pageAfterSwipe } from '../www/js/stickers.js';
 
 test('главные стикеры переставляются без изменения остальных позиций', () => {
   const list = ['a','b','c','d'].map(key=>({key,main:key!=='b'}));
@@ -27,3 +27,13 @@ test('повреждённая память, повтор цели и HTML в п
   assert.doesNotMatch(noteSlip(s),/<img/);
   assert.match(noteSlip(s),/&lt;img/);
 });
+
+test('Стопка листается строго на одну позицию, не зацикливается и игнорирует дрожание', () => {
+  assert.equal(pageAfterSwipe(0,4,-180,3),1)
+  assert.equal(pageAfterSwipe(2,4,44,10),1)
+  assert.equal(pageAfterSwipe(0,4,80,0),0)
+  assert.equal(pageAfterSwipe(3,4,-80,2),3)
+  assert.equal(pageAfterSwipe(1,4,43,0),1)
+  assert.equal(pageAfterSwipe(1,4,64,50),1)
+  assert.equal(pageAfterSwipe(0,1,-100,0),0)
+})

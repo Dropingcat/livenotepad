@@ -17,7 +17,7 @@ import { branchStatuses } from './branches.js';
 import { filterDeletedToday } from './live-sheet.js';
 import { addDays, formatDue, nextMidnight, startOfDay } from './time.js';
 import { applyTextEdit } from './note-edit.js';
-import { GESTURE, resolveTouchAction, resolveMouseAction, resolveSheetSwipe, placeMenu } from './gestures.js';
+import { GESTURE, isLeftDrag, resolveTouchAction, resolveMouseAction, resolveSheetSwipe, placeMenu } from './gestures.js';
 import { isDuplicateAdd } from './dedup.js';
 import { createSerialQueue } from './add-queue.js';
 import { validateImport, planImport } from './import.js';
@@ -119,12 +119,7 @@ if (typeof window !== 'undefined') { window.handleVersionTap = function handleVe
   diagTapTimer = setTimeout(() => { diagTapCount = 0; }, 1500);
   if (diagTapCount >= 7) {
     diagTapCount = 0;
-    state.diagMode = !state.diagMode;
-    toast(state.diagMode ? 'Монитор открыт' : 'Монитор скрыт');
-    document.body.classList.toggle('diag-on',state.diagMode);
-    renderFooter();
-    if(state.diagMode) Monitor.open(); else Monitor.close();
-    render();
+    Monitor.open();
   }
 };
 }
@@ -691,7 +686,7 @@ async function recordStallEvals(now = Date.now()) {
   }
 }
 
-const state = typeof window !== 'undefined' ? { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, diagTapCount: 0, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, sheetOrderNewest: false, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), palette: loadPalette(), guardian: loadGuardian(), guardianMemory: loadMemory(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: loadSalienceStats(window.localStorage), lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null, shortcutsActive: false } : null;
+const state = typeof window !== 'undefined' ? { notes: [], diagMode: false, pendingDelete: null, girlTimer: null, lastAdd: null, adding: false, trashExpanded: false, activeSheet: null, sheetOrderNewest: false, S_struct: 0.5, eventsCount: 0, lastReward: 0, capsuleUi: initialCapsuleState(), capsuleCount: 0, moodBias: loadBias(window.localStorage), palette: loadPalette(), guardian: loadGuardian(), guardianMemory: loadMemory(window.localStorage), mlConfig: loadConfig(window.localStorage), mlHistory: [], salienceStats: loadSalienceStats(window.localStorage), lastCalibrationAtEvents: 0, lastMood: null, capsuleIgnoreTimer: null, bandit: loadBandit(window.localStorage), controlProfile: null, shortcutsActive: false } : null;
 
 // Аффорданс жестов: подсказки «⋮/шеврон» показываются первые 3 сессии, потом прячутся.
 function bumpSessionHints() {
@@ -1493,7 +1488,7 @@ function renderNote(n, now, suffix = '') {
     lifetimeHtml = `<div class="note-lifetime">создано ${age}${until ? ` · срок ${until}` : ''}</div>`;
   }
   
-  const diagHtml = `<div class="note-diag"><span class="tag">branch: ${n.branch || '?'}</span><span class="tag">conf: ${(n.branchConfidence || 0).toFixed(2)}</span><span class="tag">src: ${n.branchSource || '?'}</span>${n.matchedToken ? `<span class="tag">tok: ${escapeHtml(n.matchedToken)}</span>` : ''}${n.correctionCount ? `<span class="tag">corr: ${n.correctionCount}</span>` : ''}<span class="tag">state: ${dueState}</span></div>${lifetimeHtml}`;
+  const diagHtml = state.diagMode ? `<div class="note-diag"><span class="tag">branch: ${n.branch || '?'}</span><span class="tag">conf: ${(n.branchConfidence || 0).toFixed(2)}</span><span class="tag">src: ${n.branchSource || '?'}</span>${n.matchedToken ? `<span class="tag">tok: ${escapeHtml(n.matchedToken)}</span>` : ''}${n.correctionCount ? `<span class="tag">corr: ${n.correctionCount}</span>` : ''}<span class="tag">state: ${dueState}</span></div>${lifetimeHtml}` : '';
 
   const marker = markerFor(n, now);
   const markerColor = marker.overdue ? 'var(--overdue)' : `var(--branch-${n.branch || 'none'}, var(--branch-none))`;
@@ -1542,7 +1537,7 @@ function attachNoteHandlers() {
 
     // ── Касание ──────────────────────────────────────────────────────────
     let startX = 0, startY = 0, dxRaw = 0, dyRaw = 0;
-    let tapStart = 0, longPressed = false, touchTimer = null;
+    let scrolling = false, longPressed = false, touchTimer = null;
     let multi = false, lastTouchTs = 0;
     const clearTouchTimer = () => { if (touchTimer) { clearTimeout(touchTimer); touchTimer = null; } };
     const resetTouch = () => { dxRaw = 0; dyRaw = 0; longPressed = false; };
@@ -1568,7 +1563,7 @@ function attachNoteHandlers() {
       startX = e.touches[0].clientX; startY = e.touches[0].clientY;
       const touchX = startX, touchY = startY;
       resetTouch();
-      tapStart = Date.now();
+      scrolling = false;
       clearTouchTimer();
       touchTimer = setTimeout(() => { longPressed = true; openBranchMenu(id, touchX, touchY); }, TUNING.LONG_PRESS_MS);
     }, { passive: true });
@@ -1583,7 +1578,8 @@ function attachNoteHandlers() {
       const ax = Math.abs(dxRaw), ay = Math.abs(dyRaw);
       if (ax > GESTURE.MOVE_THRESHOLD || ay > GESTURE.MOVE_THRESHOLD) clearTouchTimer();
       // Свайп влево — подсказка «выполнено/снять»; вправо и вертикаль ничего не делают.
-      if (dxRaw < -GESTURE.MOVE_THRESHOLD && ax > ay) {
+      if (ay > GESTURE.MOVE_THRESHOLD && ay >= ax) scrolling = true;
+      if (!scrolling && !multi && !longPressed && ax > GESTURE.MOVE_THRESHOLD && isLeftDrag(dxRaw, dyRaw)) {
         el.classList.add('swiping');
         el.style.transform = `translateX(${Math.max(dxRaw, -GESTURE.SWIPE_MAX)}px)`;
       } else {
@@ -1594,7 +1590,7 @@ function attachNoteHandlers() {
 
     el.addEventListener('touchend', e => {
       // preventDefault на touchend отменяет compatibility mouse events и click:
-      // без него тап даёт двойной toggle, а long-press тут же закрывает меню.
+      // без него тап может вызвать мышиный toggle, а long-press тут же закрывает меню.
       e.preventDefault();
       lastTouchTs = Date.now();
       clearTouchTimer();
@@ -1606,7 +1602,10 @@ function attachNoteHandlers() {
         if (e.touches.length === 0) { multi = false; resetTouch(); }
         return;
       }
-      const action = resolveTouchAction({ dx: dxRaw, dy: dyRaw, durationMs: Date.now() - tapStart, longPressed });
+      const end = e.changedTouches?.[0];
+      const action = !scrolling && end && resolveTouchAction({
+        dx: end.clientX - startX, dy: end.clientY - startY, longPressed
+      });
       el.classList.remove('swiping');
       el.style.transform = '';
       resetTouch();
@@ -1694,6 +1693,7 @@ function openBranchMenu(noteId, x, y) {
   const statuses = branchStatuses(state.notes, BRANCH_KEYS, Date.now())
     .sort((a, b) => Number(a.sleeping) - Number(b.sleeping) || (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
   menu.innerHTML = `<div class="branch-menu-item edit" data-action="edit"><span class="branch-menu-swatch" style="background: var(--muted); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">✎</span><span>Редактировать · дата и текст</span></div>
+    <button type="button" class="branch-menu-item" data-action="complete">${note.completedAt == null ? '✓ Выполнить' : '↶ Вернуть в работу'}</button>
     <div class="branch-menu-item" data-action="sticker"><span class="branch-menu-swatch" style="background:#ffe89a"></span><span>Стикер</span></div>
     <div class="branch-menu-item" data-action="share"><span class="branch-menu-swatch" style="background: var(--accent); display:flex; align-items:center; justify-content:center; font-size:10px; color: var(--bg)">↗</span><span>Поделиться</span></div>`
     + '<label class="branch-menu-item" data-memory><input type="checkbox" id="rememberPhrase"> Запомнить всю фразу</label>'
@@ -1720,6 +1720,11 @@ function openBranchMenu(noteId, x, y) {
   menu.querySelectorAll('.branch-menu-item:not([data-memory])').forEach(item => {
     item.onclick = (e) => {
       e.stopPropagation();
+      if (item.dataset.action === 'complete') {
+        menu.classList.remove('visible');
+        toggleNote(note.id);
+        return;
+      }
       if (item.dataset.action === 'sticker') {
         menu.classList.remove('visible');
         stickers.editNote(note.id);
@@ -2246,7 +2251,26 @@ typeof draft !== 'undefined' && draft !== null && draft.addEventListener('keydow
   }
 });
 
-function renderFooter(detail = state.diagMode ? 'диагностика: вкл' : '') {
+function setDiagnostics(enabled) {
+  state.diagMode = enabled;
+  document.body.classList.toggle('diag-on', enabled);
+  renderFooter();
+  render();
+}
+
+function closeSettingsOrMonitor() {
+  const stickersDialog=document.getElementById('stickerDialog');
+  if(stickersDialog.open){stickersDialog.close();return true;}
+  const sheet = document.getElementById('notebookSettings');
+  if (sheet.open) { sheet.close(); return true; }
+  if (document.getElementById('monitorBackdrop').classList.contains('visible')) {
+    Monitor.close();
+    return true;
+  }
+  return false;
+}
+
+function renderFooter(detail = state.diagMode ? 'Выключить диагностику' : '') {
   document.getElementById('footer').textContent = `Живой блокнот · ${APP_VERSION}` + (detail ? ' · ' + detail : '');
 }
 
@@ -2256,8 +2280,8 @@ if (typeof document!=='undefined') {
   const el=id=>document.getElementById(id);
   el('footer').tabIndex=0;
   el('footer').setAttribute('role','button');
-  el('footer').onclick=window.handleVersionTap;
-  el('footer').onkeydown=e=>{ if(e.key==='Enter'||e.key===' ') {e.preventDefault();window.handleVersionTap();} };
+  el('footer').onclick=()=>state.diagMode ? setDiagnostics(false) : window.handleVersionTap();
+  el('footer').onkeydown=e=>{ if(e.key==='Enter'||e.key===' ') {e.preventDefault();el('footer').click();} };
   function labelOptions() {
     const select=el('labelTarget');
     select.replaceChildren(new Option('＋ Новая ветка',''),...BRANCH_KEYS.map(k=>new Option(BRANCHES[k].name,k)));
@@ -2280,15 +2304,16 @@ if (typeof document!=='undefined') {
       labelOptions();render();el('labelStatus').textContent='Сохранено';
     }catch(e){el('labelStatus').textContent=e.message;}
   };
-  el('userCopies').onclick=()=>Monitor.open('backups');
+  const settings=el('notebookSettings');
+  el('userCopies').onclick=()=>{settings.close(); Monitor.open('backups');};
   el('userBin').onclick=()=>{
-    el('viewBtn').click();
+    settings.close();
     const block=el('trashBlock');
     if(!block) return toast('Корзина пуста');
     if(!state.trashExpanded) el('trashHead')?.click();
     block.scrollIntoView({block:'center'});
   };
-  el('userAlerts').onclick=()=>toast('Для напоминания укажите дату и время в записи. '+(window.Capacitor?.isNativePlatform?.()?'Проверьте разрешение на уведомления.':'Уведомления доступны в приложении Android.'));
+  el('userAlerts').textContent='Для напоминания укажите дату и время в записи. '+(window.Capacitor?.isNativePlatform?.()?'Проверьте разрешение на уведомления.':'Уведомления доступны в приложении Android.');
   for(const b of document.querySelectorAll('[data-theme]')) b.onclick=()=>{
     el('paperTheme').value=b.dataset.theme;
     el('paperTheme').dispatchEvent(new Event('change',{bubbles:true}));
@@ -2396,6 +2421,7 @@ const Monitor = (() => {
 
   function open(tab='overview') {
     document.getElementById('monitorBackdrop').classList.toggle('copies-only',tab==='backups');
+    document.querySelector('#monitorBackdrop .monitor-title').textContent = tab==='backups' ? 'Копии и перенос' : '📊 Сервисный монитор';
     document.getElementById('monitorBackdrop').classList.add('visible');
     currentTab = tab;
     updateTabs();
@@ -3325,12 +3351,8 @@ const Monitor = (() => {
     `;
 
     document.getElementById('monToggleDiagnostics').onclick = () => {
-      state.diagMode = !state.diagMode;
-      document.body.classList.toggle('diag-on', state.diagMode);
-      state.diagTapCount = 0;
+      setDiagnostics(!state.diagMode);
       toast(`Диагностика ${state.diagMode ? 'включена' : 'выключена'}`);
-      renderFooter();
-      render();
       renderTab();
     };
 
@@ -3491,6 +3513,7 @@ if (typeof document !== 'undefined') {
       paintLiveStickers();
     },
     navigate:key=>{
+      panel(null);
       recent = false;
       search.value=branch=filter='';
       selectedDay=selectedMonth=null;
@@ -3529,12 +3552,20 @@ if (typeof document !== 'undefined') {
   installDrag(document,{
     hit:(x,y)=>{
       document.querySelector('.slip-over')?.classList.remove('slip-over');
-      const row=document.elementFromPoint(x,y)?.closest('#list [data-id]:not(.deleted),[data-history-id]');
+      const target=document.elementFromPoint(x,y);
+      const tray=target?.closest('#liftSticker,#allStickers,#newSticker,#mainStickers');
+      if (tray) {
+        tray.classList.add('slip-over');
+        return 'tray';
+      }
+      const row=target?.closest('#list [data-id]:not(.deleted),[data-history-id]');
       if (!row) return null;
       row.classList.add('slip-over');
       return 'note:'+(row.dataset.historyId||row.dataset.id);
     },
-    drop:stickers.drop
+    drop:(id,key)=>{
+      if (stickers.drop(id,key) && key==='tray' && !dialog.open) toast('Стикер снят · Картотека → Стикеры');
+    }
   });
   rows.addEventListener('click',e=>{
     const slip=e.target.closest('.attach-slip,.paper-slip');
@@ -3546,6 +3577,7 @@ if (typeof document !== 'undefined') {
   let branch = '', filter = '', selectedMonth = null, selectedDay = null, limit = pageSize;
   let recent = false, flow=false;
   const jumpTo=day=>{
+    panel(null);
     selectedDay=startOfDay(day);
     selectedMonth=monthOf(day);
     recent=false;
@@ -3554,22 +3586,89 @@ if (typeof document !== 'undefined') {
   };
   const localDate=day=>new Date(day).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'});
   const modes=document.getElementById('archiveModes');
-  modes.onclick=e=>{
+  dialog.addEventListener('click',e=>{
     const op=e.target.dataset.mode;
+    if (!op) return;
     const day=selectedDay??selectedMonth??startOfDay(Date.now());
     if(op==='flow'||op==='history'){
       flow=op==='flow';
       jumpTo(Date.now());
     }
     if(op==='today') jumpTo(Date.now());
-    if(op==='back'||op==='forward') jumpTo(shiftMonth(day,op==='back'?-1:1));
-  };
+    if(op==='back'||op==='forward') {
+      jumpTo(shiftMonth(day,op==='back'?-1:1));
+      panel(datePanel);
+    }
+  });
   const picker=document.getElementById('archivePicker');
   picker.onchange=()=>{if(picker.value) jumpTo(new Date(picker.value+'T12:00').getTime());};
   const week = document.getElementById('archiveWeek');
   const toggle = document.getElementById('archiveToggle');
   const older = document.getElementById('archiveOlder');
   const newer = document.getElementById('archiveNewer');
+  const compact = window.matchMedia('(max-width:760px), (max-height:540px) and (max-width:1100px)');
+  const phone = dialog.querySelector('#archivePhone');
+  const scrollArea = dialog.querySelector('#archiveScroll');
+  const datePanel = dialog.querySelector('#archiveDatePanel');
+  const searchPanel = dialog.querySelector('#archiveSearchPanel');
+  const find = dialog.querySelector('#archiveFind');
+  const positions = new Map();
+  let scroller = rows;
+  function panel(open) {
+    if (!compact.matches) return;
+    datePanel.hidden = open !== datePanel;
+    searchPanel.hidden = open !== searchPanel;
+    find.textContent = searchPanel.hidden ? 'Поиск и фильтры' : 'К записям';
+    toggle.setAttribute('aria-expanded', String(!datePanel.hidden));
+    find.setAttribute('aria-expanded', String(!searchPanel.hidden));
+    scrollArea.scrollTop = 0;
+    if (!searchPanel.hidden) search.focus({preventScroll:true});
+    if (!datePanel.hidden && dates.firstChild) revealMonth();
+  }
+  function arrangeArchive() {
+    const mobile = compact.matches;
+    const offset = scroller.scrollTop;
+    phone.hidden = scrollArea.hidden = !mobile;
+    dialog.classList.toggle('compact', mobile);
+    scroller = mobile ? scrollArea : rows;
+    if (mobile) {
+      const move = (target, ...nodes) => {
+        for (const node of nodes) {
+          const slot = document.createComment(node.id);
+          positions.set(node,slot);
+          node.replaceWith(slot);
+          target.append(node);
+        }
+      };
+      move(phone.querySelector('.archive-top'),modes,dialog.querySelector('#allStickers'),dialog.querySelector('#closeHistory'));
+      move(datePanel.querySelector('.archive-select'),modes.querySelector('[data-mode=back]'),picker,modes.querySelector('[data-mode=forward]'),modes.querySelector('[data-mode=today]'));
+      move(datePanel,week,dates,calendar,dialog.querySelector('#newSticker'));
+      move(searchPanel,dialog.querySelector('#archiveToolbar'),filters,branches);
+      move(scrollArea,dialog.querySelector('#historyCount'),rows);
+      const nav = phone.querySelector('.archive-nav');
+      move(nav,older,toggle,newer);
+      nav.append(find);
+      toggle.setAttribute('aria-controls',datePanel.id);
+      panel(null);
+    } else {
+      for (const [node,slot] of positions) slot.replaceWith(node);
+      positions.clear();
+      toggle.setAttribute('aria-controls',calendar.id);
+      toggle.textContent = 'Календарь и стикеры';
+      toggle.removeAttribute('aria-label');
+    }
+    if (dialog.open) showHistory(true);
+    scroller.scrollTop = offset;
+  }
+  compact.addEventListener('change',arrangeArchive);
+  arrangeArchive();
+  find.onclick = () => panel(searchPanel.hidden ? searchPanel : null);
+  dialog.addEventListener('cancel',e=>{
+    if (compact.matches && (!datePanel.hidden || !searchPanel.hidden)) {
+      e.preventDefault();
+      panel(null);
+    }
+  });
   const monthOf = ms => {
     const d = new Date(ms);
     return new Date(d.getFullYear(),d.getMonth(),1).getTime();
@@ -3650,14 +3749,19 @@ if (typeof document !== 'undefined') {
     older.onclick=()=>jumpTo(addDays(selected,-1));
     newer.onclick=()=>jumpTo(addDays(selected,1));
     week.setAttribute('aria-pressed',String(recent));
-    toggle.setAttribute('aria-expanded',String(calendar.classList.contains('expanded')));
+    toggle.setAttribute('aria-expanded',String(compact.matches ? !datePanel.hidden : calendar.classList.contains('expanded')));
     const start=recent?(flow?today:addDays(today,-6)):selectedDay??selectedMonth??-Infinity;
     const end=recent?(flow?addDays(today,6):today):selectedDay??(selectedMonth===null?Infinity:addDays(shiftMonth(selectedMonth,1),-1));
     const groups=matching.filter(g=>g.day>=start && g.day<=end);
     const stat=periodStats(filtered,start,end,{openOnly:true});
 
     const scope=recent?week.textContent:selectedDay!==null?localDate(selectedDay):selectedMonth!==null?monthName.format(selectedMonth):'Все даты';
-    document.getElementById('historyCount').textContent=scope+' · '+(flow?'По сроку '+stat.planned+' · Веток '+new Set(groups.flatMap(g=>g.notes.map(n=>n.branch))).size:
+    if (compact.matches) {
+      toggle.textContent = scope;
+      toggle.setAttribute('aria-label','Календарь · '+scope);
+      find.classList.toggle('filtered',Boolean(query || branch || filter));
+    }
+    document.getElementById('historyCount').textContent=(compact.matches?'':scope+' · ')+(flow?'По сроку '+stat.planned+' · Веток '+new Set(groups.flatMap(g=>g.notes.map(n=>n.branch))).size:
       'Записей '+new Set(groups.flatMap(g=>g.notes.map(n=>n.id))).size+' · Внесено '+stat.created+' · Закрыто '+stat.closed)+' · План '+stat.planned;
     if(flow && selectedDay===today) {
       if(filtered.overdue.length) groups.push({day:today,notes:filtered.overdue,extra:'Прошлые сроки'});
@@ -3679,7 +3783,7 @@ if (typeof document !== 'undefined') {
     }
     const renderedCount=groups.reduce((n,g)=>n+g.notes.length,0);
     let left = limit;
-    const scroll = more === true ? rows.scrollTop : 0;
+    const scroll = more === true ? scroller.scrollTop : 0;
     const sections = [];
     for (const {day,notes,extra} of groups) {
       if (!left) break;
@@ -3698,12 +3802,14 @@ if (typeof document !== 'undefined') {
       sections.push(`<section><h3>${heading}${dayButton}</h3>${items}</section>`);
     }
     rows.innerHTML = (sections.join('')||'<p>На этот день записей нет</p>')+(renderedCount>limit ? '<button type="button" id="archiveMore">Ещё '+Math.min(pageSize,renderedCount-limit)+' из '+(renderedCount-limit)+'</button>' : '');
-    rows.scrollTop = scroll;
+    scroller.scrollTop = scroll;
   }
   toggle.onclick = () => {
+    if (compact.matches) return panel(datePanel.hidden ? datePanel : null);
     toggle.setAttribute('aria-expanded',String(calendar.classList.toggle('expanded')));
   };
   week.onclick = () => {
+    panel(null);
     recent = !recent;
     selectedDay = selectedMonth = null;
     calendar.classList.remove('expanded');
@@ -3721,6 +3827,7 @@ if (typeof document !== 'undefined') {
   }
   document.getElementById('historyBtn').onclick = () => {
     flow=false;
+    panel(null);
     resetArchive();
     jumpTo(Date.now());
     calendar.classList.remove('expanded');
@@ -3732,6 +3839,7 @@ if (typeof document !== 'undefined') {
     const b = e.target.closest('button');
     if (!b) return;
     const {kind,topic,period,date} = b.dataset;
+    if (date!==undefined || period==='all' || b.id==='historyReset') panel(null);
     if (b.dataset.daySlip) return stickers.editDay(Number(b.dataset.daySlip));
     if (kind!==undefined) { filter=kind; showHistory(); }
     else if (topic!==undefined) { branch=topic; showHistory(); }
@@ -3900,7 +4008,8 @@ if (typeof window !== 'undefined') {
                   {
                     onBack: async () => {
                       // APK: hardware back → закрыть монитор / капсулу / выйти
-                      if (state.diagMode) { state.diagMode = false; renderFooter(); render(); return; }
+                      if (closeSettingsOrMonitor()) return;
+                      if (state.diagMode) { setDiagnostics(false); return; }
                       if (state.capsuleUi.open) {
                         const firstRect = capsuleElementFor(state.activeSheet)?.getBoundingClientRect() ?? null;
                         state.capsuleUi = toggleCapsule(state.capsuleUi, state.activeSheet, Date.now());
@@ -3948,7 +4057,8 @@ if (typeof window !== 'undefined') {
                               menu.classList.remove('visible');
                               return;
                             }
-                            if (state.diagMode) { state.diagMode = false; render(); return; }
+                            if (closeSettingsOrMonitor()) return;
+                            if (state.diagMode) { setDiagnostics(false); return; }
                             if (state.capsuleUi.open) {
                               const firstRect = capsuleElementFor(state.activeSheet)?.getBoundingClientRect() ?? null;
                               state.capsuleUi = toggleCapsule(state.capsuleUi, state.activeSheet, Date.now());
@@ -3968,8 +4078,7 @@ if (typeof window !== 'undefined') {
                             el?.focus();
                           },
                           [SHORTCUT_ACTIONS.TOGGLE_MONITOR]: () => {
-                            state.diagMode = !state.diagMode;
-                            render();
+                            if (!closeSettingsOrMonitor()) Monitor.open();
                           },
                           [SHORTCUT_ACTIONS.HELP]: () => {
                             toast('Esc — закрыть · ↑/↓ — навигация · N — новая · Ctrl/Cmd+Z — отмена · Ctrl/Cmd+M — монитор');

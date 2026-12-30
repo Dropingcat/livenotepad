@@ -43,6 +43,9 @@ export function mountPaper({find, save, notify}) {
     if (view.theme === 'night') root.dataset.forceDark = 'true'
     else root.removeAttribute('data-force-dark')
     $('paperTheme').value = view.theme
+    for (const b of $('paperPrefs').querySelectorAll('[data-theme]')) {
+      b.setAttribute('aria-pressed',String(b.dataset.theme === view.theme))
+    }
     $('paperDots').checked = view.dots
     $('paperLarge').checked = view.large
     const draft = $('draft')
@@ -56,7 +59,19 @@ export function mountPaper({find, save, notify}) {
     }
   }
   apply(view,false)
-  $('paperPrefs').onchange = () => apply({theme:$('paperTheme').value,dots:$('paperDots').checked,large:$('paperLarge').checked})
+  $('paperTheme').onchange = () => apply({...view,theme:$('paperTheme').value})
+  $('paperDots').onchange = () => apply({...view,dots:$('paperDots').checked})
+  $('paperLarge').onchange = () => apply({...view,large:$('paperLarge').checked})
+  const sheet = $('notebookSettings')
+  $('openSettings').onclick = () => {
+    show(null)
+    sheet.showModal()
+    sheet.scrollTop = 0
+  }
+  $('settingsDone').onclick = () => sheet.close()
+  sheet.onclose = () => {
+    if (!document.querySelector('#monitorBackdrop.visible')) $('viewBtn').focus({preventScroll:true})
+  }
   $('paperReset').onclick = () => apply({})
   const history = []
   const bar = $('inkBar')

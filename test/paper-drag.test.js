@@ -199,3 +199,16 @@ test('Escape and blur cancel and clean up', () => {
   root.dispatch('pointerup', { ...pointer(2, 20, 10), target: lift });
   assert.deepEqual(drops, []);
 });
+
+test('dragging one sticker shows its own label, not the stack count', () => {
+  const env=makeEnv()
+  const {root,lift}=setup(env)
+  lift.attrs['data-paper-label']='Для блинов'
+  lift.textContent='Для блинов ×4'
+  const end=installDrag(root,{hit:()=>null,drop:()=>assert.fail('cancelled')})
+  root.dispatch('pointerdown',{...pointer(1,10,10),target:lift})
+  root.dispatch('pointermove',{...pointer(1,24,10),target:lift})
+  assert.equal(env.body.children.find(el=>el.className==='paper-ghost').textContent,'Для блинов')
+  end()
+  assert.equal(ghostCount(env),0)
+})

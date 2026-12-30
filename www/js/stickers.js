@@ -26,7 +26,7 @@ export function parseStickers(raw) {
     return list.filter(s=>{
       if (typeof s?.key !== 'string' || seen.has(s.id??s.key) || typeof s.label !== 'string' ||
         !s.label.trim() || s.label.length>80 || !Number.isInteger(s.color) || !colors[s.color] ||
-        typeof s.main !== 'boolean') return false;
+        typeof s.main !== 'boolean' || (s.detached !== undefined && (s.detached !== true || !s.id || !s.key.startsWith('note:')))) return false;
       const key = s.key;
       if (key.startsWith('day:') || key.startsWith('month:')) {
         if (dateKey(stampOf(key),key.startsWith('month:'))!==key) return false;
@@ -35,6 +35,11 @@ export function parseStickers(raw) {
       return true;
     });
   } catch { return []; }
+}
+
+export function pageAfterSwipe(page,total,dx,dy) {
+  if(Math.abs(dx)<44 || Math.abs(dx)<1.5*Math.abs(dy)) return page;
+  return Math.max(0,Math.min(total-1,page-Math.sign(dx)));
 }
 
 export function moveMain(items,fromKey,toKey) {
@@ -57,12 +62,12 @@ export function checkedStickers(value,notes) {
   if (!Array.isArray(value) || value.length!==clean.length) throw new Error('Повреждённые или повторяющиеся стикеры');
   const ids = new Set(notes.map(n=>n.id));
   const normalized=upgrade(clean);
-  return clean.map(({key,color,label,main,id},i)=>{
-    if (key.startsWith('note:') && !ids.has(key.slice(5))) throw new Error('Не найдена запись для стикера');
+  return clean.map(({key,color,label,main,id,detached},i)=>{
+    if (!detached && key.startsWith('note:') && !ids.has(key.slice(5))) throw new Error('Не найдена запись для стикера');
     if(id===undefined) return {key,color,label,main};
     const {origin,scope,stackRank}=normalized[i];
     if(!id || !parseStickers(JSON.stringify([{key:origin.key,color,label,main}])).length) throw Error('Неверный источник');
-    return {key,color,label,main,id,scope,stackRank,origin:{key:origin.key,createdAt:origin.createdAt}};
+    return {key,color,label,main,id,scope,stackRank,...(detached?{detached}:{}),origin:{key:origin.key,createdAt:origin.createdAt}};
   });
 }
 
@@ -80,7 +85,7 @@ function loadPapers() {
 
 export function stickerSnapshot(notes) {
   const ids = new Set(notes.map(n=>n.id));
-  return checkedStickers(loadPapers().filter(s=>!s.key.startsWith('note:')||ids.has(s.key.slice(5))),notes);
+  return checkedStickers(loadPapers().filter(s=>s.detached||!s.key.startsWith('note:')||ids.has(s.key.slice(5))),notes);
 }
 
 export async function withStickers(next,write,merge=false) {
@@ -93,7 +98,7 @@ export async function withStickers(next,write,merge=false) {
   if (merge) for (const paper of incoming) {
     const old=ids.get(paper.id);
     if (!old) merged.push(paper);
-    else if (['key','color','label','main','stackRank','scope'].some(k=>old[k]!==paper[k]) ||
+    else if (['key','color','label','main','stackRank','scope','detached'].some(k=>old[k]!==paper[k]) ||
       old.origin.key!==paper.origin.key || old.origin.createdAt!==paper.origin.createdAt)
       throw Error('Конфликт стикеров. Сохраните копию перед заменой.');
   }
@@ -172,7 +177,7 @@ export function mountStickers({notes,changed,navigate,inFlow=()=>false}) {
       const data={label:label.value.trim(),color:Number(e.target.elements.color.value),main:el('slipMain').checked};
       const next=items.map(s=>s===item?{...s,...data}:s);
       if(item) {
-        if(dest!==key) transfer(next,item.id,dest);
+        if(dest!==key || item.detached) transfer(next,item.id,dest);
       } else {
         const id=crypto.randomUUID();
         next.push({...data,id,key:dest,scope:dest.startsWith('note:')?scope:'archive',origin:{key:dest,createdAt:Date.now()}});
@@ -185,34 +190,118 @@ export function mountStickers({notes,changed,navigate,inFlow=()=>false}) {
   function openStack(key,scope='archive') {
     const pile=stack(key);
     if(!pile.length) return edit([key],0,null,scope);
-    popup('Стикеры · '+pile.length,'<p>'+esc(caption(key))+'</p><div class="pile">'+pile.map((s,i)=>
-      '<button data-pick="'+i+'" style="--slip:'+(scope==='archive'&&s.scope==='flow'?'#ddd':colors[s.color])+'">'+esc(s.label)+'</button>').join('')+
-      '<button data-plus>＋ Ещё стикер</button></div>');
-    modal.querySelector('[data-plus]').onclick=()=>edit([key],0,null,scope);
-    modal.querySelectorAll('[data-pick]').forEach(b=>{
-      const paper=pile[Number(b.dataset.pick)];
-      b.onclick=()=>edit([key],0,paper,scope);
-      if(pile.length<2) return;
-      const lift=document.createElement('button');
-      lift.textContent='Взять для переноса';
-      lift.onclick=()=>{
-        modal.close();
-        const row=[...document.querySelectorAll('#historySheet[open] [data-history-id],#list [data-id]')]
-          .find(r=>'note:'+(r.dataset.historyId||r.dataset.id)===key && r.closest('dialog')===document.querySelector('#historySheet[open]'));
-        const slip=row?.querySelector('.paper-slip');
-        if(!slip) return edit([key],0,paper,scope);
-        slip.dataset.lift=paper.id;
-        slip.textContent=paper.label+' ↗';
-        slip.scrollIntoView({block:'center'});
+    const total=pile.length;
+    const tint=s=>scope==='archive' && s.scope==='flow' ? '#dbd9d3' : colors[s.color];
+    const movable=key.startsWith('note:');
+    popup(total===1?'Стикер':'Стикеры',`<div class="pile">
+      <p class="pile-caption">${esc(caption(key))}</p>
+      <div class="paper-deck">
+        ${pile.map((s,i)=>'<button type="button" class="deck-page" data-pick="'+i+'" style="--slip:'+tint(s)+'" hidden>'+esc(s.label)+'</button>').join('')}
+        ${movable?'<button type="button" class="deck-corner" aria-label="Перенести стикер" title="Потяните к другой записи"></button>':''}
+      </div>
+      <div class="deck-nav" ${total===1?'hidden':''}>
+        <button type="button" data-prev aria-label="Предыдущий стикер">‹</button>
+        <span class="deck-count" aria-live="polite" aria-atomic="true"></span>
+        <button type="button" data-next aria-label="Следующий стикер">›</button>
+      </div>
+      ${movable?'<p class="deck-hint">Потяните за уголок к другой записи</p>':''}
+      <div class="deck-actions"><button data-change>Изменить</button><button data-plus>＋ Ещё стикер</button></div>
+    </div>`);
+    const pane=modal.querySelector('.pile');
+    const deck=pane.querySelector('.paper-deck');
+    const corner=deck.querySelector('.deck-corner');
+    const pages=Array.from(deck.querySelectorAll('[data-pick]'));
+    const prev=pane.querySelector('[data-prev]');
+    const next=pane.querySelector('[data-next]');
+    let page=0, swipe=null, ignoreClick=false;
+    function turn(index) {
+      const before=page;
+      const focused=document.activeElement===pages[before];
+      pages[before].hidden=true;
+      page=Math.max(0,Math.min(total-1,index));
+      const front=pages[page], item=pile[page];
+      front.hidden=false;
+      if(focused) front.focus({preventScroll:true});
+      prev.disabled=page===0;
+      next.disabled=page===total-1;
+      pane.querySelector('.deck-count').textContent=(page+1)+' из '+total;
+      for(const offset of [1,2]){
+        const behind=pile[page+offset];
+        deck.style.setProperty('--layer'+offset,behind?tint(behind):'transparent');
+      }
+      if(corner){
+        corner.dataset.lift=item.id;
+        corner.dataset.paperLabel=item.label;
+        corner.dataset.paperColor=tint(item);
+      }
+      if(before!==page && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+        const side=page>before?1:-1;
+        front.animate([
+          {transform:'translateX('+side*22+'%) rotate('+side*5+'deg) rotateY('+side*28+'deg)',opacity:.45},
+          {transform:'none',opacity:1}
+        ],{duration:205,easing:'ease-out'});
+      }
+    }
+    pages.forEach((b,i)=>{
+      b.onclick=e=>{
+        if(e.detail && ignoreClick) return;
+        edit([key],0,pile[i],scope);
       };
-      b.after(lift);
     });
+    pane.querySelector('[data-plus]').onclick=()=>edit([key],0,null,scope);
+    pane.querySelector('[data-change]').onclick=()=>edit([key],0,pile[page],scope);
+    if(corner) corner.onclick=()=>{
+      edit([key],0,pile[page],scope);
+      el('slipTarget').focus();
+    };
+    prev.onclick=()=>turn(page-1);
+    next.onclick=()=>turn(page+1);
+    pane.onkeydown=e=>{
+      if(e.key!=='ArrowLeft' && e.key!=='ArrowRight') return;
+      e.preventDefault();
+      e.stopPropagation();
+      turn(page+(e.key==='ArrowLeft'?-1:1));
+    };
+    deck.onpointerdown=e=>{
+      if(!e.isPrimary || e.button!==0 || !e.target.matches('[data-pick]')) return;
+      ignoreClick=false;
+      swipe={id:e.pointerId,x:e.clientX,y:e.clientY,front:e.target};
+      swipe.front.setPointerCapture(e.pointerId);
+    };
+    deck.onpointermove=e=>{
+      if(e.pointerId!==swipe?.id) return;
+      const dx=e.clientX-swipe.x, dy=e.clientY-swipe.y;
+      if(Math.hypot(dx,dy)>7) ignoreClick=true;
+      if(!ignoreClick || Math.abs(dx)<Math.abs(dy) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const edge=dx>0?page===0:page===total-1;
+      const x=Math.max(-110,Math.min(110,dx))*(edge ? .14 : .7);
+      swipe.front.style.transform='translateX('+x+'px) rotate('+x/21+'deg) rotateY('+x/4+'deg)';
+    };
+    deck.onpointerup=deck.onpointercancel=deck.onlostpointercapture=e=>{
+      if(e.pointerId!==swipe?.id) return;
+      const {x,y,front}=swipe;
+      swipe=null;
+      front.style.transform='';
+      if(e.type!=='pointerup') return;
+      const index=pageAfterSwipe(page,total,e.clientX-x,e.clientY-y);
+      if(index!==page){
+        ignoreClick=true;
+        turn(index);
+      }
+    };
+    turn(0);
+    pages[0].focus({preventScroll:true});
   }
   function drop(id,key) {
+    if (key==='tray') {
+      const paper=items.find(s=>s.id===id);
+      if (!paper || paper.detached || !paper.key.startsWith('note:')) return;
+      return save(items.map(s=>s===paper?{...s,detached:true}:s));
+    }
     if (!active().includes(key)) return;
     if(id==='+') return edit([key],0,null,'flow');
     const source=items.find(v=>v.id===id);
-    if (!source || source.key===key) return;
+    if (!source || (!source.detached && source.key===key)) return;
     const next=items.map(v=>({...v}));
     transfer(next,id,key);
     save(next);
@@ -222,8 +311,10 @@ export function mountStickers({notes,changed,navigate,inFlow=()=>false}) {
     if(!pile.length) return noteSlip(null);
     const s=pile[0];
     const label=s.label+(pile.length>1?' ×'+pile.length:'');
-    return noteSlip({...s,label}).replace('class="paper-slip"', 'class="paper-slip" data-lift="'+esc(s.id)+'"')
-      .replace('--slip:'+colors[s.color],'--slip:'+(history&&s.scope==='flow'?'#dbd9d3':colors[s.color]));
+    const tint=paper=>history&&paper.scope==='flow'?'#dbd9d3':colors[paper.color];
+    const layers=pile.slice(1,3).map((p,i)=>'--under'+(i+1)+':'+tint(p)).join(';');
+    return '<button type="button" class="paper-slip" data-lift="'+esc(s.id)+'" data-paper-label="'+esc(s.label)+
+      '" data-paper-color="'+tint(s)+'" style="--slip:'+tint(s)+';'+layers+'" title="Открыть стикеры">'+esc(label)+'</button>';
   }
   function cards(full) {
     const count = view.filter(s=>s.main).length;
@@ -233,7 +324,8 @@ export function mountStickers({notes,changed,navigate,inFlow=()=>false}) {
       const at = s.main ? position++ : -1;
     return `<div class="slip-card" data-card="${i}" style="--slip:${colors[s.color]}">
       ${s.main?'<span class="slip-grip" title="Перетащить">⠿</span>':''}
-      <button class="slip-open" data-go="${i}"><small>${esc(caption(s.key))}</small>${esc(s.label)}</button>
+      ${s.detached?'<button type="button" data-lift="'+esc(s.id)+'" data-paper-label="'+esc(s.label)+'" data-paper-color="'+colors[s.color]+'" aria-label="Перетащить к записи">↗</button>':''}
+      <button class="slip-open" data-go="${i}"><small>${s.detached?'Снят · прикрепить':esc(caption(s.key))}</small>${esc(s.label)}</button>
       ${s.main?`<div class="slip-move"><button aria-label="Поднять" data-shift="-1" ${at===0?'disabled':''}>↑</button><button aria-label="Опустить" data-shift="1" ${at===count-1?'disabled':''}>↓</button></div>`:''}
       ${full?`<button data-main="${i}" aria-label="${s.main?'Убрать из главных':'В главные'}" title="${s.main?'Убрать из главных':'В главные'}">${s.main?'★':'☆'}</button><button data-edit="${i}" aria-label="Изменить стикер">✎</button>`:''}
     </div>`;
@@ -244,7 +336,7 @@ export function mountStickers({notes,changed,navigate,inFlow=()=>false}) {
   }
   function refresh({day,month,branch}) {
     noteLabels=new Map(notes().filter(n=>n.deletedAt==null&&!n.deleted).map(n=>[n.id,n.text]));
-    view=items.filter(s=>!s.key.startsWith('note:')||noteLabels.has(s.key.slice(5)));
+    view=items.filter(s=>s.detached||!s.key.startsWith('note:')||noteLabels.has(s.key.slice(5)));
     targets=[...new Set([day!=null?dateKey(day):null,branch?'branch:'+branch:null,dateKey(month,true),...Object.keys(BRANCHES).map(k=>'branch:'+k)].filter(Boolean))];
     const mains=view.filter(s=>s.main);
     el('allStickers').textContent='Стикеры · '+view.length;
@@ -259,7 +351,7 @@ export function mountStickers({notes,changed,navigate,inFlow=()=>false}) {
     if (!a || !b || a===b) return;
     const scroll=modal.scrollTop;
     const active=new Set(notes().filter(n=>n.deletedAt==null&&!n.deleted).map(n=>n.id));
-    if ([a,b].some(s=>s.key.startsWith('note:')&&!active.has(s.key.slice(5)))) {
+    if ([a,b].some(s=>!s.detached&&s.key.startsWith('note:')&&!active.has(s.key.slice(5)))) {
       modal.close();
       changed();
       return;
@@ -279,6 +371,11 @@ export function mountStickers({notes,changed,navigate,inFlow=()=>false}) {
       if ('all' in d) list();
       if ('add' in d) edit(targets,0,null,inFlow()?'flow':'archive');
       if (!s) return;
+      if (s.detached && ('go' in d || 'edit' in d)) {
+        const keys=active();
+        if (keys.includes(s.key)) keys.unshift(s.key);
+        return edit(keys,0,s,s.scope);
+      }
       if ('go' in d) { modal.close(); navigate(s.key); }
       if ('edit' in d) edit([s.key],0,s);
       if ('main' in d && save(items.map(v=>v===s?{...s,main:!s.main}:v))) list();

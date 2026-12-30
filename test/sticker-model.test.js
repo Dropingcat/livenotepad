@@ -109,3 +109,11 @@ test('transfer moves one sticker to the top of the target stack (3+1 -> 2+2)', (
   assert.equal(bStack[0].id, movedId);
   assert.equal(bStack[0].stackRank, 1);
 });
+
+test('снятый стикер хранится отдельно от стопки и снова прикрепляется с тем же ID', () => {
+  const items = upgrade([{key:'note:one',id:'base'}, {key:'note:one',id:'top',detached:true}]);
+  assert.deepEqual(stackAt(items,'note:one').map(p=>p.id),['base']);
+  transfer(items,'top','note:two');
+  assert.equal(stackAt(items,'note:two')[0].id,'top');
+  assert.equal(items[1].origin.key,'note:one');
+});

@@ -48,8 +48,13 @@ export function installDrag(root, { drop, hit }) {
     g.className = 'paper-ghost';
     g.style.pointerEvents = 'none';
     g.style.position = 'fixed';
-    g.textContent=state.el.textContent?.trim() || 'Стикер';
-    (state.el.closest('dialog') || document.body).appendChild(g);
+    const source=state.el;
+    g.textContent=source.getAttribute('data-paper-label') || source.textContent?.trim() || 'Стикер';
+    const color=source.getAttribute('data-paper-color');
+    if(color) g.style.backgroundColor=color;
+    const dialog=source.closest('dialog');
+    if(dialog?.id==='stickerDialog') dialog.close();
+    (document.querySelector?.('#historySheet[open]') || document.body).appendChild(g);
     return g;
   }
 

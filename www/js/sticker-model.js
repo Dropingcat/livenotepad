@@ -90,6 +90,7 @@ export function transfer(items, id, key) {
     }
   }
 
+  delete item.detached;
   item.key = key;
   item.stackRank = max + 1;
   return item;
@@ -97,6 +98,6 @@ export function transfer(items, id, key) {
 
 export function stackAt(items, key) {
   return items
-    .filter((entry) => entry.key === key)
+    .filter((entry) => !entry.detached && entry.key === key)
     .sort((a, b) => (b.stackRank ?? -1) - (a.stackRank ?? -1));
 }

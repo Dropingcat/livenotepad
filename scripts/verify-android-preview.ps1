@@ -1,16 +1,17 @@
 param(
-  [string] $Stage = "$PSScriptRoot/../.opencode/.tmp/android069",
-  [string] $Web = "$PSScriptRoot/../.opencode/.tmp/pages-069/preview"
+  [string] $Stage = "$PSScriptRoot/../.opencode/.tmp/android694",
+  [string] $ApkPath,
+  [string] $Web = "$PSScriptRoot/../.opencode/.tmp/android694/preview"
 )
 $ErrorActionPreference='Stop'
-$apk = (Resolve-Path "$Stage/android/app/build/outputs/apk/debug/app-debug.apk").Path
+$apk = if ($ApkPath) { (Resolve-Path -LiteralPath $ApkPath).Path } else { (Resolve-Path "$Stage/android/app/build/outputs/apk/debug/app-debug.apk").Path }
 $bt = "$env:ANDROID_HOME/build-tools/35.0.0"
 & "$bt/apksigner.bat" verify --verbose $apk
 if ($LASTEXITCODE) { throw 'APK signature failed' }
 & "$bt/zipalign.exe" -c -P 16 4 $apk
 if ($LASTEXITCODE) { throw 'APK alignment failed' }
 $meta = & "$bt/aapt.exe" dump badging $apk
-if (!($meta -match "versionCode='691'") -or $LASTEXITCODE -or !($meta -match "package: name='com.livenotepad.app.preview'") -or !($meta -match "launchable-activity: name='com.livenotepad.app.MainActivity'")) { throw 'Bad preview identity' }
+if (!($meta -match "versionCode='694'") -or $LASTEXITCODE -or !($meta -match "package: name='com.livenotepad.app.preview'") -or !($meta -match "launchable-activity: name='com.livenotepad.app.MainActivity'")) { throw 'Bad preview identity' }
 $meta | Select-String '^(package:|sdkVersion:|targetSdkVersion:|application-label:|launchable-activity:)'
 $env:PYTHONUTF8=1
 @"
@@ -31,7 +32,7 @@ with ZipFile(r'$apk') as z:
     assert json.loads(z.read('assets/capacitor.config.json'))['loggingBehavior']=='none'
     assert any(b'NotebookFiles;' in z.read(f) for f in z.namelist() if f.endswith('.dex'))
     assert any(b'NotebookPrefs;' in z.read(f) for f in z.namelist() if f.endswith('.dex'))
-    assert b'v0.69-preview.1' in z.read(prefix+'index.html')
+    assert b'v0.69-preview.4' in z.read(prefix+'index.html')
     print(len(expected),'assets match, empty key stub, native export present')
 "@ | python -
 if ($LASTEXITCODE) { throw 'APK contents failed' }
