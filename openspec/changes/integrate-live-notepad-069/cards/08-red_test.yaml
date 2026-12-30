@@ -1,0 +1,864 @@
+- card: red_test
+  task_id: '5.5'
+  file: test/guardian-llm.test.js
+  test_name: test_r21_params_L1
+  covers_direction: d-0209a533
+  given: Выбран облачный профиль либо путь прокси на этом сайте
+  when: проверить температуру 0, 2 и 2.1, пустую модель и недопустимый адрес
+  then: границы 0 и 2 допустимы, неверная форма не отправляется, смена модели сбрасывает старый кэш
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.5'
+  file: test/guardian-llm.test.js
+  test_name: test_r21_secret_L5
+  covers_direction: d-cc1df3f1
+  given: Использован синтетический ключ
+  when: перезапустить и проверить экспорт, журналы, клиент и APK
+  then: несекретные настройки доступны, сессионный ключ не восстановлен и отсутствует в материалах, срок подключения объяснён
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.5'
+  file: test/guardian-llm.test.js
+  test_name: test_r22_privacy_L5
+  covers_direction: d-6f9cd682
+  given: Заметка, стикер, личная ветка и черновик содержат разные контрольные строки
+  when: вызвать реплику с проверкой исходящего запроса
+  then: ни одна строка не отправлена, только разрешённые агрегаты и роль
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.5'
+  file: test/guardian-llm.test.js
+  test_name: test_r22_draft_L4
+  covers_direction: d-28dcc8e9
+  given: Сверка ожидает ответа
+  when: изменить ввод и получить старую рекомендацию
+  then: текст, ветка, срок и обучение прежние, применить устаревший ответ нельзя
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.5'
+  file: test/guardian-llm.test.js
+  test_name: test_r22_consent_L3
+  covers_direction: d-42af9e3c
+  given: Включён хранитель
+  when: набрать текст, явно запросить сверку и отклонить её
+  then: до команды черновик не уходит, после только согласованный текст, отказ не создаёт правила
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.3'
+  file: test/guardian-llm.test.js
+  test_name: test_r23_roles_L3
+  covers_direction: d-672af4d4
+  given: Сеть выключена
+  when: открыть каждую роль, закрыть повторным нажатием и Escape
+  then: иконка и локальная фраза своей роли, aria-pressed соответствует видимости
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.3'
+  file: test/guardian-llm.test.js
+  test_name: test_r23_off_L3
+  covers_direction: d-4a73dde8
+  given: Роль активна
+  when: выключить хранителя, вновь открыть приложение
+  then: домика и новых запросов роли нет, строка работает
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.3'
+  file: test/guardian-llm.test.js
+  test_name: test_r23_neya_L1
+  covers_direction: d-47c7069c
+  given: Нее 2, 3, 6 и 7 дней знакомства в отдельных опытах
+  when: проверить наборы реплик и режим заботы
+  then: на 3-й день доступны приветственные, на 7-й близкие, при заботе только базовые, нет трёх одинаковых подряд
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.3'
+  file: test/guardian-llm.test.js
+  test_name: test_r23_motion_L4
+  covers_direction: d-967fdde9
+  given: Нея утром, днём и вечером
+  when: сменить настроение с обычным и уменьшенным движением
+  then: видны застенчивость, подмигивание и сонное состояние, сдвиг отключаем, ввод доступен
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.3'
+  file: test/guardian-llm.test.js
+  test_name: test_r24_personal_L3
+  covers_direction: d-a1236fc8
+  given: Введён личный ключ, обычный ритм, ключа сайта нет
+  when: проверить ручной путь и прогрев отдельно с пустым кэшем
+  then: оба пути доходят до тестового транспорта с нужной ролью, статус соответствует ответу
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.3'
+  file: test/guardian-llm.test.js
+  test_name: test_r24_race_L4
+  covers_direction: d-bf78a3dd
+  given: Ожидается ответ Неи
+  when: выбрать Кошку, принять запоздалый ответ
+  then: у Кошки нет реплики Неи в пузырьке и кэше
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.3'
+  file: test/guardian-llm.test.js
+  test_name: test_r24_fallback_L4
+  covers_direction: d-32cf816e
+  given: Пустой кэш
+  when: по отдельности вернуть 401, 403, 429, тайм-аут и обрыв связи
+  then: доступен локальный текст, нет ложного онлайн-статуса и цикла повторов, ввод работает
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.3'
+  file: test/guardian-llm.test.js
+  test_name: test_r24_cache_L3
+  covers_direction: d-1b7ff952
+  given: Есть подходящая кэшированная реплика
+  when: открыть домик до нового ответа
+  then: источник кэш, проверка подключения не засчитана
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.1'
+  file: test/note-history.test.js
+  test_name: test_r13_same_day_L3
+  covers_direction: d-3ebf8d9e
+  given: n1 внесена утром и закрыта вечером
+  when: открыть Историю дня
+  then: одна карточка с обеими метками и временем, записей 1, внесено 1, закрыто 1
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.1'
+  file: test/note-history.test.js
+  test_name: test_r13_reopen_L3
+  covers_direction: d-a4a9f4be
+  given: Создана 27-го, закрыта 28-го, вновь открыта 29-го
+  when: пролистать дни
+  then: видны внесение, закрытие и возврат в свои дни, каждый день содержит n1 один раз
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.1'
+  file: test/note-history.test.js
+  test_name: test_r13_midnight_L4
+  covers_direction: d-1f8f8b6b
+  given: Москва, 31 декабря 23:59
+  when: закрыть запись 1 января 00:01
+  then: два локальных дня с одним ID, без смещения на UTC
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.1'
+  file: test/note-history.test.js
+  test_name: test_r14_future_L3
+  covers_direction: d-8e884fe3
+  given: Созданы сегодня две задачи на завтра в разных ветках, третья закрыта
+  when: выбрать завтра
+  then: автоматически Поток, по сроку 2, веток 2, нет закрытой, внесение осталось сегодня
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.1'
+  file: test/note-history.test.js
+  test_name: test_r14_late_L1
+  covers_direction: d-eefcdbd0
+  given: Сейчас 15:00, есть вчерашняя, сегодняшняя на 11:00 и бессрочная
+  when: выбрать сегодня
+  then: по сроку 1, в прошлых сроках 1, без срока 1, карточки не повторяются
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.1'
+  file: test/note-history.test.js
+  test_name: test_r14_past_L3
+  covers_direction: d-69822e50
+  given: Выбран вчерашний день
+  when: перейти в Поток
+  then: переход к Истории, нет реконструкции остатка из сегодняшнего состояния
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.2'
+  file: test/app.test.js
+  test_name: test_r15_long_L1
+  covers_direction: d-932e45d3
+  given: 120 дней истории с промежутками
+  when: дойти до первой даты напрямую и листанием
+  then: тот же состав и дата ДД.ММ.ГГГГ, пустой день даёт ноль, возврат работает
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.2'
+  file: test/app.test.js
+  test_name: test_r15_month_L4
+  covers_direction: d-2d6e6185
+  given: Выбрано 31 января 2028
+  when: нажать февраль и перейти на 2029 год
+  then: 29.02.2028 и 28.02.2029, без прыжка в март
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.2'
+  file: test/app.test.js
+  test_name: test_r15_rail_L3
+  covers_direction: d-5be51f79
+  given: Пометки на дне, месяце, ветке
+  when: открыть экран на телефоне и компьютере
+  then: видны метки на правильных корешках, в узком виде полка доступна через «Календарь и стикеры»
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.2'
+  file: test/app.test.js
+  test_name: test_r16_buried_L3
+  covers_direction: d-4a418163
+  given: Искомое слово только на нижней бумажке важной записи и в удалённой копии
+  when: выбрать ветку, важные и слово
+  then: видна одна исходная запись, число 1, удалённая исключена
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.2'
+  file: test/app.test.js
+  test_name: test_r16_jump_L3
+  covers_direction: d-ada94a92
+  given: Текущий фильтр скрывает запись
+  when: открыть её бумажку из «Все стикеры»
+  then: мешающий фильтр снят, открыты запись и нужная стопка
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.2'
+  file: test/app.test.js
+  test_name: test_r16_period_L3
+  covers_direction: d-35eb611b
+  given: В месяце n1 создана и закрыта, n2 открыта с будущим сроком в том же месяце
+  when: смотреть итог и разбивку по веткам
+  then: уникальных 2, внесено 2, закрыто 1, запланировано 1, сумма уникальных по различным текущим веткам 2
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.3'
+  file: test/due-parser.test.js
+  test_name: test_r17_friday_L4
+  covers_direction: d-04664370
+  given: Москва, среда 23.12.2026 10:00
+  when: ввести «записаться к зубу в пятницу»
+  then: срок 25.12.2026, текст дословный, без «в пятница» и «из-за даты»
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.3'
+  file: test/due-parser.test.js
+  test_name: test_r17_clock_L1
+  covers_direction: d-897d398f
+  given: То же утро
+  when: отдельно ввести «завтра в 11», «позвонить до 20», «25.12.2026 в 09:30»
+  then: 24-го 11:00, 23-го 20:00 и 25-го 09:30 по местному времени
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.3'
+  file: test/due-parser.test.js
+  test_name: test_r17_invalid_L1
+  covers_direction: d-a1802f6a
+  given: Текст «31.02.2027 купить билет»
+  when: сохранить
+  then: текст на месте, срок не превратился в март и напоминание не создано
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.3'
+  file: test/due-parser.test.js
+  test_name: test_r17_move_L3
+  covers_direction: d-4ca92ab2
+  given: Создана 23-го на 24-е, есть маркер и стикер
+  when: в редакторе перенести на 26-е, затем снять срок
+  then: сначала только новая дата, потом без срока, n1 и обе отметки прежние, внесение осталось 23-го
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.3'
+  file: test/due-parser.test.js
+  test_name: test_r18_reschedule_L3
+  covers_direction: d-acf73668
+  given: На n1 одно активное напоминание
+  when: перенести, повторить синхронизацию, закрыть
+  then: после переноса только новый срок, повтор не дублирует, после закрытия пусто
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '4.3'
+  file: test/due-parser.test.js
+  test_name: test_r18_denied_L4
+  covers_direction: d-40655c23
+  given: Разрешение отклонено
+  when: сохранить задачу
+  then: запись есть, доставка не обещана, доступно объяснение
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.1'
+  file: test/boot.test.js
+  test_name: test_r01_boot_L4
+  covers_direction: d-832c7ae3
+  given: Ночь, точки, крупный текст, Нея и черновик «заехать» сохранены
+  when: завершить процесс, снова открыть без сети
+  then: доступен прежний текст без автофокуса, роль и вид прежние, новых заметок нет
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.1'
+  file: test/boot.test.js
+  test_name: test_r01_submit_L3
+  covers_direction: d-8daa6e17
+  given: В поле есть текст
+  when: отклонить добавление, затем успешно повторить и перезапустить
+  then: после ошибки черновик цел, после успеха одна запись и пустое поле
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.1'
+  file: test/boot.test.js
+  test_name: test_r01_broken_L2
+  covers_direction: d-d5e38d66
+  given: Последний снимок повреждён либо версия неизвестна
+  when: запустить лист и набрать текст
+  then: доступен ввод, показано предупреждение, исходник не перезаписан пустыми данными
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.1'
+  file: test/boot.test.js
+  test_name: test_r01_race_L4
+  covers_direction: d-cc678732
+  given: Два клиента открыли ревизию 7
+  when: первый записал 8, второй пытается заменить её состоянием 7
+  then: версия 8 цела, второй видит конфликт и может скопировать текст
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.4'
+  file: test/import.test.js
+  test_name: test_r05_cancel_L3
+  covers_direction: d-9a46c8b5
+  given: В 03 есть примеры и личные данные
+  when: посмотреть перенос и отменить
+  then: примеры отсутствуют, база назначения цела
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.4'
+  file: test/import.test.js
+  test_name: test_r05_collision_L5
+  covers_direction: d-aa8dc5b5
+  given: В двух профилях разные n1 и p1
+  when: перенести личную запись с бумажкой
+  then: своя n1 не затронута, импортированная бумажка ведёт к импортированной записи
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.1'
+  file: test/app.test.js
+  test_name: test_r06_width_L1
+  covers_direction: d-9b3f54c5
+  given: Ширина 320, 390 или 540 CSS px, крупный текст
+  when: открыть лист, затем дату
+  then: доступны «Стикер» и «Вид», открыта Картотека, горизонтальной прокрутки нет
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.1'
+  file: test/app.test.js
+  test_name: test_r06_prefs_L3
+  covers_direction: d-05bac687
+  given: Открыт «Вид»
+  when: сменить белую, кремовую и ночную бумагу, точки, шрифт и хранителя
+  then: результат виден сразу на листах, доступ к копиям, корзине, помощнику и напоминаниям сохранён
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.1'
+  file: test/app.test.js
+  test_name: test_r06_dev_L1
+  covers_direction: d-da32e9b2
+  given: Диагностика закрыта
+  when: сделать 6 быстрых нажатий на версию, затем седьмое, после выхода повторить с паузой 1,5 с
+  then: шесть не открывают, семь открывают, пауза сбрасывает серию, по «Вид» сервис не открывается
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.1'
+  file: test/app.test.js
+  test_name: test_r07_ink_L3
+  covers_direction: d-58741112
+  given: В «Дочитать отчёт завтра» выделено слово «отчёт»
+  when: сменить жёлтый маркер на мятный и розовый, стереть часть, отменить и открыть лист ветки
+  then: окрашен только нужный диапазон, отмена восстанавливает границы, исходный текст неизменен
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.1'
+  file: test/app.test.js
+  test_name: test_r07_contrast_L3
+  covers_direction: d-b13c4080
+  given: Есть пять веток и важная запись
+  when: перейти от кремовой бумаги к ночной
+  then: звезда алая, ветки различимы по оттенку, знаку и подписи, важность видна на всех листах
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.1'
+  file: test/app.test.js
+  test_name: test_r07_more_L1
+  covers_direction: d-732e6a6b
+  given: После первой страницы скрыты ещё 6 записей
+  when: открыть ещё пять, затем все
+  then: сначала остаётся одна, затем ноль, нет дубликатов и пропажи исходных строк
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.1'
+  file: test/app.test.js
+  test_name: test_r07_order_L3
+  covers_direction: d-c958357a
+  given: Есть сроки, важные и обычные записи, несколько без срока
+  when: переключить «Сначала старые/новые» и вернуться из ветки
+  then: сроки сохраняют хронологию, бессрочные следуют выбранному порядку внутри групп, обзор не переставляет оригиналы
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.2'
+  file: test/learning-service.test.js
+  test_name: test_r19_negative_L3
+  covers_direction: d-7029886f
+  given: Известен прогноз «завтра к врачу»
+  when: «дочитать отчёт завтра в 11» отнести в Работу и запомнить, дождаться отложенных действий
+  then: отчёт идёт в Работу, прогноз врача не изменился, слово «завтра» не стало правилом
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.2'
+  file: test/learning-service.test.js
+  test_name: test_r19_once_L3
+  covers_direction: d-21047e21
+  given: У фразы нет личного правила
+  when: изменить ветку без запоминания, закрыть и открыть задачу, повторить фразу
+  then: перенесена только исходная запись, новый прогноз прежний, чекбокс и возврат не обучают
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.2'
+  file: test/learning-service.test.js
+  test_name: test_r19_undo_L3
+  covers_direction: d-bfdba82e
+  given: Есть правило A
+  when: запомнить B, отменить и забыть A
+  then: отмена вернула A, забывание восстановило локальный прогноз, другие правила целы
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.2'
+  file: test/learning-service.test.js
+  test_name: test_r20_rename_L3
+  covers_direction: d-dc294322
+  given: У ветки есть заметка, правило и бумажка
+  when: переименовать в «Лаборатория», перезапустить
+  then: новая подпись во всех представлениях, прежние связи, цвет и форма в обеих темах
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.2'
+  file: test/learning-service.test.js
+  test_name: test_r20_bounds_L1
+  covers_direction: d-84a22aa1
+  given: Есть «Работа»
+  when: проверить « работа », пустое имя, 28 и 29 букв
+  then: дубликат и пустое имя отклонены, 28 допустимы, 29 не сохранены
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '5.2'
+  file: test/learning-service.test.js
+  test_name: test_r20_custom_L2
+  covers_direction: d-696a121b
+  given: Создана ветка «Дача»
+  when: назначить запись, запомнить и восстановить экспорт
+  then: ветка доступна в фильтре и правиле, стикер всё ещё на ней
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.2'
+  file: test/stickers.test.js
+  test_name: test_r02_same_L3
+  covers_direction: d-e4f6ca34
+  given: A уже на n1
+  when: приклеить B с такой же подписью и перечитать
+  then: сохранены оба ID, B сверху, A под ним
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.2'
+  file: test/stickers.test.js
+  test_name: test_r02_kinds_L2
+  covers_direction: d-6b5d376d
+  given: Есть день, месяц, ветка и запись
+  when: приклеить к каждому по две бумажки
+  then: четыре независимые стопки по две, день и месяц не совпадают
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.2'
+  file: test/stickers.test.js
+  test_name: test_r02_origin_L3
+  covers_direction: d-f1086e4c
+  given: Бумажка создана на n1 с главного листа
+  when: перенести на n2, затем в Картотеку и вернуть
+  then: ID, origin.key=n1, время создания, scope=flow и цвет прежние, меняется только место и порядок
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.3'
+  file: test/stickers.test.js
+  test_name: test_r03_repeat_L3
+  covers_direction: d-fb77756c
+  given: В v1 две главные бумажки без origin и scope
+  when: выполнить миграцию дважды
+  then: одинаковые ID и порядок, origin.key из v1, создано неизвестно, scope=archive, исходные цвета
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.3'
+  file: test/stickers.test.js
+  test_name: test_r03_abort_L4
+  covers_direction: d-a68214b7
+  given: Есть исправный v1
+  when: прервать запись v2 перед переключением версии
+  then: после старта целый v1 или подтверждённый v2 без смеси
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.3'
+  file: test/stickers.test.js
+  test_name: test_r03_conflict_L2
+  covers_direction: d-d585b421
+  given: Импорт содержит противоречивый ID, битый origin или ссылку на отсутствующую запись
+  when: запустить проверку замены
+  then: ошибка до применения, база прежняя, тихого отброса нет
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.3'
+  file: test/stickers.test.js
+  test_name: test_r04_merge_L3
+  covers_direction: d-4cb07f24
+  given: На n1 три стикера, два главных, маркер и своя ветка
+  when: сделать экспорт и дважды объединить с пустым на старте профилем
+  then: сохранены три ID, исходные цвета, порядок полки, ветка и выделение
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '2.3'
+  file: test/stickers.test.js
+  test_name: test_r04_trash_L3
+  covers_direction: d-f986fc52
+  given: n1 с главной бумажкой удалена в корзину
+  when: осмотреть полку и восстановить n1
+  then: до возврата нет битой ссылки, после него стикер снова у n1 с прежним ID
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.2'
+  file: test/stickers.test.js
+  test_name: test_r08_plus_L3
+  covers_direction: d-c9c8f124
+  given: Две бумажки на записи
+  when: трижды нажать плюс и каждый раз сохранить разные подписи
+  then: каждая форма пуста при открытии, видно ×5, прежние два ID целы
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.2'
+  file: test/stickers.test.js
+  test_name: test_r08_edit_L3
+  covers_direction: d-75cd0920
+  given: Раскрыты A, B, C
+  when: изменить B, снять B, свернуть
+  then: только A и C, исходный порядок, видно ×2
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.2'
+  file: test/stickers.test.js
+  test_name: test_r08_limit_L1
+  covers_direction: d-3893d677
+  given: Редактор новой бумажки
+  when: проверить пробелы, 80 и 81 простую букву
+  then: пробелы не сохраняются, 80 допустимы, 81-я не попадает в сохранение
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.2'
+  file: test/stickers.test.js
+  test_name: test_r08_literal_L5
+  covers_direction: d-c9db9aab
+  given: В подписи есть угловые скобки и кавычки
+  when: открыть стопку и полку
+  then: виден буквальный текст без создания элементов из подписи
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.2'
+  file: test/stickers.test.js
+  test_name: test_r09_peek_L3
+  covers_direction: d-e9d06076
+  given: Есть выделение, flow и archive
+  when: приподнять стикеры в Истории, вернуть и открыть Поток
+  then: текст читаем, маркер на месте, в Истории серый только flow, в Потоке исходные цвета
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.2'
+  file: test/stickers.test.js
+  test_name: test_r09_filter_L3
+  covers_direction: d-711eb13f
+  given: На записи только flow
+  when: в Истории выбрать «Со стикером» и приподнять бумажки
+  then: запись остаётся в выдаче, возврат показывает ту же бумажку
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.3'
+  file: test/gestures.test.js
+  test_name: test_r10_top_L3
+  covers_direction: d-81b1ec06
+  given: Снизу вверх n1=[A,B,C], n2=[D], главные=[C,A]
+  when: потянуть верх закрытой стопки n1 на n2 и перезапустить
+  then: n1=[A,B], n2=[D,C], главные=[C,A], ровно четыре исходных ID, без изменения цвета
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.3'
+  file: test/gestures.test.js
+  test_name: test_r10_middle_L3
+  covers_direction: d-17ccc62a
+  given: Стопка раскрыта, B в середине
+  when: перенести B на пустую запись
+  then: на новой записи только B, на прежней A и C
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.3'
+  file: test/gestures.test.js
+  test_name: test_r10_new_L3
+  covers_direction: d-54fb99e7
+  given: Источник — верхняя команда «Стикер»
+  when: потянуть на строку, подтвердить подпись
+  then: новый ID создан один раз на подсвеченной цели, второй редактор не открылся
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.3'
+  file: test/gestures.test.js
+  test_name: test_r11_cancel_L4
+  covers_direction: d-83e98c0c
+  given: Идёт перенос
+  when: по отдельности отпустить вне цели, вызвать Escape, pointercancel, blur, потерю захвата
+  then: снимок прежний, нет плавающей копии и случайного клика, следующий жест работает
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.3'
+  file: test/gestures.test.js
+  test_name: test_r11_threshold_L1
+  covers_direction: d-8f86d151
+  given: Касание на бумажке
+  when: в разных опытах сдвинуть по горизонтали на 6 и ровно 7 CSS px
+  then: при 6 действует касание, при 7 начинается перенос без открытия правки
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.3'
+  file: test/gestures.test.js
+  test_name: test_r11_scroll_L4
+  covers_direction: d-894dff67
+  given: Длинный лист
+  when: прокрутить за текст, выделить слова, затем потянуть бумажку к краю и отпустить
+  then: лист прокрутился, выбрана фактическая цель, запись не выполнена свайпом
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.3'
+  file: test/gestures.test.js
+  test_name: test_r12_shelf_L3
+  covers_direction: d-c4d8f3cf
+  given: Главные=[C,A], обе на одной записи
+  when: перетащить A выше C, вернуть стрелкой и открыть A
+  then: ранги [A,C], затем [C,A], стопка прежняя, открыта нужная запись
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null
+- card: red_test
+  task_id: '3.3'
+  file: test/gestures.test.js
+  test_name: test_r12_unpin_L3
+  covers_direction: d-1c4cb9bd
+  given: A есть на полке
+  when: убрать из главных и найти во «Всех стикерах»
+  then: A исчезла только с полки, исходная запись цела
+  red_run: NOT_RUN
+  red_reason_ok: null
+  run_id: null
+  evidence: null

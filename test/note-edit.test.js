@@ -51,3 +51,18 @@ test('правка обрезает пробелы и ставит editedAt', ()
   assert.equal(updated.text, 'купить хлеб');
   assert.equal(updated.editedAt, NOW);
 });
+
+test('перенос без правки текста и сохранение ручного срока при переименовании',()=>{
+  const original=note({text:'Врач в пятницу',dueSource:'PARSED',importance:2,ink:[[0,4,'sun']]})
+  const time=new Date(2027,0,4,13,15).getTime()
+  const moved=applyTextEdit(original,original.text,NOW,time)
+  assert.equal(moved.dueAt,time)
+  assert.equal(moved.dueSource,'USER')
+  assert.deepEqual(moved.ink,original.ink)
+  assert.equal(moved.id,original.id)
+  assert.equal(moved.importance,2)
+  assert.equal(applyTextEdit(moved,'Врач в пятницу, взять карту',NOW).dueAt,time)
+  const cleared=applyTextEdit(moved,moved.text,NOW,null)
+  assert.equal(cleared.dueAt,null)
+  assert.equal(applyTextEdit(cleared,cleared.text,NOW,'auto').dueSource,'PARSED')
+})

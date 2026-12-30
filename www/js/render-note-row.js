@@ -39,7 +39,7 @@ export function renderNoteRow(note, opts = {}) {
   } = opts;
 
   const id = note.id != null ? String(note.id) : '';
-  const text = escapeHtml(note.text);
+  const text = opts.paperRow ? opts.paperRow(note, opts.suffix) : escapeHtml(note.text);
   const closed = note.completedAt != null;
   const isCompleted = closed && showCompleted;
 

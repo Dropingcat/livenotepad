@@ -1,0 +1,143 @@
+- card: green_result
+  task_id: '2.1'
+  worker: null
+  changed: []
+  checks:
+    targeted: NOT_RUN
+    regression: NOT_RUN
+    check_diff: NOT_RUN
+  commit: null
+  task_checkbox: '[ ]'
+  status: NOT_RUN
+- card: green_result
+  task_id: '2.2'
+  worker: null
+  changed: []
+  checks:
+    targeted: NOT_RUN
+    regression: NOT_RUN
+    check_diff: NOT_RUN
+  commit: null
+  task_checkbox: '[ ]'
+  status: NOT_RUN
+- card: green_result
+  task_id: '2.3'
+  worker: null
+  changed: []
+  checks:
+    targeted: NOT_RUN
+    regression: NOT_RUN
+    check_diff: NOT_RUN
+  commit: null
+  task_checkbox: '[ ]'
+  status: NOT_RUN
+- card: green_result
+  task_id: '2.4'
+  worker: null
+  changed: []
+  checks:
+    targeted: NOT_RUN
+    regression: NOT_RUN
+    check_diff: NOT_RUN
+  commit: null
+  task_checkbox: '[ ]'
+  status: NOT_RUN
+- card: green_result
+  task_id: '3.1'
+  worker: null
+  changed: []
+  checks:
+    targeted: NOT_RUN
+    regression: NOT_RUN
+    check_diff: NOT_RUN
+  commit: null
+  task_checkbox: '[ ]'
+  status: NOT_RUN
+- card: green_result
+  task_id: '3.2'
+  worker: null
+  changed: []
+  checks:
+    targeted: NOT_RUN
+    regression: NOT_RUN
+    check_diff: NOT_RUN
+  commit: null
+  task_checkbox: '[ ]'
+  status: NOT_RUN
+- card: green_result
+  task_id: '3.3'
+  worker: null
+  changed: []
+  checks:
+    targeted: NOT_RUN
+    regression: NOT_RUN
+    check_diff: NOT_RUN
+  commit: null
+  task_checkbox: '[ ]'
+  status: NOT_RUN
+- card: green_result
+  task_id: '4.1'
+  worker: null
+  changed: []
+  checks:
+    targeted: NOT_RUN
+    regression: NOT_RUN
+    check_diff: NOT_RUN
+  commit: null
+  task_checkbox: '[ ]'
+  status: NOT_RUN
+- card: green_result
+  task_id: '4.2'
+  worker: null
+  changed: []
+  checks:
+    targeted: NOT_RUN
+    regression: NOT_RUN
+    check_diff: NOT_RUN
+  commit: null
+  task_checkbox: '[ ]'
+  status: NOT_RUN
+- card: green_result
+  task_id: '4.3'
+  worker: null
+  changed: []
+  checks:
+    targeted: NOT_RUN
+    regression: NOT_RUN
+    check_diff: NOT_RUN
+  commit: null
+  task_checkbox: '[ ]'
+  status: NOT_RUN
+- card: green_result
+  task_id: '5.2'
+  worker: null
+  changed: []
+  checks:
+    targeted: NOT_RUN
+    regression: NOT_RUN
+    check_diff: NOT_RUN
+  commit: null
+  task_checkbox: '[ ]'
+  status: NOT_RUN
+- card: green_result
+  task_id: '5.5'
+  worker: null
+  changed: []
+  checks:
+    targeted: NOT_RUN
+    regression: NOT_RUN
+    check_diff: NOT_RUN
+  commit: null
+  task_checkbox: '[ ]'
+  status: NOT_RUN
+- card: green_result
+  task_id: '5.3'
+  worker: null
+  changed: []
+  checks:
+    targeted: NOT_RUN
+    regression: NOT_RUN
+    check_diff: NOT_RUN
+  commit: null
+  task_checkbox: '[ ]'
+  status: NOT_RUN

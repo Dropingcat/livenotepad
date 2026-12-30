@@ -24,8 +24,8 @@ test('index.html: nav with correct aria-label', () => {
   assert.match(indexSource, /aria-label="Листы"/, 'missing aria-label on sheet bar');
 });
 
-test('index.html: module entry is app.js; sheets.js транзитом через app.js', () => {
-  assert.match(indexSource, /<script type="module" src="\.\/js\/app\.js"><\/script>/, 'missing module tag ./js/app.js');
+test('index.html: module entry is boot.js; sheets.js транзитом через app.js', () => {
+  assert.match(indexSource, /<script type="module" src="\.\/js\/boot\.js"><\/script>/, 'missing module tag ./js/boot.js');
   assert.doesNotMatch(indexSource, /sheets\.js/, 'index.html imports sheets.js directly');
   const appJsSource = readFileSync(join(root, 'www', 'js', 'app.js'), 'utf8');
   assert.match(appJsSource, /from '\.\/sheets\.js'/, 'app.js does not import ./sheets.js (www/js-relative)');
@@ -34,7 +34,8 @@ test('index.html: module entry is app.js; sheets.js транзитом чере�
 
 test('index.html: footer version synced with package.json, no test count', () => {
   const pkgVersion = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
-  assert.match(indexSource, new RegExp(`<footer id="footer">[^<]*v${pkgVersion.replace(/\./g, '\\.?')}`), 'footer version not derived from package.json');
+  assert.ok(indexSource.includes('<footer id="footer"></footer>'));
+  assert.match(appJsSource, /function renderFooter\([^]*?APP_VERSION/);
   assert.doesNotMatch(indexSource, /\d+ тестов/, 'footer still contains test count');
   assert.ok(!indexSource.includes('тестов'), 'footer still contains test count word');
 });

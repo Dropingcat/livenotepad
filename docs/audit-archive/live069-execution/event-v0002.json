@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-28",
+  "timezone": "Europe/Moscow",
+  "role": "Codex",
+  "previous": "v0001",
+  "version": "v0002",
+  "before": {
+    "tasks.md": "65f4240e708af0f0f0d97d7df16066d58a30d39f001734330e3033e1df2d4a63",
+    "queue.json": "ccf0cc82447f530926d502cc5252cd3c103f21b92d9eec23661fd382cc5260c0"
+  },
+  "architecture_before": "a8aaae468b45ca4cf077f9c184348d5e0597e88aad1df48cfe5f6752da1f6f72",
+  "reason": "Preview deployment and verification. See execution.md for remaining device and provider checks.",
+  "after": {
+    "openspec\\changes\\integrate-live-notepad-069\\tasks.md": "632a51827e14bc258ff753862d5173a0ee8e4cb586c9ac2807fbf81fee05dfdc",
+    "openspec\\changes\\integrate-live-notepad-069\\queue.json": "6dcac3e96efa6c15150c26ffded0fa6ebe3ee61d0d91396155e6da2aec7a9871",
+    "ARCHITECTURE.md": "be70afe0f64e9f4f538b42be34ff3b23cbcb01b2743b0245c01fcbc09c32789c"
+  }
+}

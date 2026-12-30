@@ -2,7 +2,7 @@
 // таймаут, кэш по хэшу, fallback (null → шаблоны). Без сети при отсутствии ключа/офлайне.
 
 export const REPLY_LIMIT = 120;
-export const TIMEOUT_MS = 10000; // браузерный замер 4.4–7.1 с (reasoning у модели); меньше — ответы терялись
+export const TIMEOUT_MS = 6500;
 export const CACHE_KEY = 'livenotepad.guardianLlmCache';
 export const KEY_FILE_GLOBAL = 'GUARDIAN_KEY_FILE';
 export const CLOUD_URL = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
@@ -104,6 +104,12 @@ export function clearCache(storage) {
 
 // Регистры роли: один характер, но разная подача по времени и тревоге.
 export const ROLE_REGISTERS = {
+  neya: {
+    morning: 'Нея, застенчивая нейросеть, робко выглядываешь из-за листа',
+    day: 'Нея, лукавая нейросеть, с улыбкой предлагаешь маленькую хитрость',
+    evening: 'Нея, сонная нейросеть, тихо и тепло подводишь итог дня',
+    concern: 'Нея, заботливая нейросеть, предлагаешь один лёгкий шаг без укоров и шуток',
+  },
   listik: {
     morning: 'бодрый и светлый, как утренний лист на стекле',
     day: 'спокойный и собранный',
@@ -138,6 +144,14 @@ export function pickRegister({ now = Date.now(), overdue = 0, maxOverdueDays = 0
   return 'evening';
 }
 
+const characters = {
+  neya: 'Нея, застенчивая и чуть хитрая нейросеть. Говори от женского лица, иногда выдавай свой маленький секрет.',
+  listik: 'Листик, тихий хранитель бумажного блокнота. Замечай мелочи на полях, избегай назиданий.',
+  cat: 'Кошка. Говори от женского лица, с кошачьим достоинством и сухим юмором. Не начинай каждую реплику с мяу.',
+  crow: 'Ворона. Говори от женского лица. Подмечай детали с остроумием и лёгкой иронией, без насмешек.',
+  dog: 'Пёс. Ты азартный напарник, охотно берёшься за одно дело вместе с хозяином, без команд и лая.'
+};
+
 export function systemPromptFor(role = 'listik', ctx = {}) {
   const reg = pickRegister(ctx);
   const voice = (ROLE_REGISTERS[role] && ROLE_REGISTERS[role][reg]) || ROLE_REGISTERS.listik[reg] || ROLE_REGISTERS.listik.evening;
@@ -146,15 +160,25 @@ export function systemPromptFor(role = 'listik', ctx = {}) {
   if (ctx.favoriteBranch) hints.push(`любимая ветка недели — ${ctx.favoriteBranch}`);
   if (Number(ctx.maxOverdueDays) >= 2) hints.push(`самая старая просрочка тянется ${ctx.maxOverdueDays} дн.`);
   return [
+    characters[role] || characters.listik,
     `Ты — спутник «Живого блокнота», сейчас ты ${voice}.`,
     'Ответь ОДНОЙ живой фразой по-русски до 90 символов, без разметки, без рассуждений.',
     'Не перечисляй цифры и нули, не пиши «+N»: говори словами («шесть новых», «одна просрочена»).',
     hints.length ? `Можно мягко упомянуть одно: ${hints.join('; ')}.` : '',
+    'Не пересказывай статистику. Не придумывай содержание дел или их выполнение. Без канцелярита, штампов, меню и отчётов.',
     'Ветки называй словами из данных. Только агрегаты, без вопросов и меню.',
   ].filter(Boolean).join(' ');
 }
 
-export function buildCloudRequest(payload, key) {
+const examples = {
+  neya:'Я тут… случайно придумала, как начать с приятного. Совершенно случайно.',
+  listik:'Я придержу уголок страницы, пока ты собираешься с мыслями.',
+  cat:'Я убрала лапу с твоего списка. Ненадолго.',
+  crow:'С верхней ветки хорошо видно, что половина срочного умеет ждать.',
+  dog:'Хвост уже у двери. Пойдём вместе, хотя бы до первой галочки!'
+};
+
+export function buildCloudRequest(payload, key, profile={}) {
   const role = payload && payload.role ? String(payload.role) : 'listik';
   const counts = (payload && payload.counts) || {};
   const ctx = {
@@ -169,19 +193,23 @@ export function buildCloudRequest(payload, key) {
     weekCompleted: Number(payload && payload.weekCompleted) || 0,
     favoriteBranch: payload && payload.favoriteBranch ? String(payload.favoriteBranch) : null,
   };
+  const scene = ctx.overdue ? 'Человек немного отстал от плана, поддержи его без давления.'
+    : ctx.completed ? 'Человек продвинулся в делах. Порадуйся вместе с ним.'
+    : ctx.added ? 'Человек записал планы. Поддержи перед началом.'
+    : 'Человек открыл чистую страницу. Поприветствуй его.';
   return {
-    method: 'POST',
+    method: 'POST', redirect:'error', credentials:'omit',
     // content-type намеренно safelisted: облако в preflight разрешает только Authorization/X-Title,
     // с application/json браузер режет запрос («Failed to fetch»), с text/plain — 200 (проверено живьём).
     headers: { 'content-type': 'text/plain;charset=UTF-8', authorization: `Bearer ${key}` },
     body: JSON.stringify({
-      model: CLOUD_MODEL,
+      model: profile.model??CLOUD_MODEL,
       messages: [
         { role: 'system', content: systemPromptFor(role, { overdue: ctx.overdue, maxOverdueDays: ctx.maxOverdueDays, streakDays: ctx.streakDays, favoriteBranch: ctx.favoriteBranch }) },
-        { role: 'user', content: JSON.stringify(ctx) },
+        { role:'user', content: 'Время: '+(ctx.time || 'день')+'. '+scene+' Скажи мне одну короткую реплику от первого лица, как персонаж. Пример интонации: «'+(examples[role] || examples.listik)+'» Придумай другую фразу. Без чисел, статистики, кавычек и пояснений.' },
       ],
-      temperature: 0.7,
-      max_tokens: 48,
+      temperature: profile.temperature??0.9,
+      max_tokens: 160,
     }),
   };
 }
@@ -189,7 +217,7 @@ export function buildCloudRequest(payload, key) {
 export async function fetchGuardianReply({
   payload, key, fetchImpl, storage = null, now = Date.now(),
   timeoutMs = TIMEOUT_MS, ttlMs = 6 * 3600 * 1000, offline = false,
-  endpoint = CLOUD_URL, mode = null,
+  endpoint = CLOUD_URL, mode = null, profile={}, onCache=()=>{},
 } = {}) {
   if (!key) return null;
   if (offline) return null;
@@ -199,6 +227,7 @@ export async function fetchGuardianReply({
   const cache = readCache(storage);
   const hit = cache[ck];
   if (hit && Number.isFinite(hit.ts) && Number.isFinite(now) && now - hit.ts >= 0 && now - hit.ts < ttlMs && typeof hit.text === 'string') {
+    onCache();
     return hit.text;
   }
 
@@ -223,7 +252,7 @@ export async function fetchGuardianReply({
         body: JSON.stringify(payload),
         signal: controller ? controller.signal : undefined,
       }
-      : { ...buildCloudRequest(payload, key), signal: controller ? controller.signal : undefined };
+      : { ...buildCloudRequest(payload, key, profile), signal: controller ? controller.signal : undefined };
 
     const doFetch = Promise.resolve(fetchImpl(endpoint, reqInit)).then(async (res) => {
       if (settled) return null;
@@ -233,6 +262,7 @@ export async function fetchGuardianReply({
       const raw = isProxy
         ? (data && typeof data.text === 'string' ? data.text : '')
         : (data && data.choices && data.choices[0] && data.choices[0].message && typeof data.choices[0].message.content === 'string' ? data.choices[0].message.content : '');
+      if (!isProxy && data?.choices?.[0]?.finish_reason === 'length') return null;
       const text = trimReply(raw);
       if (!text) return null;
       if (settled) return null;

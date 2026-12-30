@@ -1,0 +1,13 @@
+card: archive
+change_id: integrate-live-notepad-069
+archived_to: null
+specs_merged: []
+docs_updated: []
+evidence_carried: []
+commit: null
+status: NOT_ARCHIVED
+pending:
+- Разобрать открытые замечания
+- Получить результаты обязательных проверок и разобрать выжившие мутации
+- Согласовать конфликтующие дельты до переноса в канон
+- Приложить результаты с ревизией и журналом

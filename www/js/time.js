@@ -44,3 +44,15 @@ export function nextMidnight(ts) {
   d.setHours(24, 0, 1, 0);
   return d.getTime();
 }
+
+export function formatDue(dueAt, now = Date.now()) {
+  const d = new Date(dueAt);
+  if (!Number.isFinite(d.getTime())) return '';
+  const diff = Math.round((startOfDay(dueAt) - startOfDay(now)) / DAY_MS);
+  const year = d.getFullYear();
+  const months = 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ');
+  const label = ['Вчера', 'Сегодня', 'Завтра', 'Послезавтра'][diff + 1]
+    ?? d.getDate() + ' ' + months[d.getMonth()] + (year === new Date(now).getFullYear() ? '' : ' ' + year);
+  const time = [d.getHours(), d.getMinutes()].map(v => String(v).padStart(2, '0')).join(':');
+  return time === '23:59' ? label : label + ' к ' + time;
+}

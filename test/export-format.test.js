@@ -4,6 +4,7 @@ import {
   canonicalJson, sha256, checksum, buildExport, validateExport, computeFileHash,
   CURRENT_SCHEMA_VERSION
 } from '../www/js/export-format.js';
+import { planImport } from '../www/js/import.js';
 
 // ── canonicalJson ──────────────────────────────────────────────────────────
 
@@ -305,6 +306,43 @@ test('validateExport: sections не boolean — error', () => {
   assert.ok(hasSectionError);
 });
 
+test('Х17 1.3б: неизвестная schemaVersion — ошибка, не предупреждение', () => {
+  const data = buildExport({
+    mode: 'full',
+    dbSnapshot: makeSnapshot({
+      notes: [{ id: 'n1', text: 't', createdAt: 1_700_000_000_000 }],
+      evidence: [{ stem: 'с', branch: 'byt', evidence: 1 }],
+      meta: [{ stem: 'с', state: 'CONFIRMED' }],
+      logs: [{ id: 1, type: 'CREATE', ts: 1 }]
+    }),
+    appVersion: 'alpha-v0.3',
+    deviceId: 'dev-h17',
+    sessionId: 'ses-h17'
+  });
+  data.schemaVersion = 99; // не из SUPPORTED_SCHEMA_VERSIONS
+  const v = validateExport(data);
+  const schemaErr = v.errors.some(e => e.includes('schemaVersion') && e.includes('не из поддерживаемых'));
+  const schemaWarn = v.warnings.some(w => w.includes('schemaVersion') && w.includes('не из поддерживаемых'));
+  assert.ok(schemaErr, 'RED: неизвестная schemaVersion должна быть errors.push, не warnings');
+  assert.ok(!schemaWarn, 'RED: предупреждение про неизвестную schemaVersion должно исчезнуть');
+});
+
+test('Х17 1.3б: mode=full без всех секций — ошибка', () => {
+  const data = buildExport({
+    mode: 'full',
+    dbSnapshot: makeSnapshot({
+      notes: [{ id: 'n1', text: 't', createdAt: 1_700_000_000_000 }]
+    }),
+    appVersion: 'alpha-v0.3',
+    deviceId: 'dev-h17',
+    sessionId: 'ses-h17'
+  });
+  data.sections = { notes: true, word_evidence: false, word_meta: false, training_log: false };
+  const v = validateExport(data);
+  const fullErr = v.errors.some(e => e.includes('full-экспорт требует все четыре секции'));
+  assert.ok(fullErr, 'RED: mode=full с неполным набором секций должен давать errors.push');
+});
+
 // ── computeFileHash ─────────────────────────────────────────────────────────
 
 test('computeFileHash: консистентность (тот же файл — тот же хэш)', () => {
@@ -405,4 +443,34 @@ test('JSONL: evidence без meta — CANDIDATE, userCurated false', () => {
   const obj = JSON.parse(line);
   assert.equal(obj.state, 'CANDIDATE');
   assert.equal(obj.userCurated, false);
+});
+
+
+// Х17 1.2б: у полного экспорта counts согласуются с фактической длиной секций.
+test('Х17 1.2б: validateExport согласует counts с фактическими секциями', () => {
+  const snapshot = {
+    notes: [{ id: 'a', text: 'замок', createdAt: 1_700_000_000_000 }],
+    evidence: [{ stem: 'с', branch: 'byt', evidence: 1 }],
+    meta: [{ stem: 'с', state: 'CONFIRMED' }],
+    logs: [{ id: 1, type: 'CREATE', ts: 1 }]
+  };
+  const manifest = buildExport({ mode: 'full', dbSnapshot: snapshot, appVersion: 'alpha-v0.3', deviceId: 'dev-h17', sessionId: 'ses-h17' });
+  const v = validateExport(manifest);
+  assert.deepEqual(v.errors, [], 'RED: counts.evidence/meta/logs объявлены, но счётчик секций не сопоставлен');
+  assert.equal(v.counts.evidence, 1);
+});
+
+test('Стикеры входят в перенос заметок по порядку и проверяются перед импортом', () => {
+  const stickers = [{key:'note:n',label:'К защите',main:true,color:1},{key:'month:2026-12',label:'Зима',main:false,color:0}];
+  const dbSnapshot = {notes:[{id:'n'}],stickers};
+  for (const mode of ['notes','full']) {
+    const out=buildExport({mode,dbSnapshot});
+    assert.deepEqual(validateExport(out).content.stickers,stickers);
+    assert.equal(out.counts.stickers,2);
+    const bad=structuredClone(out);
+    bad.data.stickers.push(bad.data.stickers[0]);
+    assert.ok(validateExport(bad).errors.length);
+  }
+  assert.equal(buildExport({mode:'learning',dbSnapshot}).data.stickers,undefined);
+  assert.equal(validateExport(buildExport({mode:'full',dbSnapshot:{notes:[]}})).errors.length,0);
 });

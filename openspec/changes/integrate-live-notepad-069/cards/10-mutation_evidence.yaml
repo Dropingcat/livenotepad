@@ -1,0 +1,16 @@
+card: mutation_evidence
+change_id: integrate-live-notepad-069
+test_command: null
+run_id: null
+baseline: null
+mutants:
+  killed: null
+  survived: null
+  equivalent: null
+  contract_gap: null
+  untestable: null
+b7: []
+kill_target_status: NOT_RUN
+killable_score: null
+asymptote_status: null
+verdict: NOT_RUN

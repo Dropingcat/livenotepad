@@ -660,3 +660,26 @@ test('computeMetaFromEvidence: без noteIds distinctNotes берётся из 
   const rows = computeMetaFromEvidence([ev('s', 'rabota', 5, 3)]);
   assert.equal(rows[0].distinctNotes, 3);
 });
+
+
+// Х17 1.2а: старый импорт дважды объединяется без повторов; shared получает переданные поля, only-B остаётся.
+test('Х17 1.2а: повторное объединение старых заметок без повторов и сохранённая контрольная', () => {
+  const sourceNotes = [
+    { id: 'shared', text: 'Заказ со склада', createdAt: 1_700_000_000_000, dueAt: 1_700_086_400_000, branch: 'byt', importance: 2, pinned: true },
+    { id: 'no-date', text: 'Идея для сада', createdAt: 1_700_000_001_000 }
+  ];
+  const currentNotes = [
+    { id: 'shared', text: 'Получить посылку', createdAt: 1_699_000_000_000, branch: 'rabota', importance: 1 },
+    { id: 'only-b', text: 'Почистить аквариум', createdAt: 1_699_000_001_000 }
+  ];
+  const first = planImport({ notes: currentNotes }, { notes: sourceNotes });
+  const second = planImport({ notes: first.notes.map(n => ({ ...n })) }, { notes: sourceNotes });
+  assert.deepEqual(second.notes.map(n => n.id).sort(), ['no-date', 'only-b', 'shared']);
+  assert.equal(new Set(second.notes.map(n => n.id)).size, second.notes.length);
+  const shared = second.notes.find(n => n.id === 'shared');
+  assert.equal(shared.text, 'Заказ со склада');
+  assert.equal(shared.dueAt, 1_700_086_400_000);
+  assert.equal(shared.importance, 2);
+  assert.equal(shared.pinned, true);
+  assert.equal(second.notes.find(n => n.id === 'only-b').text, 'Почистить аквариум');
+});

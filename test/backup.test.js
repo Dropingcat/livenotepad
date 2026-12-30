@@ -1,6 +1,37 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { selectBackupsToKeep } from '../www/js/backup.js';
+
+const appPath = new URL('../www/js/app.js', import.meta.url).pathname.replace(/\\/g, '/');
+
+test('app.js createBackup: replace-all requires readable stored backup (RED: readability gate)', async () => {
+  const appSrc = readFileSync(new URL('../www/js/app.js', import.meta.url), 'utf8').replace(/\r/g, '');
+  const start = appSrc.indexOf('async createBackup(reason)');
+  assert.ok(start >= 0, 'createBackup start found');
+  const end = appSrc.indexOf('async listBackups()', start);
+  assert.ok(end >= 0, 'createBackup end found');
+  const fragment = appSrc.slice(start, end);
+  const build = new Function('db', 'promTx', 'return ({' + fragment + '})');
+  const stored = { id: 7 };
+  let readable = false;
+  const fakeStore = {
+    add: (b) => { stored.backup = b; return 7; },
+    get: (id) => (id === 7 && readable) ? structuredClone(stored.backup) : undefined
+  };
+  const fakeDb = {
+    transaction: (store, mode) => ({ objectStore: () => fakeStore })
+  };
+  const promTx = async (tx, req) => req;
+  const mod = build(fakeDb, promTx);
+  const snapshot = { notes: [], evidence: [], meta: [], logs: [] };
+  mod.getSnapshot = async () => snapshot;
+  await assert.rejects(mod.createBackup('replace-all'), /не сохранён|не читается|не совпадает/i, 'missing stored backup must reject');
+  stored.backup = { notes: [], word_evidence: [], word_meta: [], training_log: [] };
+  readable = true;
+  const id = await mod.createBackup('replace-all');
+  assert.equal(id, 7, 'replace-all returns stored id when readable');
+});
 
 function makeBackup(id, exportedAt) {
   return { id, exportedAt };

@@ -1,0 +1,9 @@
+# Редакция черновиков 0.69 · 28.12.2026 · Codex
+
+Серия v0001 → v0002. В шести новых проектах спецификаций исправлена грамматика вводной цели. Нормативная часть сохраняется побайтно. Для каждого документа последовательно приведены SHA-256 до и после. Предыдущие спецификации других изменений не редактировались.
+- assistant-routing · f478386a91360e7b7439ce0e90dc597917de24ccfaf79d31e30009b74de8029a → c3b975a9012607e277f497b68a755ae8f1fc323e1bc59e16dd29f8f036f72fa5
+- card-index-navigation · 122f1231fbfbcbe5507e6320649ddf8156018319847ea9ae74489c2374621145 → fe3903d0b70603491ddd9b197d206d48e39c075e8f657b09650c79a1e396b4ae
+- notebook-recovery · 857dcb11fd65e2439b5950a9ee26bb0b5d6a2eaf5bcb0d13ac669b1a187a68e5 → 6e3fcc81dccad3877e31f85fd0f7d33695edc80e575bcf01bb4a72215eb0bca2
+- paper-workspace · e5f591ee68854006f811a896dd2ceb8945712f757c72ea6b8a33f89154f177f6 → 847816423aad8fc72410e6d8469c529fa428a1af27fb25d71940641e0e95ae64
+- personal-branches · f96d4fb78866c65a2b36cfc70bded1fa449a87db657060efcb91d30579294d4f → 58608235647e266e64ac1306b0c61d7f41efdc744f3aedfec52c0b6872987a36
+- sticker-stacks · 9a2a29bf58e71916578e5ce4dc5f9359f9da3638aee3d6047f70a37779e508ca → aa2748154b40ceeb948a7ba44e83a306d9eacb5623fcc5faad1d142623fae2e0

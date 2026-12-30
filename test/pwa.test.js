@@ -124,15 +124,19 @@ test('index.html: nav aria-label, sheets.js импортирован из app.js
   const appJsSource = readFileSync(join(jsDir, 'app.js'), 'utf8');
   assert.match(appJsSource, /from '\.\/sheets\.js'/, 'app.js не импортирует ./sheets.js (путь относительно www/js/)');
   assert.doesNotMatch(indexSource, /sheets\.js/, 'index.html не должен импортировать sheets.js');
-  assert.match(indexSource, new RegExp(`<footer id="footer">[^<]*${displayForm(pkgVersion)}<\\/footer>`), 'футер index.html без display-версии package.json');
+  assert.ok(indexSource.includes('<footer id="footer"></footer>'));
+  assert.match(appJsSource, /function renderFooter\([^]*?APP_VERSION/);
 });
 
 test('index.html: nav with correct aria-label', () => {
   assert.match(indexSource, /<nav[^>]*class="sheet-bar"[^>]*aria-label="Листы"/, 'nav aria-label не Листы');
 });
 
-test('index.html: module entry is app.js; sheets.js транзитом через app.js', () => {
-  assert.match(indexSource, /<script type="module" src="\.\/js\/app\.js"><\/script>/, 'index.html: нет module-тега ./js/app.js');
+test('index.html: module entry is boot.js; sheets.js транзитом через app.js', () => {
+  assert.match(indexSource, /<script type="module" src="\.\/js\/boot\.js"><\/script>/);
+  const boot = readFileSync(join(jsDir, 'boot.js'), 'utf8');
+  assert.match(boot, /init = initPrefs[\s\S]*import\('\.\/app\.js'\)[\s\S]*await init\(\)[\s\S]*return launch\(\)/);
+  assert.match(readFileSync(join(jsDir, 'app.js'), 'utf8'), /id="prefsStatus"/);
   assert.doesNotMatch(indexSource, /sheets\.js/, 'index.html не должен импортировать sheets.js напрямую');
   const appJsSource = readFileSync(join(jsDir, 'app.js'), 'utf8');
   assert.match(appJsSource, /from '\.\/sheets\.js'/, 'app.js не импортирует ./sheets.js (путь относительно www/js/)');
