@@ -1,5 +1,7 @@
 # ARCHITECTURE.md
 
+> This document describes the source tree in this branch. The [published 0.69.2 site](docs/RELEASE.md) uses a bundled page, separate storage for the two previous notebooks, and a session key supplied by the user. Never deploy a shared credential in a client file. See [version differences](docs/PREVIEW.md).
+
 ## Architecture Overview
 
 «Живой блокнот» is a local-first, serverless note application: one live sheet of notes per day, automatic branch classification, due dates, trash, learning from corrections, an append-only audit log, and branch sheets. It ships as a PWA (GitHub Pages), a Capacitor Android shell, and a browser-extension host, all sharing one vanilla-JS module layer. Architectural style: static client-side app + IndexedDB persistence + service-worker shell cache; no backend, no accounts; network is used only for the optional Guardian & LLM channel (opt-in, key from runtime or a served file, local proxy, CORS text/plain, 2 s timeout, cache, aggregates only).

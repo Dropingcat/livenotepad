@@ -21,21 +21,21 @@
 1. `openspec/changes/<id>/` — `proposal.md` (`## Why`, `## What Changes`), `design.md` (опц.), `tasks.md` (чекбоксы), `specs/…` (дельты).
 2. Приёмки — тесты в `test/` пишутся до кода (красные), затем исполнение (`build`-агент по `tasks.md`; аннотации `<!-- agent … -->` включают волны `/plan-apply`).
 3. Гейт: `node --test` по приёмкам, `openspec validate <id>`, `openspec doctor` = ok.
-4. Релиз: `node scripts/release.mjs <id> --deploy` — sync-version, приёмки, validate/doctor, gh-pages sync + ключ в served-файл, живой LLM.
+4. Для выпуска сайта следуйте [проверкам публикации](RELEASE.md). Изменение только документации не требует публикации приложения.
 5. `openspec archive <id>` — дельты вливаются в `openspec/specs`, change уходит в `changes/archive/`.
 
 ## Автоматизация, которая держит культуру
 
 - `scripts/sync-version.mjs` — единственный источник версии (`package.json` → `APP_VERSION`, `SW CACHE`, `ASSETS`); тест `version-sync`.
 - `test/docs-consistency.test.js` — версия в трёх местах, ARCHITECTURE/DESIGN, CHANGELOG, RELEASE/WORKFLOW, proposal/design.
-- `scripts/release.mjs` — релизный гейт: без validate/doctor/приёмок деплой не проходит.
+- `scripts/release.mjs` относится к старой схеме выпуска. Не запускайте его с `--deploy` для сайта 0.69.2. Этот путь записывает ключ в публичный файл.
 - `openspec archive` — спеки обновляются сами; переделка читается из `openspec/specs`, а не из чата.
 
 ## Ревью
 
 1. Координатор: приёмки + дифф (агент не запускает shell; тесты гоняет координатор).
 2. Независимые ревьюеры (по желанию, GigaChat `dispatch`, ≤4000 токенов): регресс, нативность, полнота тестов.
-3. PR через `/ops-ship`: `pnpm verify` + `node .opencode/scripts/check-diff.mjs` в теле PR.
+3. В PR перечислите запущенные проверки и их результат. В чистом клоне используйте `npm test`. Если доступен `check-diff.mjs`, укажите базовую ветку. Для падающих тестов сравните результаты с исходной ревизией.
 
 ## Грабли
 
